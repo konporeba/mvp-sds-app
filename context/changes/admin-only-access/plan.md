@@ -380,34 +380,34 @@ The middleware adds one small PostgREST query (`profiles.role` by primary key) p
 
 #### Automated
 
-- [x] 2.1 Linting passes
-- [x] 2.2 Type checking passes
-- [x] 2.3 Build succeeds
-- [x] 2.4 No sign-up references remain in the app
-- [x] 2.5 RLS database tests still pass
+- [x] 2.1 Linting passes — d80aeb7
+- [x] 2.2 Type checking passes — d80aeb7
+- [x] 2.3 Build succeeds — d80aeb7
+- [x] 2.4 No sign-up references remain in the app — d80aeb7
+- [x] 2.5 RLS database tests still pass — d80aeb7
 
 #### Manual
 
-- [x] 2.6 Anonymous home redirects to sign-in; sign-up is 404 and unlinked
-- [x] 2.7 Server-side zod validation rejects a malformed sign-in
-- [x] 2.8 Caregiver lands on dashboard and is bounced from /admin
-- [x] 2.9 Admin sees Administration link and reaches /admin
-- [x] 2.10 Profile-less user is signed out with the no-access message
+- [x] 2.6 Anonymous home redirects to sign-in; sign-up is 404 and unlinked — d80aeb7
+- [x] 2.7 Server-side zod validation rejects a malformed sign-in — d80aeb7
+- [x] 2.8 Caregiver lands on dashboard and is bounced from /admin — d80aeb7
+- [x] 2.9 Admin sees Administration link and reaches /admin — d80aeb7
+- [x] 2.10 Profile-less user is signed out with the no-access message — d80aeb7
 
 ### Phase 3: Admin Bootstrap, Smoke Test and Rollout Docs
 
 #### Automated
 
-- [ ] 3.1 Linting passes
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Build succeeds
-- [ ] 3.4 RLS database tests pass
-- [ ] 3.5 Smoke test passes against the production preview on a fresh local database
-- [ ] 3.6 create-admin refuses a second admin
+- [x] 3.1 Linting passes
+- [x] 3.2 Type checking passes
+- [x] 3.3 Build succeeds
+- [x] 3.4 RLS database tests pass
+- [x] 3.5 Smoke test passes against the production preview on a fresh local database
+- [x] 3.6 create-admin refuses a second admin
 - [ ] 3.7 CI is green on the PR to main
 
 #### Manual
 
-- [ ] 3.8 create-admin prints a password that reaches /admin
-- [ ] 3.9 Repeat smoke run skips the admin path and leaves no residue
-- [ ] 3.10 README hosted setup checklist is correct and ordered
+- [x] 3.8 create-admin prints a password that reaches /admin
+- [x] 3.9 Repeat smoke run skips the admin path and leaves no residue
+- [x] 3.10 README hosted setup checklist is correct and ordered

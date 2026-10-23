@@ -16,7 +16,7 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 
 ## Commands
 
-Scripts: @package.json. Before pushing, run the CI checks: `npm run lint`, `npx astro check`, `npm run build`. `npm run smoke` needs a running server (`BASE_URL`) and Supabase with email confirmation off.
+Scripts: @package.json. Before pushing, run the CI checks: `npm run lint`, `npx astro check`, `npm run build`, `npx supabase test db`. `npm run smoke` needs a running server (`BASE_URL`) plus `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase. `npm run create-admin -- <email>` creates the single admin account.
 
 Pre-commit hooks (husky + lint-staged) are inactive in a fresh clone; run `npx husky` once.
 
@@ -26,13 +26,13 @@ Astro 7 SSR (`output: "server"`) + React 19 islands, Tailwind 4, Supabase, shadc
 
 - `src/pages/` routes and `api/` endpoints; `src/lib/` clients and helpers (business logic in `src/lib/services/`); shared types in `src/types.ts`.
 - shadcn components ("new-york") in `src/components/ui/`, added with `npx shadcn@latest add <name>`. Use Astro components unless the UI needs interactivity, then React.
-- Auth: `src/middleware.ts` guards `PROTECTED_ROUTES`; `src/lib/supabase.ts` is the cookie-based SSR client.
-- Starter leftovers `api/auth/signup.ts`, `auth/signup.astro` and `auth/confirm-email.astro` break **No public sign-up**: remove them or restrict them to the admin.
+- Auth: `src/middleware.ts` guards `PROTECTED_ROUTES` and `ADMIN_ROUTES` and sets `Astro.locals.role`; `src/lib/supabase.ts` is the cookie-based SSR client.
+- Roles live in `public.profiles.role` (`admin` | `caregiver`). Admin-only RLS policies call `(select public.is_admin())`; admin-only routes go under `/admin` and `/api/admin`.
 - `context/foundation/`: PRD and tech stack; `context/changes/<change-id>/`: per-change plans.
 
 ## Testing
 
-No test runner yet; `npm run smoke` (auth flow) is the only automated test.
+No unit test runner yet. RLS policies are tested with pgTAP in `supabase/tests/database/` (`npx supabase test db`); `npm run smoke` covers sign-in, the sign-up lock-down and the role guard over HTTP.
 
 ## Commits & pull requests
 
@@ -40,5 +40,7 @@ Imperative, sentence-case subjects without type prefixes (e.g. `Scaffold SDS fro
 
 ## Environment & CI
 
-- Node version: @.nvmrc. Setup and deploy: `README.md`. Cloudflare local secrets go in `.dev.vars`.
-- `.github/workflows/ci.yml` runs lint, `astro check`, build (needs `SUPABASE_URL`/`SUPABASE_KEY` secrets) and the smoke test on pushes and PRs to `main`.
+- Node version: @.nvmrc. Setup and deploy: `README.md`. Cloudflare local secrets go in `.dev.vars`; `npm run dev` prefers it over `.env` and ignores shell env vars, and `npm run preview` uses the values baked in at build time.
+- `SUPABASE_SERVICE_ROLE_KEY` is for Node scripts only: never put it in `.dev.vars` or the `astro:env` schema.
+- After editing `supabase/config.toml`, restart the stack (`npx supabase stop` + `start`); `db reset` does not reload auth settings.
+- `.github/workflows/ci.yml` runs lint, `astro check`, build (needs `SUPABASE_URL`/`SUPABASE_KEY` secrets), the database tests and the smoke test on pushes and PRs to `main`.

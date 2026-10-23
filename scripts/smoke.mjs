@@ -1,73 +1,207 @@
-// Smoke test: proves the built app, the Cloudflare adapter and the Supabase auth flow still work together.
-// Zero dependencies on purpose. Run against a live server: BASE_URL=http://localhost:4321 node scripts/smoke.mjs
+// Smoke test: proves the built app, the Cloudflare adapter, the sign-up lock-down and the role guard work together.
+// Zero dependencies on purpose. Run against a live server (dev or preview) backed by local or cloud Supabase:
+//   BASE_URL=http://localhost:4321 npm run smoke
+// Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
+// The service-role key creates the throwaway test users; they are deleted again at the end.
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:4321";
-const email = `smoke-${Date.now()}@example.com`;
+const { SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+if (!SUPABASE_URL || !SUPABASE_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
+  console.error(
+    "smoke: SUPABASE_URL, SUPABASE_KEY and SUPABASE_SERVICE_ROLE_KEY must be set (in .env or the environment)",
+  );
+  process.exit(1);
+}
+
+const runId = Date.now();
 const password = "Smoke-Test-Passw0rd!";
-const jar = new Map();
+const createdUserIds = [];
 
-function cookieHeader() {
-  return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
-}
+// One cookie jar per signed-in persona.
+function session() {
+  const jar = new Map();
 
-function storeCookies(response) {
-  for (const raw of response.headers.getSetCookie()) {
-    const [pair, ...attrs] = raw.split(";");
-    const [name, ...rest] = pair.split("=");
-    const expired = attrs.some((a) => /max-age=0/i.test(a.trim()));
-    if (expired) jar.delete(name.trim());
-    else jar.set(name.trim(), rest.join("="));
+  function storeCookies(response) {
+    for (const raw of response.headers.getSetCookie()) {
+      const [pair, ...attrs] = raw.split(";");
+      const [name, ...rest] = pair.split("=");
+      const expired = attrs.some((a) => /max-age=0/i.test(a.trim()));
+      if (expired) jar.delete(name.trim());
+      else jar.set(name.trim(), rest.join("="));
+    }
   }
+
+  return async function request(path, { method = "GET", form } = {}) {
+    const response = await fetch(BASE_URL + path, {
+      method,
+      redirect: "manual",
+      headers: {
+        Cookie: [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; "),
+        Origin: BASE_URL,
+        ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+      },
+      body: form ? new URLSearchParams(form).toString() : undefined,
+    });
+    storeCookies(response);
+    return { status: response.status, location: response.headers.get("location") ?? "" };
+  };
 }
 
-async function request(path, { method = "GET", form } = {}) {
-  const response = await fetch(BASE_URL + path, {
+async function supabaseRequest(path, { method = "GET", body, key = SUPABASE_SERVICE_ROLE_KEY } = {}) {
+  const response = await fetch(SUPABASE_URL + path, {
     method,
-    redirect: "manual",
     headers: {
-      Cookie: cookieHeader(),
-      Origin: BASE_URL,
-      ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
     },
-    body: form ? new URLSearchParams(form).toString() : undefined,
+    body: body ? JSON.stringify(body) : undefined,
   });
-  storeCookies(response);
-  return { status: response.status, location: response.headers.get("location") ?? "" };
+  const text = await response.text();
+  return { status: response.status, location: "", data: text ? JSON.parse(text) : null };
 }
 
-const steps = [
-  ["home renders", () => request("/"), { status: 200 }],
-  ["dashboard redirects anonymous user", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
-  [
-    "signup creates account",
-    () => request("/api/auth/signup", { method: "POST", form: { email, password } }),
-    { status: 302, location: "/auth/confirm-email" },
-  ],
-  [
-    "signin rejects wrong password",
-    () => request("/api/auth/signin", { method: "POST", form: { email, password: "wrong" } }),
-    { status: 302, location: "/auth/signin?error=" },
-  ],
-  [
-    "signin accepts correct password",
-    () => request("/api/auth/signin", { method: "POST", form: { email, password } }),
-    { status: 302, location: "/" },
-  ],
-  ["dashboard renders for signed-in user", () => request("/dashboard"), { status: 200 }],
-  ["signout clears session", () => request("/api/auth/signout", { method: "POST" }), { status: 302, location: "/" }],
-  ["dashboard redirects after signout", () => request("/dashboard"), { status: 302, location: "/auth/signin" }],
-];
+async function createUser(label) {
+  const email = `smoke-${label}-${runId}@example.com`;
+  const result = await supabaseRequest("/auth/v1/admin/users", {
+    method: "POST",
+    body: { email, password, email_confirm: true },
+  });
+  if (result.data?.id) createdUserIds.push(result.data.id);
+  return { ...result, email, id: result.data?.id };
+}
 
 let failed = 0;
-for (const [name, run, expected] of steps) {
+
+async function step(name, run, expected) {
   const actual = await run();
-  const ok =
-    actual.status === expected.status &&
-    (expected.location === undefined || actual.location.startsWith(expected.location));
+  const statusOk =
+    typeof expected.status === "function" ? expected.status(actual.status) : actual.status === expected.status;
+  const ok = statusOk && (expected.location === undefined || actual.location.startsWith(expected.location));
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
   if (!ok) {
     failed++;
-    console.log(`      expected ${expected.status} ${expected.location ?? ""}`);
+    console.log(`      expected ${expected.label ?? expected.status} ${expected.location ?? ""}`);
+  }
+  return actual;
+}
+
+function skip(name, reason) {
+  console.log(`SKIP  ${name}  (${reason})`);
+}
+
+const rejected = { status: (s) => s >= 400, label: ">= 400" };
+
+console.log(`Target: ${BASE_URL} with Supabase ${SUPABASE_URL}\n`);
+
+try {
+  // Anonymous visitor and the sign-up lock-down.
+  const anon = session();
+  await step("home redirects anonymous user", () => anon("/"), { status: 302, location: "/auth/signin" });
+  await step("dashboard redirects anonymous user", () => anon("/dashboard"), { status: 302, location: "/auth/signin" });
+  await step("admin redirects anonymous user", () => anon("/admin"), { status: 302, location: "/auth/signin" });
+  await step("sign-up page is gone", () => anon("/auth/signup"), { status: 404 });
+  await step(
+    "sign-up endpoint is gone",
+    () => anon("/api/auth/signup", { method: "POST", form: { email: `smoke-signup-${runId}@example.com`, password } }),
+    { status: 404 },
+  );
+  await step(
+    "Supabase rejects direct sign-up",
+    () =>
+      supabaseRequest("/auth/v1/signup", {
+        method: "POST",
+        key: SUPABASE_KEY,
+        body: { email: `smoke-direct-${runId}@example.com`, password },
+      }),
+    rejected,
+  );
+  await step(
+    "signin rejects invalid input",
+    () => anon("/api/auth/signin", { method: "POST", form: { email: "not-an-email", password } }),
+    { status: 302, location: "/auth/signin?error=" },
+  );
+
+  // Caregiver: allowed on the dashboard, kept out of admin routes.
+  const caregiverUser = await step("create caregiver via Admin API", () => createUser("caregiver"), { status: 200 });
+  const caregiver = session();
+  await step(
+    "signin rejects wrong password",
+    () => caregiver("/api/auth/signin", { method: "POST", form: { email: caregiverUser.email, password: "wrong" } }),
+    { status: 302, location: "/auth/signin?error=" },
+  );
+  await step(
+    "caregiver signs in",
+    () => caregiver("/api/auth/signin", { method: "POST", form: { email: caregiverUser.email, password } }),
+    { status: 302, location: "/dashboard" },
+  );
+  await step("dashboard renders for caregiver", () => caregiver("/dashboard"), { status: 200 });
+  await step("admin redirects caregiver to dashboard", () => caregiver("/admin"), {
+    status: 302,
+    location: "/dashboard",
+  });
+  await step("admin API forbids caregiver", () => caregiver("/api/admin/ping"), { status: 403 });
+  await step("signout clears session", () => caregiver("/api/auth/signout", { method: "POST" }), {
+    status: 302,
+    location: "/auth/signin",
+  });
+  await step("dashboard redirects after signout", () => caregiver("/dashboard"), {
+    status: 302,
+    location: "/auth/signin",
+  });
+
+  // Admin: only one may exist, so this path runs only when there is none yet (always in CI).
+  const existingAdmins = await supabaseRequest("/rest/v1/profiles?role=eq.admin&select=id");
+  if (Array.isArray(existingAdmins.data) && existingAdmins.data.length > 0) {
+    for (const name of ["admin signs in", "admin page renders for admin", "admin signs out"]) {
+      skip(name, "an admin already exists");
+    }
+  } else {
+    const adminUser = await step("create admin via Admin API", () => createUser("admin"), { status: 200 });
+    await step(
+      "promote admin",
+      () => supabaseRequest(`/rest/v1/profiles?id=eq.${adminUser.id}`, { method: "PATCH", body: { role: "admin" } }),
+      { status: 200 },
+    );
+    const admin = session();
+    await step(
+      "admin signs in",
+      () => admin("/api/auth/signin", { method: "POST", form: { email: adminUser.email, password } }),
+      { status: 302, location: "/dashboard" },
+    );
+    await step("admin page renders for admin", () => admin("/admin"), { status: 200 });
+    await step("admin signs out", () => admin("/api/auth/signout", { method: "POST" }), {
+      status: 302,
+      location: "/auth/signin",
+    });
+  }
+
+  // Fail closed: an account without a profile is signed out on its next request.
+  const orphanUser = await step("create profile-less user", () => createUser("orphan"), { status: 200 });
+  const orphan = session();
+  await step(
+    "profile-less user signs in",
+    () => orphan("/api/auth/signin", { method: "POST", form: { email: orphanUser.email, password } }),
+    { status: 302, location: "/dashboard" },
+  );
+  await step(
+    "delete the user's profile",
+    () => supabaseRequest(`/rest/v1/profiles?id=eq.${orphanUser.id}`, { method: "DELETE" }),
+    { status: 200 },
+  );
+  await step("profile-less user is signed out with an error", () => orphan("/dashboard"), {
+    status: 302,
+    location: "/auth/signin?error=",
+  });
+  await step("profile-less user has no session left", () => orphan("/dashboard"), {
+    status: 302,
+    location: "/auth/signin",
+  });
+} finally {
+  for (const id of createdUserIds) {
+    const result = await supabaseRequest(`/auth/v1/admin/users/${id}`, { method: "DELETE" });
+    if (result.status >= 400) console.log(`WARN  could not delete smoke user ${id} -> ${result.status}`);
   }
 }
 
