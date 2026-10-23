@@ -1,24 +1,67 @@
 import { defineMiddleware } from "astro:middleware";
 import { createClient } from "@/lib/supabase";
+import { isUserRole } from "@/types";
 
-const PROTECTED_ROUTES = ["/dashboard"];
+const PROTECTED_ROUTES = ["/dashboard", "/admin"];
+const ADMIN_ROUTES = ["/admin", "/api/admin"];
+const SIGNIN_PATH = "/auth/signin";
+
+const NO_ACCESS = "Your account has no access. Contact the administrator.";
+const ACCESS_CHECK_FAILED = "Could not verify your access. Try again.";
+
+function matches(pathname: string, routes: string[]) {
+  return routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+}
+
+function signinWithError(message: string) {
+  return `${SIGNIN_PATH}?error=${encodeURIComponent(message)}`;
+}
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = createClient(context.request.headers, context.cookies);
+  const { pathname } = context.url;
+
+  context.locals.user = null;
+  context.locals.role = null;
 
   if (supabase) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
     context.locals.user = user ?? null;
-  } else {
-    context.locals.user = null;
+
+    if (user) {
+      const { data, error } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+
+      if (!error && !data) {
+        // Fail closed: an account without a profile has no role and no access.
+        await supabase.auth.signOut();
+        context.locals.user = null;
+        if (pathname !== SIGNIN_PATH) {
+          return context.redirect(signinWithError(NO_ACCESS));
+        }
+      } else if (isUserRole(data?.role)) {
+        context.locals.role = data.role;
+      }
+      // On a query error the role stays null: access is denied below, but the
+      // session is kept so a transient database error does not sign everyone out.
+    }
   }
 
-  if (PROTECTED_ROUTES.some((route) => context.url.pathname.startsWith(route))) {
+  if (matches(pathname, PROTECTED_ROUTES)) {
     if (!context.locals.user) {
-      return context.redirect("/auth/signin");
+      return context.redirect(SIGNIN_PATH);
     }
+    if (!context.locals.role) {
+      return context.redirect(signinWithError(ACCESS_CHECK_FAILED));
+    }
+  }
+
+  if (matches(pathname, ADMIN_ROUTES) && context.locals.role !== "admin") {
+    if (pathname.startsWith("/api/")) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
+    return context.redirect("/dashboard");
   }
 
   return next();

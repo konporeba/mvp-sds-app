@@ -366,33 +366,33 @@ The middleware adds one small PostgREST query (`profiles.role` by primary key) p
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly on a fresh local database
-- [x] 1.2 RLS database tests pass
-- [x] 1.3 Linting passes
-- [x] 1.4 Type checking passes
+- [x] 1.1 Migration applies cleanly on a fresh local database — bd827bc
+- [x] 1.2 RLS database tests pass — bd827bc
+- [x] 1.3 Linting passes — bd827bc
+- [x] 1.4 Type checking passes — bd827bc
 
 #### Manual
 
-- [x] 1.5 Direct sign-up call against local Supabase is rejected
-- [x] 1.6 Studio shows profiles with RLS, select policy and single-admin index
+- [x] 1.5 Direct sign-up call against local Supabase is rejected — bd827bc
+- [x] 1.6 Studio shows profiles with RLS, select policy and single-admin index — bd827bc
 
 ### Phase 2: App Lock-down and Role Guard
 
 #### Automated
 
-- [ ] 2.1 Linting passes
-- [ ] 2.2 Type checking passes
-- [ ] 2.3 Build succeeds
-- [ ] 2.4 No sign-up references remain in the app
-- [ ] 2.5 RLS database tests still pass
+- [x] 2.1 Linting passes
+- [x] 2.2 Type checking passes
+- [x] 2.3 Build succeeds
+- [x] 2.4 No sign-up references remain in the app
+- [x] 2.5 RLS database tests still pass
 
 #### Manual
 
-- [ ] 2.6 Anonymous home redirects to sign-in; sign-up is 404 and unlinked
-- [ ] 2.7 Server-side zod validation rejects a malformed sign-in
-- [ ] 2.8 Caregiver lands on dashboard and is bounced from /admin
-- [ ] 2.9 Admin sees Administration link and reaches /admin
-- [ ] 2.10 Profile-less user is signed out with the no-access message
+- [x] 2.6 Anonymous home redirects to sign-in; sign-up is 404 and unlinked
+- [x] 2.7 Server-side zod validation rejects a malformed sign-in
+- [x] 2.8 Caregiver lands on dashboard and is bounced from /admin
+- [x] 2.9 Admin sees Administration link and reaches /admin
+- [x] 2.10 Profile-less user is signed out with the no-access message
 
 ### Phase 3: Admin Bootstrap, Smoke Test and Rollout Docs
 
