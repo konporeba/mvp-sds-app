@@ -1,0 +1,46 @@
+# Repository Guidelines
+
+SDS: attendance, participant locations, decision reminders and a shared calendar for a single day-support facility. Product requirements: `context/foundation/prd.md`.
+
+## Hard rules
+
+- **Participant data**: only first/last name, decision dates and plan evaluation dates; no health, address or contact fields.
+- **No public sign-up**: only the admin creates accounts (password emailed to the user's chosen address); no sign-up page or endpoint for unauthenticated users.
+- **Roles**: one admin; caregivers. Admin-only: create/edit participants, rooms, schedules and calendar events; create accounts; reset passwords. Caregivers: mark attendance, move participants between rooms, view. Enforce in RLS policies, not only the UI.
+- **Offline-safe marks**: attendance marks and moves recorded offline must never be lost; deliver them when the connection returns.
+- **Single facility**: do not add facility or tenant scoping to tables or routes.
+- **Tailwind**: merge conditional classes with `cn()` from `@/lib/utils`; never concatenate class strings.
+- **API routes**: use uppercase `GET`, `POST` exports; validate input with zod.
+- **Migrations**: `supabase/migrations/YYYYMMDDHHmmss_short_description.sql`; enable RLS on every new table with per-operation, per-role policies. Supabase grants new tables everything (incl. TRUNCATE, which ignores RLS) to `anon`/`authenticated`: `revoke all` from both, grant back only what the policies cover, and assert in pgTAP that truncate fails.
+- **React**: no Next.js directives (`"use client"` etc.); hooks go in `src/components/hooks/`.
+
+## Commands
+
+Scripts: @package.json. Before pushing, run the CI checks: `npm run lint`, `npx astro check`, `npm run build`, `npx supabase test db`. `npm run smoke` needs a running server (`BASE_URL`) plus `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase. `npm run create-admin -- <email>` creates the single admin account.
+
+Pre-commit hooks (husky + lint-staged) are inactive in a fresh clone; run `npx husky` once.
+
+## Project structure
+
+Astro 7 SSR (`output: "server"`) + React 19 islands, Tailwind 4, Supabase, shadcn/ui on Cloudflare Workers.
+
+- `src/pages/` routes and `api/` endpoints; `src/lib/` clients and helpers (business logic in `src/lib/services/`); shared types in `src/types.ts`.
+- shadcn components ("new-york") in `src/components/ui/`, added with `npx shadcn@latest add <name>`. Use Astro components unless the UI needs interactivity, then React.
+- Auth: `src/middleware.ts` guards `PROTECTED_ROUTES` and `ADMIN_ROUTES` and sets `Astro.locals.role`; `src/lib/supabase.ts` is the cookie-based SSR client.
+- Roles live in `public.profiles.role` (`admin` | `caregiver`). Admin-only RLS policies call `(select public.is_admin())`; admin-only routes go under `/admin` and `/api/admin`.
+- `context/foundation/`: PRD and tech stack; `context/changes/<change-id>/`: per-change plans.
+
+## Testing
+
+No unit test runner yet. RLS policies are tested with pgTAP in `supabase/tests/database/` (`npx supabase test db`); `npm run smoke` covers sign-in, the sign-up lock-down and the role guard over HTTP.
+
+## Commits & pull requests
+
+Imperative, sentence-case subjects without type prefixes (e.g. `Scaffold SDS from 10x Astro Starter`). PRs target `main`.
+
+## Environment & CI
+
+- Node version: @.nvmrc. Setup and deploy: `README.md`. Cloudflare local secrets go in `.dev.vars`; `npm run dev` prefers it over `.env` and ignores shell env vars, and `npm run preview` uses the values baked in at build time.
+- `SUPABASE_SERVICE_ROLE_KEY` is for Node scripts only: never put it in `.dev.vars` or the `astro:env` schema.
+- After editing `supabase/config.toml`, restart the stack (`npx supabase stop` + `start`); `db reset` does not reload auth settings.
+- `.github/workflows/ci.yml` runs lint, `astro check`, build (needs `SUPABASE_URL`/`SUPABASE_KEY` secrets), the database tests and the smoke test on pushes and PRs to `main`.
