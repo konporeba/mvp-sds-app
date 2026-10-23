@@ -3,14 +3,21 @@
 //   BASE_URL=http://localhost:4321 npm run smoke
 // Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
 // The service-role key creates the throwaway test users; they are deleted again at the end.
+//
+// SMOKE_MODE=read-only runs only the anonymous steps (redirects, sign-up lock-down, input validation). It needs
+// just SUPABASE_URL and SUPABASE_KEY and creates no users, so CI can run it against production after each deploy.
 
 import { randomUUID } from "node:crypto";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:4321";
-const { SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-if (!SUPABASE_URL || !SUPABASE_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
+const READ_ONLY = process.env.SMOKE_MODE === "read-only";
+const { SUPABASE_URL, SUPABASE_KEY } = process.env;
+const SUPABASE_SERVICE_ROLE_KEY = READ_ONLY ? undefined : process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!SUPABASE_URL || !SUPABASE_KEY || (!READ_ONLY && !SUPABASE_SERVICE_ROLE_KEY)) {
   console.error(
-    "smoke: SUPABASE_URL, SUPABASE_KEY and SUPABASE_SERVICE_ROLE_KEY must be set (in .env or the environment)",
+    READ_ONLY
+      ? "smoke: SUPABASE_URL and SUPABASE_KEY must be set (in .env or the environment)"
+      : "smoke: SUPABASE_URL, SUPABASE_KEY and SUPABASE_SERVICE_ROLE_KEY must be set (in .env or the environment)",
   );
   process.exit(1);
 }
@@ -96,36 +103,8 @@ function skip(name, reason) {
 
 const rejected = { status: (s) => s >= 400, label: ">= 400" };
 
-console.log(`Target: ${BASE_URL} with Supabase ${SUPABASE_URL}\n`);
-
-try {
-  // Anonymous visitor and the sign-up lock-down.
-  const anon = session();
-  await step("home redirects anonymous user", () => anon("/"), { status: 302, location: "/auth/signin" });
-  await step("dashboard redirects anonymous user", () => anon("/dashboard"), { status: 302, location: "/auth/signin" });
-  await step("admin redirects anonymous user", () => anon("/admin"), { status: 302, location: "/auth/signin" });
-  await step("sign-up page is gone", () => anon("/auth/signup"), { status: 404 });
-  await step(
-    "sign-up endpoint is gone",
-    () => anon("/api/auth/signup", { method: "POST", form: { email: `smoke-signup-${runId}@example.com`, password } }),
-    { status: 404 },
-  );
-  await step(
-    "Supabase rejects direct sign-up",
-    () =>
-      supabaseRequest("/auth/v1/signup", {
-        method: "POST",
-        key: SUPABASE_KEY,
-        body: { email: `smoke-direct-${runId}@example.com`, password },
-      }),
-    rejected,
-  );
-  await step(
-    "signin rejects invalid input",
-    () => anon("/api/auth/signin", { method: "POST", form: { email: "not-an-email", password } }),
-    { status: 302, location: "/auth/signin?error=" },
-  );
-
+// Steps that need throwaway users, created with the service-role key.
+async function signedInSteps() {
   // Caregiver: allowed on the dashboard, kept out of admin routes.
   const caregiverUser = await step("create caregiver via Admin API", () => createUser("caregiver"), { status: 200 });
   const caregiver = session();
@@ -201,6 +180,43 @@ try {
     status: 302,
     location: "/auth/signin",
   });
+}
+
+console.log(`Target: ${BASE_URL} with Supabase ${SUPABASE_URL}${READ_ONLY ? " (read-only)" : ""}\n`);
+
+try {
+  // Anonymous visitor and the sign-up lock-down.
+  const anon = session();
+  await step("home redirects anonymous user", () => anon("/"), { status: 302, location: "/auth/signin" });
+  await step("dashboard redirects anonymous user", () => anon("/dashboard"), { status: 302, location: "/auth/signin" });
+  await step("admin redirects anonymous user", () => anon("/admin"), { status: 302, location: "/auth/signin" });
+  await step("sign-up page is gone", () => anon("/auth/signup"), { status: 404 });
+  await step(
+    "sign-up endpoint is gone",
+    () => anon("/api/auth/signup", { method: "POST", form: { email: `smoke-signup-${runId}@example.com`, password } }),
+    { status: 404 },
+  );
+  await step(
+    "Supabase rejects direct sign-up",
+    () =>
+      supabaseRequest("/auth/v1/signup", {
+        method: "POST",
+        key: SUPABASE_KEY,
+        body: { email: `smoke-direct-${runId}@example.com`, password },
+      }),
+    rejected,
+  );
+  await step(
+    "signin rejects invalid input",
+    () => anon("/api/auth/signin", { method: "POST", form: { email: "not-an-email", password } }),
+    { status: 302, location: "/auth/signin?error=" },
+  );
+
+  if (READ_ONLY) {
+    console.log("\nRead-only mode: signed-in steps skipped, no users created.");
+  } else {
+    await signedInSteps();
+  }
 } finally {
   for (const id of createdUserIds) {
     const result = await supabaseRequest(`/auth/v1/admin/users/${id}`, { method: "DELETE" });

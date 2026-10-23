@@ -13,7 +13,10 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()],
   },
-  adapter: cloudflare(),
+  // No Astro sessions or image transforms are used: this keeps the Worker free of
+  // the adapter's default SESSION (KV) and IMAGES bindings.
+  session: false,
+  adapter: cloudflare({ imageService: "passthrough" }),
   env: {
     schema: {
       SUPABASE_URL: envField.string({ context: "server", access: "secret", optional: true }),
