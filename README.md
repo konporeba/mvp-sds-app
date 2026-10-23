@@ -175,27 +175,54 @@ It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (from `.env` or the envi
 Do these in order when provisioning a hosted project, so nobody can sign up in between:
 
 1. Dashboard → **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up" (keep the Email provider enabled).
-2. Apply the migrations: `npx supabase link --project-ref <project-ref>`, then `npx supabase db push`.
+2. Apply the migrations: the deploy job does this on every merge to `main` (see [Deployment](#deployment)). Before the very first push, delete any account in Authentication → Users that isn't a known staff member: the roles migration gives every existing user a caregiver profile.
 3. Create the admin: add `SUPABASE_SERVICE_ROLE_KEY=<secret key>` (Dashboard → Settings → API Keys) to `.env.production`, run `node --env-file=.env.production scripts/create-admin.mjs <admin's email>`, then remove the key from `.env.production` again. Don't pass the key inline on the command line, where it stays in shell history.
 4. Hand the printed password to the admin.
 
 ## Deployment
 
-This project deploys to [Cloudflare Workers](https://workers.cloudflare.com/).
+Production runs on [Cloudflare Workers](https://workers.cloudflare.com/) as the Worker `sds` (`https://sds.<account-subdomain>.workers.dev`), backed by the hosted Supabase project `qzovpuspoednlahbxrjp`. Nobody deploys by hand: every push to `main` runs the `deploy` job in `.github/workflows/ci.yml` once `ci` and `smoke` pass. Deploys run one at a time, in this order:
 
-1. Build the project:
+1. **Check configuration**: fails fast and names any missing secret or variable.
+2. **Migrations**: `supabase link` + `supabase db push` to the production database.
+3. **Build**: `npm run build` (no secrets needed).
+4. **Deploy**: `wrangler deploy --secrets-file`, so the code and its `SUPABASE_URL`/`SUPABASE_KEY` go live together.
+5. **Check**: `SMOKE_MODE=read-only npm run smoke` against the production URL (anonymous requests only; no data is created).
+
+Any failed step turns the run red and GitHub emails you. Pull requests never deploy.
+
+Migrations go live **before** the code, so a migration must keep working with the code that is already running: add columns and tables first, and remove or rename them only in a later deploy.
+
+### Production environment
+
+The `deploy` job reads these from the GitHub environment **`production`** (repo → Settings → Environments):
+
+| Name                    | Kind     | Where to get it                                                                                                  |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | secret   | Cloudflare → My Profile → API Tokens → Create Token → template "Edit Cloudflare Workers"                         |
+| `CLOUDFLARE_ACCOUNT_ID` | variable | Cloudflare → Workers & Pages → Account ID (right-hand panel)                                                     |
+| `SUPABASE_ACCESS_TOKEN` | secret   | Supabase → Account → Access Tokens, logged in as the account that owns `qzovpuspoednlahbxrjp`                    |
+| `SUPABASE_DB_PASSWORD`  | secret   | The project's database password (Project Settings → Database; reset it there if unknown)                         |
+| `SUPABASE_PROJECT_REF`  | variable | `qzovpuspoednlahbxrjp`                                                                                           |
+| `SUPABASE_URL`          | secret   | `https://qzovpuspoednlahbxrjp.supabase.co`                                                                       |
+| `SUPABASE_KEY`          | secret   | The project's publishable key (Project Settings → API Keys)                                                      |
+| `PRODUCTION_URL`        | variable | `https://sds.<account-subdomain>.workers.dev`, no trailing slash (Cloudflare → Workers & Pages → your subdomain) |
+
+The Cloudflare account needs a `workers.dev` subdomain registered (Workers & Pages → Overview) before the first deploy.
+
+### Logs
+
+Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`. Wrong passwords are not logged, and no line contains an email, password or token.
+
+### Rollback
+
+To put the previous Worker version back:
 
 ```bash
-npm run build
+CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler rollback
 ```
 
-2. Deploy with Wrangler:
-
-```bash
-npx wrangler deploy
-```
-
-Set `SUPABASE_URL` and `SUPABASE_KEY` as secrets in your Cloudflare dashboard or via `npx wrangler secret put`.
+This rolls back **code only**. Migrations already applied stay in place; fix a bad migration forward with a new one.
 
 ## Smoke test
 
@@ -218,10 +245,11 @@ SMOKE_MODE=read-only BASE_URL=https://<production-url> SUPABASE_URL=… SUPABASE
 
 ## CI
 
-GitHub Actions runs two jobs on every push and PR to `main`:
+GitHub Actions runs these jobs on every push and PR to `main`:
 
-- **ci** — lint, `astro check` and build. Configure `SUPABASE_URL` and `SUPABASE_KEY` as repository secrets for the build step.
+- **ci** — lint, `astro check` and build. No secrets required.
 - **smoke** — starts a local Supabase via the Supabase CLI, runs the database tests (`supabase test db`), builds, serves the production preview on the Cloudflare runtime and runs `npm run smoke` against it. No secrets required; the local service-role key is passed to the smoke step only.
+- **deploy** — pushes to `main` only, after `ci` and `smoke` pass: deploys to production (see [Deployment](#deployment)). Skipped on pull requests.
 
 ## License
 

@@ -328,25 +328,25 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 
 #### Automated
 
-- [x] 1.1 Linting passes
-- [x] 1.2 Type checking passes
-- [x] 1.3 Build succeeds and the Worker config is clean
-- [x] 1.4 Wrangler accepts the bundle without uploading
-- [x] 1.5 Full smoke passes against the local production preview
-- [x] 1.6 Read-only smoke passes without a service-role key
-- [x] 1.7 Database tests still pass
+- [x] 1.1 Linting passes — d0d642f
+- [x] 1.2 Type checking passes — d0d642f
+- [x] 1.3 Build succeeds and the Worker config is clean — d0d642f
+- [x] 1.4 Wrangler accepts the bundle without uploading — d0d642f
+- [x] 1.5 Full smoke passes against the local production preview — d0d642f
+- [x] 1.6 Read-only smoke passes without a service-role key — d0d642f
+- [x] 1.7 Database tests still pass — d0d642f
 
 #### Manual
 
-- [x] 1.8 Local dev signs in a local-only user
-- [x] 1.9 Forced role-lookup failure logs one role_lookup_failed line without email
+- [x] 1.8 Local dev signs in a local-only user — d0d642f
+- [x] 1.9 Forced role-lookup failure logs one role_lookup_failed line without email — d0d642f
 
 ### Phase 2: Gated Deploy Job and Docs
 
 #### Automated
 
-- [ ] 2.1 Linting passes
-- [ ] 2.2 Workflow and docs are formatted
+- [x] 2.1 Linting passes
+- [x] 2.2 Workflow and docs are formatted
 - [ ] 2.3 CI is green on the PR with deploy skipped
 
 #### Manual
