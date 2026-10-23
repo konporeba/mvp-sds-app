@@ -398,16 +398,16 @@ The middleware adds one small PostgREST query (`profiles.role` by primary key) p
 
 #### Automated
 
-- [x] 3.1 Linting passes
-- [x] 3.2 Type checking passes
-- [x] 3.3 Build succeeds
-- [x] 3.4 RLS database tests pass
-- [x] 3.5 Smoke test passes against the production preview on a fresh local database
-- [x] 3.6 create-admin refuses a second admin
-- [ ] 3.7 CI is green on the PR to main
+- [x] 3.1 Linting passes — e4a529c
+- [x] 3.2 Type checking passes — e4a529c
+- [x] 3.3 Build succeeds — e4a529c
+- [x] 3.4 RLS database tests pass — e4a529c
+- [x] 3.5 Smoke test passes against the production preview on a fresh local database — e4a529c
+- [x] 3.6 create-admin refuses a second admin — e4a529c
+- [x] 3.7 CI is green on the PR to main — 3f0e674
 
 #### Manual
 
-- [x] 3.8 create-admin prints a password that reaches /admin
-- [x] 3.9 Repeat smoke run skips the admin path and leaves no residue
-- [x] 3.10 README hosted setup checklist is correct and ordered
+- [x] 3.8 create-admin prints a password that reaches /admin — e4a529c
+- [x] 3.9 Repeat smoke run skips the admin path and leaves no residue — e4a529c
+- [x] 3.10 README hosted setup checklist is correct and ordered — e4a529c
