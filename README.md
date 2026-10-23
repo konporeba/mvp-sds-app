@@ -174,7 +174,7 @@ Do these in order when provisioning a hosted project, so nobody can sign up in b
 
 1. Dashboard → **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up" (keep the Email provider enabled).
 2. Apply the migrations: `npx supabase link --project-ref <project-ref>`, then `npx supabase db push`.
-3. Create the admin: `SUPABASE_URL=https://<project-ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<secret key> npm run create-admin -- <admin's email>`.
+3. Create the admin: point `SUPABASE_URL` in `.env` at the hosted project and add `SUPABASE_SERVICE_ROLE_KEY=<secret key>` (Dashboard → Settings → API Keys), run `npm run create-admin -- <admin's email>`, then remove the key from `.env` again. Don't pass the key inline on the command line, where it stays in shell history.
 4. Hand the printed password to the admin.
 
 ## Deployment

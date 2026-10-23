@@ -4,6 +4,8 @@
 // Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
 // The service-role key creates the throwaway test users; they are deleted again at the end.
 
+import { randomUUID } from "node:crypto";
+
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:4321";
 const { SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
@@ -14,7 +16,8 @@ if (!SUPABASE_URL || !SUPABASE_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
 }
 
 const runId = Date.now();
-const password = "Smoke-Test-Passw0rd!";
+// Random per run: a run killed before cleanup must not leave accounts with a known password.
+const password = `Smoke-${randomUUID()}-1a!`;
 const createdUserIds = [];
 
 // One cookie jar per signed-in persona.

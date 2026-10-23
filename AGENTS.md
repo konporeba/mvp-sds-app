@@ -11,7 +11,7 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 - **Single facility**: do not add facility or tenant scoping to tables or routes.
 - **Tailwind**: merge conditional classes with `cn()` from `@/lib/utils`; never concatenate class strings.
 - **API routes**: use uppercase `GET`, `POST` exports; validate input with zod.
-- **Migrations**: `supabase/migrations/YYYYMMDDHHmmss_short_description.sql`; enable RLS on every new table with per-operation, per-role policies.
+- **Migrations**: `supabase/migrations/YYYYMMDDHHmmss_short_description.sql`; enable RLS on every new table with per-operation, per-role policies. Supabase grants new tables everything (incl. TRUNCATE, which ignores RLS) to `anon`/`authenticated`: `revoke all` from both, grant back only what the policies cover, and assert in pgTAP that truncate fails.
 - **React**: no Next.js directives (`"use client"` etc.); hooks go in `src/components/hooks/`.
 
 ## Commands

@@ -358,6 +358,15 @@ The middleware adds one small PostgREST query (`profiles.role` by primary key) p
 - CI smoke job: `.github/workflows/ci.yml`
 - Local auth config: `supabase/config.toml:169`, `:204`
 
+## Implementation Notes
+
+Deviations from the Phase contracts above, found during implementation. The code follows these notes, not the original text.
+
+- **Phase 1 §2, `[auth.email] enable_signup`**: keep it `true`. Setting it to `false` switches off the whole email provider, so sign-in fails with `email_provider_disabled`. Sign-up is blocked by `[auth] enable_signup = false` alone (fixed in `d80aeb7`).
+- **Phase 1 §1, grants**: the migration does `revoke all on public.profiles from anon, authenticated` plus `grant select … to authenticated`, instead of revoking only insert/update/delete. Supabase's default privileges also grant TRUNCATE, which ignores RLS; the pgTAP suite asserts truncate is rejected. Recorded as a rule in `context/foundation/lessons.md`.
+- **Phase 2 §2, home redirect**: implemented as a `GET` endpoint in `src/pages/index.ts` rather than `index.astro` frontmatter. ESLint's `@typescript-eslint/no-misused-promises` rule crashes on a top-level `return` in Astro frontmatter.
+- **CI Node version**: both jobs use `node-version-file: .nvmrc`. The previous `node-version: 22` resolved to 22.23.3, below Astro's minimum of 22.23.4 (`3f0e674`).
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
