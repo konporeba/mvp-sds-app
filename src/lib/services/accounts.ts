@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { logError } from "@/lib/log";
 import { generatePassword } from "@/lib/password";
@@ -14,6 +14,7 @@ import type { CaregiverAccount } from "@/types";
 const NOT_FOUND = "Nie znaleziono konta.";
 const NOT_CONFIGURED = "Tworzenie kont nie jest skonfigurowane (klucz serwisowy lub wysyłka e-maili).";
 const EMAIL_TAKEN = "Konto z tym adresem e-mail już istnieje.";
+const NOT_ALLOWED = "Tylko administrator może tworzyć konta.";
 const EMAIL_FAILED = "Nie udało się wysłać e-maila z hasłem, więc konto nie zostało utworzone. Spróbuj ponownie.";
 const ROLLBACK_FAILED = " Konto mogło zostać utworzone tylko częściowo — sprawdź listę kont.";
 
@@ -83,6 +84,20 @@ export async function getCaregiver(
   return success(data ? toAccount(data) : null);
 }
 
+/** The signed-in caregiver's workshop name (RLS shows them only their own profile); null when unassigned. */
+export async function getOwnWorkshopName(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<ServiceResult<string | null>> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("workshop:rooms(name)")
+    .eq("id", userId)
+    .maybeSingle<{ workshop: { name: string } | null }>();
+  if (error) return failure("workshop_lookup_failed", error);
+  return success(data?.workshop?.name ?? null);
+}
+
 export async function updateCaregiver(
   supabase: SupabaseClient,
   id: string,
@@ -117,6 +132,17 @@ export async function createCaregiver({
   input,
   signInUrl,
 }: CreateCaregiver): Promise<ServiceResult<CaregiverAccount>> {
+  // The service-role client bypasses RLS, so first confirm through the caller's own session that
+  // they are the admin: the route guard must not be the only line of defence.
+  const roleCheck: { data: unknown; error: PostgrestError | null } = await supabase.rpc("is_admin");
+  if (roleCheck.error) {
+    logError("account_admin_check_failed", { code: roleCheck.error.code, message: roleCheck.error.message });
+    return { ok: false, message: SAVE_FAILED };
+  }
+  if (roleCheck.data !== true) {
+    return { ok: false, message: NOT_ALLOWED };
+  }
+
   const admin = createAdminClient();
   if (!admin || !emailConfigured()) {
     logError("account_create_not_configured", { serviceRole: Boolean(admin), email: emailConfigured() });

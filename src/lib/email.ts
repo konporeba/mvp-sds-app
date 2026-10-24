@@ -17,6 +17,8 @@ const SEND_FAILED = "Nie udało się wysłać e-maila. Spróbuj ponownie.";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+// A hung provider must fail like any other send error, so the new account is rolled back.
+const SEND_TIMEOUT_MS = 10_000;
 
 function localMailpit(): URL | null {
   if (!MAILPIT_URL) return null;
@@ -79,7 +81,7 @@ export async function sendEmail(email: Email): Promise<ServiceResult> {
   }
 
   try {
-    const response = await fetch(request.url, request.init);
+    const response = await fetch(request.url, { ...request.init, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
     if (!response.ok) {
       // The response body may echo the recipient; log the status only.
       logError("email_send_failed", { transport: EMAIL_TRANSPORT, status: response.status });

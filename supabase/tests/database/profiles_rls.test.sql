@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(33);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -103,10 +103,28 @@ select throws_ok(
   'caregiver cannot change their email'
 );
 
+update public.profiles set workshop_room_id = '10000000-0000-0000-0000-0000000000a1'
+  where id = '00000000-0000-0000-0000-0000000000c1';
+
+select is(
+  (select workshop_room_id from public.profiles where id = '00000000-0000-0000-0000-0000000000c1'),
+  null,
+  'caregiver cannot choose their own workshop'
+);
+
+-- Invisible to caregiver 1, so checked as the admin below.
+update public.profiles set first_name = 'Obca' where id = '00000000-0000-0000-0000-0000000000c2';
+
 -- As the admin.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 
 select is(public.is_admin(), true, 'is_admin() is true for the admin');
+
+select is(
+  (select first_name from public.profiles where id = '00000000-0000-0000-0000-0000000000c2'),
+  null,
+  'caregiver cannot change another caregiver''s name'
+);
 
 select is(
   (select count(*) from public.profiles where id in (

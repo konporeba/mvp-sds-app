@@ -3,7 +3,7 @@ import { CircleAlert, Users } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
-import { logError } from "@/lib/log";
+import { getOwnWorkshopName } from "@/lib/services/accounts";
 import { createClient } from "@/lib/supabase";
 
 // The caregiver's own workshop: where they land after signing in. S-04 adds the
@@ -16,16 +16,11 @@ let workshopName: string | null = null;
 let loadError: string | null = null;
 
 if (supabase && user) {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("workshop:rooms(name)")
-    .eq("id", user.id)
-    .maybeSingle<{ workshop: { name: string } | null }>();
-  if (error) {
-    logError("workshop_lookup_failed", { userId: user.id, code: error.code, message: error.message });
-    loadError = "Nie udało się wczytać pracowni. Odśwież stronę.";
+  const result = await getOwnWorkshopName(supabase, user.id);
+  if (result.ok) {
+    workshopName = result.data;
   } else {
-    workshopName = data?.workshop?.name ?? null;
+    loadError = "Nie udało się wczytać pracowni. Odśwież stronę.";
   }
 } else {
   loadError = "Baza danych jest chwilowo niedostępna.";
