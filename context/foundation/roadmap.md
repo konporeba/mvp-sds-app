@@ -210,7 +210,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-03, S-04, S-05, S-06, S-07, S-08, S-10
 - **Blockers:** —
 - **Unknowns:** —
-- **Risk:** Also the PRD's only answer to a lost phone or a departing caregiver, so a reset must end the user's existing sessions, not only change the password.
+- **Risk:** Also the PRD's only answer to a lost phone or a departing caregiver, so a reset must end the user's existing sessions, not only change the password. Ended sessions come back from `getUser()` as 4xx `AuthApiError`s (`session_not_found`, `refresh_token_not_found`), which `src/middleware.ts` currently logs as `get_user_failed`; treat them as expected sign-outs and stop logging them (F-02 impl-review F5).
 - **Status:** proposed
 
 ### S-10: Monthly attendance totals
