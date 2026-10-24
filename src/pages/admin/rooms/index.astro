@@ -1,0 +1,117 @@
+---
+import { ChevronRight, RotateCcw, Shapes, Stethoscope } from "lucide-react";
+import RoomForm from "@/components/admin/RoomForm";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { takeFlash } from "@/lib/flash";
+import { listRooms } from "@/lib/services/rooms";
+import { createClient } from "@/lib/supabase";
+import { ROOM_KIND_LABELS, type Room } from "@/types";
+
+const flash = takeFlash(Astro.cookies);
+// A failed create comes back with what was typed; its error belongs inside the form.
+const createError = flash.values ? flash.error : undefined;
+const pageError = flash.values ? undefined : flash.error;
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const result = supabase ? await listRooms(supabase) : null;
+const rooms: Room[] = result?.ok ? result.data : [];
+const loadError = result && !result.ok ? result.message : supabase ? null : "Baza danych jest chwilowo niedostępna.";
+
+const active = rooms.filter((room) => !room.archivedAt);
+const archived = rooms.filter((room) => room.archivedAt);
+const groups = [
+  { title: "Pracownie", empty: "Brak pracowni.", rooms: active.filter((r) => r.kind === "workshop"), Icon: Shapes },
+  {
+    title: "Specjaliści",
+    empty: "Brak pokoi specjalistów.",
+    rooms: active.filter((r) => r.kind === "specialist"),
+    Icon: Stethoscope,
+  },
+];
+---
+
+<Layout title="Pokoje">
+  <AppShell title="Pokoje" subtitle="Pracownie i pokoje specjalistów">
+    <div class="flex max-w-3xl flex-col gap-4">
+      <Notice notice={flash.notice} error={pageError ?? loadError} />
+
+      <section class="glass rounded-3xl p-5" aria-labelledby="add-room">
+        <h2 id="add-room" class="mb-4 text-base font-bold">
+          Dodaj pokój
+        </h2>
+        <RoomForm
+          client:load
+          action="/api/admin/rooms"
+          submitLabel="Dodaj pokój"
+          initialName={flash.values?.name ?? ""}
+          initialKind={flash.values?.kind ?? ""}
+          otherNames={rooms.map((room) => room.name)}
+          serverError={createError}
+        />
+      </section>
+
+      {groups.map(({ title, empty, rooms: groupRooms, Icon }) => (
+        <section class="glass rounded-3xl p-2" aria-label={title}>
+          <h2 class="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            {title} · {groupRooms.length}
+          </h2>
+          {groupRooms.length === 0 ? (
+            <p class="text-muted-foreground px-3 pb-3 text-sm">{empty}</p>
+          ) : (
+            <ul class="flex flex-col">
+              {groupRooms.map((room) => (
+                <li>
+                  <a
+                    href={`/admin/rooms/${room.id}`}
+                    class="hover:bg-nav-active focus-visible:ring-ring flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <span class="bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm">
+                      <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                    <span class="flex min-w-0 flex-1 flex-col">
+                      <span class="truncate text-sm font-semibold">{room.name}</span>
+                      <span class="text-muted-foreground text-xs">{ROOM_KIND_LABELS[room.kind]}</span>
+                    </span>
+                    <ChevronRight className="text-muted-foreground size-[18px]" aria-label="Edytuj" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+
+      {archived.length > 0 && (
+        <details class="glass rounded-3xl p-2">
+          <summary class="text-muted-foreground flex min-h-11 cursor-pointer items-center px-3 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            Zarchiwizowane · {archived.length}
+          </summary>
+          <ul class="flex flex-col">
+            {archived.map((room) => (
+              <li class="flex min-h-12 items-center gap-3 px-3 py-1.5">
+                <a
+                  href={`/admin/rooms/${room.id}`}
+                  class="flex min-w-0 flex-1 flex-col hover:underline focus-visible:underline focus-visible:outline-none"
+                >
+                  <span class="text-muted-foreground truncate text-sm font-semibold">{room.name}</span>
+                  <span class="text-muted-foreground text-xs">{ROOM_KIND_LABELS[room.kind]} · zarchiwizowany</span>
+                </a>
+                <form method="POST" action={`/api/admin/rooms/${room.id}/restore`}>
+                  <button
+                    type="submit"
+                    class="bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center gap-1.5 rounded-sm border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    Przywróć
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  </AppShell>
+</Layout>

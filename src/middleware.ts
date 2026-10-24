@@ -8,8 +8,8 @@ const PROTECTED_ROUTES = ["/dashboard", "/admin"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
 const SIGNIN_PATH = "/auth/signin";
 
-const NO_ACCESS = "Your account has no access. Contact the administrator.";
-const ACCESS_CHECK_FAILED = "Could not verify your access. Try again.";
+const NO_ACCESS = "Twoje konto nie ma dostępu. Skontaktuj się z administratorem.";
+const ACCESS_CHECK_FAILED = "Nie udało się sprawdzić uprawnień. Spróbuj ponownie.";
 
 function matches(pathname: string, routes: string[]) {
   return routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));

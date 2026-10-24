@@ -1,0 +1,31 @@
+---
+// Outcome of a redirected admin form post (?notice= / ?error=): colour, icon and words together.
+import { CircleAlert, CircleCheck } from "lucide-react";
+
+interface Props {
+  notice?: string | null;
+  error?: string | null;
+}
+
+const { notice, error } = Astro.props;
+---
+
+{error ? (
+  <p
+    role="alert"
+    class="bg-danger-soft text-danger mb-4 flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
+  >
+    <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
+    {error}
+  </p>
+) : (
+  notice && (
+    <p
+      role="status"
+      class="bg-success-soft text-success mb-4 flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
+    >
+      <CircleCheck className="mt-px size-4 shrink-0" aria-hidden="true" />
+      {notice}
+    </p>
+  )
+)}

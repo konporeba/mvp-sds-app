@@ -1,82 +1,135 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark mode follows the device setting; there is no toggle. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
+/*
+ * Design system "mvp-sds" (canvas "ŚDS Mszana Górna — aplikacja", board "Design system" v4):
+ * Earthy Forest palette, frosted-glass tiles on soft gradients, one green accent.
+ * shadcn's semantic tokens carry the palette, so ui/ components pick it up.
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light dark;
+  --radius: 14px;
+
+  --background: #f2f0ea;
+  --foreground: #1c2a23;
+  --card: rgba(255, 255, 255, 0.58);
+  --card-foreground: #1c2a23;
+  --popover: #ffffff;
+  --popover-foreground: #1c2a23;
+  --primary: #3a5a40;
+  --primary-foreground: #ffffff;
+  --secondary: rgba(255, 255, 255, 0.75);
+  --secondary-foreground: #1c2a23;
+  --muted: rgba(44, 67, 55, 0.07);
+  --muted-foreground: #56635b;
+  --accent: rgba(88, 129, 87, 0.13);
+  --accent-foreground: #2f5236;
+  --destructive: #a3221b;
+  --border: rgba(44, 67, 55, 0.12);
+  --input: rgba(44, 67, 55, 0.12);
+  --ring: #3a5a40;
+
+  --title: #22352b;
+  --label: #33433a;
+  --link: #3a5a40;
+  --input-bg: rgba(255, 255, 255, 0.75);
+  --glass: rgba(255, 255, 255, 0.58);
+  --glass-strong: rgba(255, 255, 255, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 12px 32px -20px rgba(52, 78, 65, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --nav-active: rgba(255, 255, 255, 0.85);
+  --nav-active-shadow: 0 4px 14px -8px rgba(52, 78, 65, 0.45);
+  --grad: linear-gradient(135deg, #6a9468 0%, #3a5a40 55%, #2f473a 100%);
+  --grad-shadow: 0 8px 18px -10px rgba(58, 90, 64, 0.7);
+  --on-grad: #ffffff;
+  --hero-grad: linear-gradient(120deg, #2f473a 0%, #3a5a40 40%, #588157 80%, #8da77a 100%);
+  --logo-tile: #ffffff;
+
+  /* Statuses: always paired with an icon and a word, never colour alone. */
+  --info: #1c5799;
+  --info-soft: rgba(30, 95, 168, 0.1);
+  --warning: #7a4f00;
+  --warning-soft: rgba(240, 190, 90, 0.22);
+  --danger: #a3221b;
+  --danger-soft: rgba(179, 38, 30, 0.1);
+  --success: #2f5236;
+  --success-soft: rgba(88, 129, 87, 0.13);
+
+  --app-bg:
+    radial-gradient(70% 60% at 10% 0%, #d5e0c6 0%, rgba(213, 224, 198, 0) 60%),
+    radial-gradient(60% 50% at 100% 30%, #c7dccd 0%, rgba(199, 220, 205, 0) 60%),
+    radial-gradient(60% 50% at 40% 100%, #e9e3d3 0%, rgba(233, 227, 211, 0) 60%), #f2f0ea;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/* "Ciemna sosna": statuses are lightened for contrast. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0c120f;
+    --foreground: #eef0e8;
+    --card: rgba(255, 255, 255, 0.065);
+    --card-foreground: #eef0e8;
+    --popover: #16201a;
+    --popover-foreground: #eef0e8;
+    --primary: #a3b18a;
+    --primary-foreground: #12201a;
+    --secondary: rgba(255, 255, 255, 0.05);
+    --secondary-foreground: #eef0e8;
+    --muted: rgba(255, 255, 255, 0.06);
+    --muted-foreground: #a3aea4;
+    --accent: rgba(163, 177, 138, 0.14);
+    --accent-foreground: #c9d8b6;
+    --destructive: #f4a39b;
+    --border: rgba(255, 255, 255, 0.12);
+    --input: rgba(255, 255, 255, 0.12);
+    --ring: #a3b18a;
+
+    --title: #e4ead8;
+    --label: #d5dbd2;
+    --link: #c9d4b4;
+    --input-bg: rgba(255, 255, 255, 0.05);
+    --glass: rgba(255, 255, 255, 0.065);
+    --glass-strong: rgba(28, 40, 33, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --nav-active: rgba(255, 255, 255, 0.12);
+    --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --grad: linear-gradient(135deg, #d6e0c2 0%, #a3b18a 50%, #7fa27d 100%);
+    --grad-shadow: 0 8px 20px -10px rgba(163, 177, 138, 0.55);
+    --on-grad: #12201a;
+    --hero-grad: linear-gradient(120deg, #1f3328 0%, #2f473a 45%, #3a5a40 100%);
+    --logo-tile: #f6f5f0;
+
+    --info: #9cc4f4;
+    --info-soft: rgba(138, 184, 240, 0.13);
+    --warning: #f2cb79;
+    --warning-soft: rgba(240, 196, 106, 0.13);
+    --danger: #f4a39b;
+    --danger-soft: rgba(242, 139, 130, 0.14);
+    --success: #c9d8b6;
+    --success-soft: rgba(163, 177, 138, 0.14);
+
+    --app-bg:
+      radial-gradient(110% 70% at 0% 0%, rgba(88, 129, 87, 0.5) 0%, rgba(88, 129, 87, 0) 55%),
+      radial-gradient(90% 60% at 100% 10%, rgba(52, 78, 65, 0.85) 0%, rgba(52, 78, 65, 0) 60%),
+      radial-gradient(80% 55% at 50% 100%, rgba(163, 177, 138, 0.22) 0%, rgba(163, 177, 138, 0) 60%), #0c120f;
+  }
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter Variable", system-ui, sans-serif;
+
+  /* Canvas radii 11 · 14 · 18 · 22 · 24. */
+  --radius-sm: 11px;
+  --radius-md: 13px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: 18px;
+  --radius-2xl: 22px;
+  --radius-3xl: 24px;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -95,23 +148,51 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-title: var(--title);
+  --color-label: var(--label);
+  --color-link: var(--link);
+  --color-input-bg: var(--input-bg);
+  --color-glass-strong: var(--glass-strong);
+  --color-nav-active: var(--nav-active);
+  --color-on-grad: var(--on-grad);
+  --color-logo-tile: var(--logo-tile);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
 }
 
-@utility bg-cosmic {
-  background-image: linear-gradient(to bottom, #0a0e1a, #0f1529, #0a0e1a);
+@utility bg-app {
+  background: var(--app-bg);
+}
+
+/* Frosted-glass tile. Use on cards and navigation, not on every list row (blur is costly on tablets). */
+@utility glass {
+  background-color: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+
+@utility bg-grad {
+  background-image: var(--grad);
+  color: var(--on-grad);
+  box-shadow: var(--grad-shadow);
+}
+
+@utility bg-hero {
+  background-image: var(--hero-grad);
+  color: #ffffff;
+}
+
+@utility shadow-nav-active {
+  box-shadow: var(--nav-active-shadow);
 }
 
 @layer base {
@@ -119,6 +200,12 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-app text-foreground font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-title;
+    letter-spacing: -0.02em;
   }
 }

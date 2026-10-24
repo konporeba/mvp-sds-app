@@ -4,14 +4,14 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 
 ## Hard rules
 
-- **Participant data**: only first/last name, decision dates and plan evaluation dates; no health, address or contact fields.
+- **Participant data**: only first/last name, decision dates and plan evaluation dates, plus an optional home workshop; no health, address or contact fields. Decision and plan dates live in `participant_deadlines`, readable by the admin only.
 - **No public sign-up**: only the admin creates accounts (password emailed to the user's chosen address); no sign-up page or endpoint for unauthenticated users.
 - **Roles**: one admin; caregivers. Admin-only: create/edit participants, rooms, schedules and calendar events; create accounts; reset passwords. Caregivers: mark attendance, move participants between rooms, view. Enforce in RLS policies, not only the UI.
 - **Offline-safe marks**: attendance marks and moves recorded offline must never be lost; deliver them when the connection returns.
 - **Single facility**: do not add facility or tenant scoping to tables or routes.
 - **Tailwind**: merge conditional classes with `cn()` from `@/lib/utils`; never concatenate class strings.
 - **API routes**: use uppercase `GET`, `POST` exports; validate input with zod.
-- **Migrations**: `supabase/migrations/YYYYMMDDHHmmss_short_description.sql`; enable RLS on every new table with per-operation, per-role policies. Supabase grants new tables everything (incl. TRUNCATE, which ignores RLS) to `anon`/`authenticated`: `revoke all` from both, grant back only what the policies cover, and assert in pgTAP that truncate fails. CI pushes migrations to production **before** deploying the code, so a migration must keep working with the currently deployed code: expand first (add), contract (drop/rename) only in a later deploy.
+- **Migrations**: `supabase/migrations/YYYYMMDDHHmmss_short_description.sql`; enable RLS on every new table with per-operation, per-role policies. Supabase grants new tables everything (incl. TRUNCATE, which ignores RLS) to `anon`/`authenticated`: `revoke all` from both, grant back only what the policies cover, and assert in pgTAP that truncate fails. CI pushes migrations to production **before** deploying the code, so a migration must keep working with the currently deployed code: expand first (add), contract (drop/rename) only in a later deploy. Tables that reference `participants` or `rooms` use `on delete restrict`, so deleting a record that is in use fails instead of erasing history.
 - **React**: no Next.js directives (`"use client"` etc.); hooks go in `src/components/hooks/`.
 
 ## Commands

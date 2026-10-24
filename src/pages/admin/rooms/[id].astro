@@ -1,0 +1,111 @@
+---
+import { Archive, ArrowLeft, RotateCcw, Trash2 } from "lucide-react";
+import RoomForm from "@/components/admin/RoomForm";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { takeFlash } from "@/lib/flash";
+import { idSchema } from "@/lib/schemas/id";
+import { getRoom, listRooms } from "@/lib/services/rooms";
+import { createClient } from "@/lib/supabase";
+
+const NOT_FOUND = "Nie znaleziono pokoju.";
+
+const id = idSchema.safeParse(Astro.params.id);
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+const [roomResult, roomsResult] =
+  id.success && supabase ? await Promise.all([getRoom(supabase, id.data), listRooms(supabase)]) : [null, null];
+const room = roomResult?.ok ? roomResult.data : null;
+const otherNames = roomsResult?.ok ? roomsResult.data.filter((r) => r.id !== room?.id).map((r) => r.name) : [];
+const loadError = roomResult && !roomResult.ok ? roomResult.message : room ? null : NOT_FOUND;
+if (!room && loadError === NOT_FOUND) {
+  Astro.response.status = 404;
+}
+
+const flash = takeFlash(Astro.cookies);
+const secondaryButton =
+  "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none";
+---
+
+<Layout title={room ? `Pokój ${room.name}` : "Pokój"}>
+  <AppShell title={room?.name ?? "Pokój"} subtitle={room?.archivedAt ? "Pokój zarchiwizowany" : "Edycja pokoju"}>
+    <div class="flex max-w-2xl flex-col gap-4">
+      <a
+        href="/admin/rooms"
+        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Wszystkie pokoje
+      </a>
+
+      <Notice notice={flash.notice} error={flash.error ?? loadError} />
+
+      {room && (
+        <>
+          <section class="glass rounded-3xl p-5" aria-label="Dane pokoju">
+            <RoomForm
+              client:load
+              action={`/api/admin/rooms/${room.id}`}
+              submitLabel="Zapisz zmiany"
+              initialName={room.name}
+              initialKind={room.kind}
+              otherNames={otherNames}
+            />
+          </section>
+
+          <section class="glass flex flex-col gap-4 rounded-3xl p-5" aria-labelledby="room-actions">
+            <h2 id="room-actions" class="text-base font-bold">
+              Archiwizacja i usuwanie
+            </h2>
+
+            {room.archivedAt ? (
+              <div class="flex flex-col gap-2">
+                <p class="text-muted-foreground text-sm">
+                  Pokój jest zarchiwizowany: nie widać go na listach ani przy wyborze pracowni.
+                </p>
+                <form method="POST" action={`/api/admin/rooms/${room.id}/restore`}>
+                  <button type="submit" class:list={secondaryButton}>
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    Przywróć
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <div class="flex flex-col gap-2">
+                <p class="text-muted-foreground text-sm">
+                  Zarchiwizuj pokój, który już nie działa. Zniknie z list, ale jego historia zostanie zachowana.
+                </p>
+                <form method="POST" action={`/api/admin/rooms/${room.id}/archive`}>
+                  <button type="submit" class:list={secondaryButton}>
+                    <Archive className="size-4" aria-hidden="true" />
+                    Zarchiwizuj
+                  </button>
+                </form>
+              </div>
+            )}
+
+            <div class="border-border flex flex-col gap-2 border-t pt-4">
+              <p class="text-muted-foreground text-sm">
+                Usuń tylko pokój dodany przez pomyłkę. Pokoju przypisanego uczestnikom nie da się usunąć.
+              </p>
+              <form
+                method="POST"
+                action={`/api/admin/rooms/${room.id}/delete`}
+                onsubmit="return confirm('Usunąć ten pokój na stałe? Tej operacji nie można cofnąć.')"
+              >
+                <button
+                  type="submit"
+                  class="bg-danger-soft text-danger focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border border-current/25 px-4 text-sm font-semibold hover:brightness-95 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Usuń pokój
+                </button>
+              </form>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  </AppShell>
+</Layout>

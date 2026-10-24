@@ -1,17 +1,42 @@
 ---
+import { Info } from "lucide-react";
 import Layout from "@/layouts/Layout.astro";
 import SignInForm from "@/components/auth/SignInForm";
 
 const error = Astro.url.searchParams.get("error");
 ---
 
-<Layout title="Sign in">
-  <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl border border-white/10 bg-white/10 p-8 text-white backdrop-blur-xl">
-      <h1 class="mb-6 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-center text-2xl font-bold text-transparent">
-        Sign in
-      </h1>
+<Layout title="Logowanie">
+  <div class="mx-auto flex min-h-screen w-full max-w-sm flex-col gap-7 px-5 pt-16 pb-7">
+    <div class="flex flex-col items-center gap-5">
+      <div class="glass rounded-[30px] p-2">
+        <div class="bg-logo-tile flex h-[140px] w-[184px] items-center justify-center rounded-[23px]">
+          <img
+            src="/logo.png"
+            alt="Logo Środowiskowego Domu Samopomocy w Mszanie Górnej"
+            width="164"
+            height="127"
+            class="block w-[164px]"
+          />
+        </div>
+      </div>
+      <div class="flex flex-col items-center gap-1.5 text-center">
+        <h1 class="text-2xl font-bold">Witaj ponownie</h1>
+        <p class="text-muted-foreground text-sm leading-normal">Zaloguj się do aplikacji ŚDS Mszana Górna.</p>
+      </div>
+    </div>
+
+    <div class="glass rounded-3xl p-5">
       <SignInForm serverError={error} client:load />
+    </div>
+
+    <div class="glass mt-auto flex items-center gap-3 rounded-xl p-3.5">
+      <span class="bg-accent text-primary flex size-[34px] shrink-0 items-center justify-center rounded-[10px]">
+        <Info className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <span class="text-muted-foreground text-[13px] leading-snug">
+        Konto zakłada administrator placówki. Hasło przyjdzie na wybrany przez Ciebie e-mail.
+      </span>
     </div>
   </div>
 </Layout>
