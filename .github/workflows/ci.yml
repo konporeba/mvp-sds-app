@@ -39,15 +39,19 @@ jobs:
       - run: npm ci
       - name: Start local Supabase
         run: |
-          supabase start -x studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
           supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' > supabase.env
       - name: Run database tests
         run: supabase test db
-      # The service-role key bypasses RLS: it stays out of .env/.dev.vars and reaches only the smoke step.
+      # The preview creates caregiver accounts, so it gets the throwaway stack's service-role key, and
+      # sends their email to the stack's Mailpit, where the smoke test reads the password back.
       - name: Configure secrets for build and preview
         run: |
           source supabase.env
-          printf 'SUPABASE_URL=%s\nSUPABASE_KEY=%s\n' "$API_URL" "$ANON_KEY" > .env
+          {
+            printf 'SUPABASE_URL=%s\nSUPABASE_KEY=%s\nSUPABASE_SERVICE_ROLE_KEY=%s\n' "$API_URL" "$ANON_KEY" "$SERVICE_ROLE_KEY"
+            printf 'EMAIL_TRANSPORT=mailpit\nMAILPIT_URL=http://127.0.0.1:54324\nEMAIL_FROM=SDS <no-reply@sds.local>\n'
+          } > .env
           cp .env .dev.vars
       - run: npm run build
       - name: Run smoke test against production preview
@@ -119,11 +123,15 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
         run: |
           missing=""
           for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD \
-            SUPABASE_PROJECT_REF SUPABASE_URL SUPABASE_KEY PRODUCTION_URL; do
+            SUPABASE_PROJECT_REF SUPABASE_URL SUPABASE_KEY SUPABASE_SERVICE_ROLE_KEY RESEND_API_KEY EMAIL_FROM \
+            PRODUCTION_URL; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -149,15 +157,23 @@ jobs:
           supabase db push --linked
       - name: Build
         run: npm run build
+      # Never EMAIL_TRANSPORT or MAILPIT_URL: without them production always sends through Resend.
       - name: Deploy Worker with its secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
           SECRETS_FILE: ${{ runner.temp }}/worker-secrets.json
         run: |
-          node -e 'require("fs").writeFileSync(process.env.SECRETS_FILE, JSON.stringify({ SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_KEY: process.env.SUPABASE_KEY }))'
+          node -e '
+            const names = ["SUPABASE_URL", "SUPABASE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "RESEND_API_KEY", "EMAIL_FROM"];
+            const secrets = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+            require("fs").writeFileSync(process.env.SECRETS_FILE, JSON.stringify(secrets));
+          '
           npx wrangler deploy --secrets-file "$SECRETS_FILE"
       - name: Remove secrets file
         if: always()

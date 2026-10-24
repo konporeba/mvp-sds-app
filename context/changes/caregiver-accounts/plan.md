@@ -467,21 +467,21 @@ The existing room cleanup has to run after the account is deleted, because of `o
 
 #### Automated
 
-- [x] 4.1 Lint, type check and build pass
-- [x] 4.2 Existing smoke passes
+- [x] 4.1 Lint, type check and build pass — 6144b42
+- [x] 4.2 Existing smoke passes — 6144b42
 
 #### Manual
 
-- [x] 4.3 Caregiver lands on /workshop with their workshop on a phone-width browser
-- [x] 4.4 Unassigned caregiver sees the unassigned message
-- [x] 4.5 Admin still lands on /dashboard and is redirected from /workshop
+- [x] 4.3 Caregiver lands on /workshop with their workshop on a phone-width browser — 6144b42
+- [x] 4.4 Unassigned caregiver sees the unassigned message — 6144b42
+- [x] 4.5 Admin still lands on /dashboard and is redirected from /workshop — 6144b42
 
 ### Phase 5: CI, deploy, smoke and docs
 
 #### Automated
 
-- [ ] 5.1 Full local CI set passes
-- [ ] 5.2 Smoke passes locally with Mailpit
+- [x] 5.1 Full local CI set passes
+- [x] 5.2 Smoke passes locally with Mailpit
 - [ ] 5.3 PR ci and smoke jobs pass on GitHub
 
 #### Manual

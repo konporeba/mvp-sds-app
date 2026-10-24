@@ -27,20 +27,20 @@ Natalia manages a day-support facility where participants move between workshops
 
 ## At a glance
 
-| ID   | Change ID                    | Outcome (user can …)                                                                                  | Prerequisites | PRD refs                              | Status   |
-| ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------- | -------- |
-| F-01 | admin-only-access            | (foundation) public sign-up is gone; admin and caregiver roles exist and are enforced in the database | —             | Access Control, FR-003                | done     |
-| F-02 | production-deploy-pipeline   | (foundation) merges to main reach a production environment, with server errors visible                | —             | NFR (mobile browsers), NFR (5 s sync) | done     |
-| S-01 | rooms-and-participant-roster | admin can manage rooms and add/edit participants with their decision and plan dates                   | F-01          | FR-005, FR-006                        | done     |
+| ID   | Change ID                    | Outcome (user can …)                                                                                  | Prerequisites | PRD refs                              | Status      |
+| ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------- | ----------- |
+| F-01 | admin-only-access            | (foundation) public sign-up is gone; admin and caregiver roles exist and are enforced in the database | —             | Access Control, FR-003                | done        |
+| F-02 | production-deploy-pipeline   | (foundation) merges to main reach a production environment, with server errors visible                | —             | NFR (mobile browsers), NFR (5 s sync) | done        |
+| S-01 | rooms-and-participant-roster | admin can manage rooms and add/edit participants with their decision and plan dates                   | F-01          | FR-005, FR-006                        | done        |
 | S-02 | caregiver-accounts           | admin can create a caregiver account and assign a workshop; the caregiver logs in straight into it    | F-01, S-01    | FR-001, FR-003, FR-004                | in-progress |
-| S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | blocked  |
-| S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | proposed |
-| S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | proposed |
-| S-06 | offline-safe-marks-and-moves | caregiver keeps marking and moving while offline; nothing is lost when the connection returns         | S-05          | FR-009, FR-010, NFR (offline)         | proposed |
-| S-07 | deadline-reminders           | admin is reminded in the app and by email before decisions and plan evaluations fall due              | S-01, S-02    | FR-012, FR-013                        | proposed |
-| S-08 | shared-calendar              | admin creates events; every user sees the calendar and is notified of new events                      | S-07          | FR-014, FR-015                        | proposed |
-| S-09 | password-reset               | admin can reset a user's password and the new one is emailed                                          | S-02          | FR-002                                | proposed |
-| S-10 | monthly-attendance-totals    | admin sees each participant's attended days per month                                                 | S-04          | FR-016                                | blocked  |
+| S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | blocked     |
+| S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | proposed    |
+| S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | proposed    |
+| S-06 | offline-safe-marks-and-moves | caregiver keeps marking and moving while offline; nothing is lost when the connection returns         | S-05          | FR-009, FR-010, NFR (offline)         | proposed    |
+| S-07 | deadline-reminders           | admin is reminded in the app and by email before decisions and plan evaluations fall due              | S-01, S-02    | FR-012, FR-013                        | proposed    |
+| S-08 | shared-calendar              | admin creates events; every user sees the calendar and is notified of new events                      | S-07          | FR-014, FR-015                        | proposed    |
+| S-09 | password-reset               | admin can reset a user's password and the new one is emailed                                          | S-02          | FR-002                                | proposed    |
+| S-10 | monthly-attendance-totals    | admin sees each participant's attended days per month                                                 | S-04          | FR-016                                | blocked     |
 
 ## Streams
 
@@ -119,7 +119,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-03, F-02
 - **Blockers:** —
 - **Unknowns:**
-  - Which email service sends account, reminder and calendar mail, and from what sender address? — Owner: user. Block: no.
+  - Which email service sends account, reminder and calendar mail, and from what sender address? — Owner: user. Block: no. **Resolved:** Resend, sending from the user's own verified domain; the sender address is the `EMAIL_FROM` secret (`sendEmail` in `src/lib/email.ts`, reused by S-07, S-08 and S-09).
 - **Risk:** Introduces outbound email for the first time; S-07, S-08 and S-09 reuse it, so delivery failures must be visible rather than silent.
 - **Status:** in-progress
 

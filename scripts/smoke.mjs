@@ -3,17 +3,20 @@
 //   BASE_URL=http://localhost:4321 npm run smoke
 // Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
 // The service-role key creates the throwaway test users; they and any rooms and participants the run created are
-// deleted again at the end.
+// deleted again at the end. The account steps read the emailed password from the stack's Mailpit (MAILPIT_URL,
+// default http://127.0.0.1:54324), so the app under test must send email there (EMAIL_TRANSPORT=mailpit).
 //
 // SMOKE_MODE=read-only runs only the anonymous steps (redirects, sign-up lock-down, input validation). It needs
 // just SUPABASE_URL and SUPABASE_KEY and creates no users, so CI can run it against production after each deploy.
 
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:4321";
 const READ_ONLY = process.env.SMOKE_MODE === "read-only";
 const { SUPABASE_URL, SUPABASE_KEY } = process.env;
 const SUPABASE_SERVICE_ROLE_KEY = READ_ONLY ? undefined : process.env.SUPABASE_SERVICE_ROLE_KEY;
+const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 if (!SUPABASE_URL || !SUPABASE_KEY || (!READ_ONLY && !SUPABASE_SERVICE_ROLE_KEY)) {
   console.error(
     READ_ONLY
@@ -29,6 +32,7 @@ const password = `Smoke-${randomUUID()}-1a!`;
 const createdUserIds = [];
 const createdRoomIds = [];
 const createdParticipantIds = [];
+const createdMailIds = [];
 
 // One cookie jar per signed-in persona.
 function session() {
@@ -56,7 +60,12 @@ function session() {
       body: form ? new URLSearchParams(form).toString() : undefined,
     });
     storeCookies(response);
-    return { status: response.status, location: response.headers.get("location") ?? "", flash: readFlash(response) };
+    return {
+      status: response.status,
+      location: response.headers.get("location") ?? "",
+      flash: readFlash(response),
+      body: await response.text(),
+    };
   };
 }
 
@@ -115,6 +124,27 @@ async function createUser(label) {
   });
   if (result.data?.id) createdUserIds.push(result.data.id);
   return { ...result, email, id: result.data?.id };
+}
+
+// The account email for `to`, once it reaches Mailpit: its id and the password in it. Null if it never arrives.
+async function readAccountEmail(to) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      const query = encodeURIComponent(`to:"${to}"`);
+      const search = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`)).json();
+      const id = search.messages?.[0]?.ID;
+      if (id) {
+        const message = await (await fetch(`${MAILPIT_URL}/api/v1/message/${id}`)).json();
+        // Mailpit returns the text with CRLF line endings.
+        const match = /Hasło: (\S+)/.exec(message.Text?.replaceAll("\r", "") ?? "");
+        return { id, password: match?.[1] ?? null };
+      }
+    } catch {
+      // Mailpit not reachable (yet): retry, then report the email as missing.
+    }
+    await sleep(250);
+  }
+  return null;
 }
 
 let failed = 0;
@@ -305,6 +335,96 @@ async function participantSteps(admin, caregiverUser) {
   );
 }
 
+// Admin account management over HTTP: create a caregiver, read the emailed password, sign in as them, edit.
+async function accountSteps(admin) {
+  await step("accounts page renders for admin", () => admin("/admin/accounts"), { status: 200 });
+  await step("new account page renders for admin", () => admin("/admin/accounts/new"), { status: 200 });
+
+  const roomName = `Smoke Konto ${runId}`;
+  await step(
+    "admin creates a workshop for the account",
+    () => admin("/api/admin/rooms", { method: "POST", form: { name: roomName, kind: "workshop" } }),
+    noticed("/admin/rooms"),
+  );
+  const room = await supabaseRequest(`/rest/v1/rooms?name=eq.${encodeURIComponent(roomName)}&select=id`);
+  const roomId = room.data?.[0]?.id;
+  if (!roomId) {
+    failed++;
+    console.log("FAIL  account workshop not found; skipping the remaining account steps");
+    return;
+  }
+  createdRoomIds.push(roomId);
+
+  const email = `smoke-account-${runId}@example.com`;
+  const form = { firstName: "Smoke", lastName: `Opiekun ${runId}`, email, workshopRoomId: roomId };
+  await step(
+    "account without a workshop is rejected",
+    () => admin("/api/admin/accounts", { method: "POST", form: { ...form, workshopRoomId: "" } }),
+    refused("/admin/accounts/new"),
+  );
+  await step(
+    "admin creates a caregiver account",
+    () => admin("/api/admin/accounts", { method: "POST", form }),
+    noticed("/admin/accounts"),
+  );
+  const lookup = await step(
+    "find the created account",
+    () => supabaseRequest(`/rest/v1/profiles?email=eq.${encodeURIComponent(email)}&select=id,workshop_room_id`),
+    { status: 200, check: (r) => r.data?.[0]?.workshop_room_id === roomId, label: "200 with the chosen workshop" },
+  );
+  const id = lookup.data?.[0]?.id;
+  if (!id) {
+    failed++;
+    console.log("FAIL  created account not found; skipping the remaining account steps");
+    return;
+  }
+  createdUserIds.push(id);
+
+  const mail = await step(
+    "account email with a password arrives",
+    async () => {
+      const found = await readAccountEmail(email);
+      if (found) createdMailIds.push(found.id);
+      return { status: found?.password ? 200 : 404, location: "", password: found?.password };
+    },
+    { status: 200 },
+  );
+  if (!mail.password) return;
+
+  const caregiver = session();
+  await step(
+    "new caregiver signs in with the emailed password",
+    () => caregiver("/api/auth/signin", { method: "POST", form: { email, password: mail.password } }),
+    { status: 302, location: "/workshop" },
+  );
+  await step("home sends the new caregiver to their workshop", () => caregiver("/"), {
+    status: 302,
+    location: "/workshop",
+  });
+  await step("workshop page shows the caregiver's workshop", () => caregiver("/workshop"), {
+    status: 200,
+    check: (r) => r.body.includes(roomName),
+    label: `200 naming ${roomName}`,
+  });
+  await step(
+    "accounts API forbids caregiver",
+    () => caregiver("/api/admin/accounts", { method: "POST", form: { ...form, email: `x-${email}` } }),
+    { status: 403 },
+  );
+
+  await step("account page renders for admin", () => admin(`/admin/accounts/${id}`), { status: 200 });
+  await step(
+    "admin renames the caregiver",
+    () => admin(`/api/admin/accounts/${id}`, { method: "POST", form: { ...form, firstName: "Zmieniony" } }),
+    noticed("/admin/accounts"),
+  );
+  await step("the new name is saved", () => supabaseRequest(`/rest/v1/profiles?id=eq.${id}&select=first_name`), {
+    status: 200,
+    check: (r) => r.data?.[0]?.first_name === "Zmieniony",
+    label: "200 with the new first name",
+  });
+}
+
 // Steps that need throwaway users, created with the service-role key.
 async function signedInSteps() {
   // Caregiver: allowed on the dashboard, kept out of admin routes.
@@ -364,6 +484,7 @@ async function signedInSteps() {
       "admin page renders for admin",
       "admin room steps",
       "admin participant steps",
+      "admin account steps",
       "admin signs out",
     ]) {
       skip(name, "an admin already exists");
@@ -388,6 +509,7 @@ async function signedInSteps() {
     });
     await roomSteps(admin);
     await participantSteps(admin, caregiverUser);
+    await accountSteps(admin);
     await step("admin signs out", () => admin("/api/auth/signout", { method: "POST" }), {
       status: 302,
       location: "/auth/signin",
@@ -463,18 +585,26 @@ try {
     await signedInSteps();
   }
 } finally {
-  // Participants first: rooms they reference cannot be deleted (on delete restrict).
+  // Participants and users (their profiles) first: rooms they reference cannot be deleted (on delete restrict).
   for (const id of createdParticipantIds) {
     const result = await supabaseRequest(`/rest/v1/participants?id=eq.${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke participant ${id} -> ${result.status}`);
+  }
+  for (const id of createdUserIds) {
+    const result = await supabaseRequest(`/auth/v1/admin/users/${id}`, { method: "DELETE" });
+    if (result.status >= 400) console.log(`WARN  could not delete smoke user ${id} -> ${result.status}`);
   }
   for (const id of createdRoomIds) {
     const result = await supabaseRequest(`/rest/v1/rooms?id=eq.${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke room ${id} -> ${result.status}`);
   }
-  for (const id of createdUserIds) {
-    const result = await supabaseRequest(`/auth/v1/admin/users/${id}`, { method: "DELETE" });
-    if (result.status >= 400) console.log(`WARN  could not delete smoke user ${id} -> ${result.status}`);
+  // The account email carries a working password until the user is gone; drop it from Mailpit too.
+  if (createdMailIds.length > 0) {
+    await fetch(`${MAILPIT_URL}/api/v1/messages`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ IDs: createdMailIds }),
+    }).catch(() => console.log("WARN  could not delete the smoke account email from Mailpit"));
   }
 }
 

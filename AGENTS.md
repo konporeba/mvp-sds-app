@@ -16,7 +16,7 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 
 ## Commands
 
-Scripts: @package.json. Before pushing, run the CI checks: `npm run lint`, `npx astro check`, `npm run build`, `npx supabase test db`. `npm run smoke` needs a running server (`BASE_URL`) plus `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase. `npm run create-admin -- <email>` creates the single admin account.
+Scripts: @package.json. Before pushing, run the CI checks: `npm run lint`, `npx astro check`, `npm run build`, `npx supabase test db`. `npm run smoke` needs a running server (`BASE_URL`) plus `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase, and the server sending email to that stack's Mailpit (it reads the emailed password back). `npm run create-admin -- <email>` creates the single admin account.
 
 Pre-commit hooks (husky + lint-staged) are inactive in a fresh clone; run `npx husky` once.
 
