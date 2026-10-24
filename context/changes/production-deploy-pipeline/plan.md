@@ -345,16 +345,16 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 
 #### Automated
 
-- [x] 2.1 Linting passes
-- [x] 2.2 Workflow and docs are formatted
-- [x] 2.3 CI is green on the PR with deploy skipped
+- [x] 2.1 Linting passes — 8379707
+- [x] 2.2 Workflow and docs are formatted — 8379707
+- [x] 2.3 CI is green on the PR with deploy skipped — 8379707
 
 #### Manual
 
-- [ ] 2.4 GitHub production environment has all secrets and variables
-- [ ] 2.5 Cloudflare token works with wrangler whoami
-- [ ] 2.6 Supabase token sees the production project
-- [ ] 2.7 README Deployment section reads correctly
+- [x] 2.4 GitHub production environment has all secrets and variables — 8379707
+- [x] 2.5 Cloudflare token works with wrangler whoami — 8379707
+- [x] 2.6 Supabase token sees the production project — 8379707
+- [x] 2.7 README Deployment section reads correctly — 8379707
 
 ### Phase 3: Production Rollout
 
@@ -365,7 +365,7 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 
 #### Manual
 
-- [ ] 3.3 Unknown hosted accounts removed and migration list checked before merge
+- [x] 3.3 Unknown hosted accounts removed and migration list checked before merge
 - [ ] 3.4 Site URL set to the production URL
 - [ ] 3.5 Natalia's admin account reaches /admin on production
 - [ ] 3.6 Workers Logs shows requests and no line for a wrong password
