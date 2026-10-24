@@ -1,0 +1,107 @@
+---
+import { ArrowLeft, HeartPulse } from "lucide-react";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { romanWeek, workshopFor } from "@/lib/rotation";
+import { idSchema } from "@/lib/schemas/id";
+import { fullName, getParticipant } from "@/lib/services/participants";
+import { getRotation } from "@/lib/services/rotation";
+import { createClient } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+
+// A participant's individual schedule (FR-018): their group's workshop in each week of the
+// rotation. Names and the group only; no dates or deadlines.
+const NOT_FOUND = "Nie znaleziono uczestnika.";
+
+const id = idSchema.safeParse(Astro.params.id);
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const [participantResult, rotationResult] =
+  id.success && supabase ? await Promise.all([getParticipant(supabase, id.data), getRotation(supabase)]) : [null, null];
+// RLS already hides archived participants from caregivers; hide them from the admin here too.
+const found = participantResult?.ok ? participantResult.data : null;
+const participant = found && !found.archivedAt ? found : null;
+const rotation = rotationResult?.ok ? rotationResult.data : null;
+const failed = [participantResult, rotationResult].flatMap((r) => (r && !r.ok ? [r.message] : []));
+const loadError = failed[0] ?? (participant ? null : NOT_FOUND);
+if (!participant && loadError === NOT_FOUND) {
+  Astro.response.status = 404;
+}
+
+const weeks =
+  participant?.groupId && rotation
+    ? rotation.weeks.map((week) => ({
+        week,
+        workshop: workshopFor(rotation, participant.groupId ?? "", week)?.name ?? null,
+        current: week === rotation.currentWeek,
+      }))
+    : [];
+const title = participant ? fullName(participant) : "Uczestnik";
+---
+
+<Layout title={title}>
+  <AppShell title={title} subtitle={participant?.groupName ? `Grupa ${participant.groupName}` : "Plan zajęć"}>
+    <div class="flex max-w-2xl flex-col gap-4">
+      <a
+        href="/participants"
+        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Wszyscy uczestnicy
+      </a>
+
+      <Notice error={loadError} />
+
+      {participant && rotation && (
+        <>
+          {participant.groupId ? (
+            <section class="glass rounded-3xl p-2" aria-labelledby="schedule">
+              <h2
+                id="schedule"
+                class="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase"
+              >
+                Plan zajęć · rotacja {rotation.weeks.length} tygodni
+              </h2>
+              {rotation.currentWeek === null && (
+                <p class="text-muted-foreground px-3 pb-1 text-sm">Bieżący tydzień rotacji nie jest ustawiony.</p>
+              )}
+              <ol class="flex flex-col">
+                {weeks.map(({ week, workshop, current }) => (
+                  <li
+                    class:list={cn(
+                      "border-border flex min-h-12 items-center gap-3 rounded-xl border-t px-3 py-2 first:border-t-0",
+                      current && "bg-accent border-transparent",
+                    )}
+                    aria-current={current ? "step" : undefined}
+                  >
+                    <span class="w-24 shrink-0 text-sm font-semibold">Tydzień {romanWeek(week)}</span>
+                    <span class:list={cn("flex-1 text-sm", !workshop && "text-muted-foreground")}>
+                      {workshop ?? "—"}
+                    </span>
+                    {current && <span class="text-accent-foreground text-xs font-semibold">Ten tydzień</span>}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : (
+            <p
+              role="status"
+              class="bg-warning-soft text-warning rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
+            >
+              Uczestnik nie ma przypisanej grupy — plan zajęć pojawi się po przypisaniu.
+            </p>
+          )}
+
+          <p class="glass text-muted-foreground flex items-start gap-3 rounded-xl p-4 text-sm">
+            <HeartPulse
+              className="text-accent-foreground mt-px size-5 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            Codziennie także zajęcia z fizjoterapeutą i psychologiem — według ich grafiku.
+          </p>
+        </>
+      )}
+    </div>
+  </AppShell>
+</Layout>

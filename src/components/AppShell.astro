@@ -15,7 +15,12 @@ const { user, role } = Astro.locals;
 const { pathname } = Astro.url;
 
 const items = [
-  ...(role === "caregiver" ? [{ href: "/workshop", label: "Pracownia", Icon: Shapes }] : []),
+  ...(role === "caregiver"
+    ? [
+        { href: "/workshop", label: "Pracownia", Icon: Shapes },
+        { href: "/participants", label: "Uczestnicy", Icon: Users },
+      ]
+    : []),
   { href: "/dashboard", label: "Pulpit", Icon: LayoutDashboard },
   ...(role === "admin"
     ? [

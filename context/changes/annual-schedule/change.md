@@ -3,7 +3,7 @@ change_id: annual-schedule
 title: Annual schedule
 status: implementing
 created: 2026-10-24
-updated: 2026-10-24
+updated: 2026-10-25
 archived_at: null
 ---
 

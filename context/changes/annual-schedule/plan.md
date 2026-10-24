@@ -532,30 +532,30 @@ Prove the flow over HTTP in CI, and record the decisions.
 
 #### Automated
 
-- [x] 3.1 Lint, type check and build pass
-- [x] 3.2 Database tests still pass
+- [x] 3.1 Lint, type check and build pass — c94a985
+- [x] 3.2 Database tests still pass — c94a985
 
 #### Manual
 
-- [x] 3.3 The 2026 plan from schedule.docx saves and reloads exactly
-- [x] 3.4 Duplicate group in a week is rejected; a swap saves
-- [x] 3.5 Stale-week reminder shows and clears correctly
-- [x] 3.6 A workshop in the plan can't be archived until removed
-- [x] 3.7 Removing the current last week clears the current week
-- [x] 3.8 Participant group saves; form works at phone width without double submits
+- [x] 3.3 The 2026 plan from schedule.docx saves and reloads exactly — c94a985
+- [x] 3.4 Duplicate group in a week is rejected; a swap saves — c94a985
+- [x] 3.5 Stale-week reminder shows and clears correctly — c94a985
+- [x] 3.6 A workshop in the plan can't be archived until removed — c94a985
+- [x] 3.7 Removing the current last week clears the current week — c94a985
+- [x] 3.8 Participant group saves; form works at phone width without double submits — c94a985
 
 ### Phase 4: Participant schedule for every user
 
 #### Automated
 
-- [ ] 4.1 Lint, type check and build pass
-- [ ] 4.2 Smoke passes
+- [x] 4.1 Lint, type check and build pass
+- [x] 4.2 Smoke passes
 
 #### Manual
 
-- [ ] 4.3 Caregiver list shows group and this week's workshop on a phone
-- [ ] 4.4 Participant schedule shows the rotation with the current week highlighted
-- [ ] 4.5 Anonymous visitor is sent to sign-in
+- [x] 4.3 Caregiver list shows group and this week's workshop on a phone
+- [x] 4.4 Participant schedule shows the rotation with the current week highlighted
+- [x] 4.5 Anonymous visitor is sent to sign-in
 
 ### Phase 5: Smoke, docs and roadmap
 
