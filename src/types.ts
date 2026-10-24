@@ -50,8 +50,8 @@ export interface Participant {
   id: string;
   firstName: string;
   lastName: string;
-  homeRoomId: string | null;
-  homeRoomName: string | null;
+  groupId: string | null;
+  groupName: string | null;
   archivedAt: string | null;
   deadlines: ParticipantDeadlines | null;
 }

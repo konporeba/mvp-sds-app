@@ -1,5 +1,5 @@
 ---
-import { Archive, ArrowLeft, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, CalendarRange, RotateCcw, Trash2 } from "lucide-react";
 import ParticipantForm from "@/components/admin/ParticipantForm";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
@@ -8,7 +8,7 @@ import { idSchema } from "@/lib/schemas/id";
 import { takeFlash } from "@/lib/flash";
 import { participantFormFromFlash, participantFormInitial } from "@/lib/schemas/participants";
 import { fullName, getParticipant } from "@/lib/services/participants";
-import { listRooms } from "@/lib/services/rooms";
+import { listGroups } from "@/lib/services/groups";
 import { createClient } from "@/lib/supabase";
 
 const NOT_FOUND = "Nie znaleziono uczestnika.";
@@ -16,8 +16,8 @@ const NOT_FOUND = "Nie znaleziono uczestnika.";
 const id = idSchema.safeParse(Astro.params.id);
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 
-const [participantResult, roomsResult] =
-  id.success && supabase ? await Promise.all([getParticipant(supabase, id.data), listRooms(supabase)]) : [null, null];
+const [participantResult, groupsResult] =
+  id.success && supabase ? await Promise.all([getParticipant(supabase, id.data), listGroups(supabase)]) : [null, null];
 const participant = participantResult?.ok ? participantResult.data : null;
 const loadError =
   participantResult && !participantResult.ok ? participantResult.message : participant ? null : NOT_FOUND;
@@ -25,11 +25,7 @@ if (!participant && loadError === NOT_FOUND) {
   Astro.response.status = 404;
 }
 
-// Active workshops, plus the current home if it has since been archived (only possible for an archived participant).
-const rooms = roomsResult?.ok ? roomsResult.data : [];
-const workshops = rooms
-  .filter((r) => r.kind === "workshop" && (!r.archivedAt || r.id === participant?.homeRoomId))
-  .map((r) => ({ id: r.id, name: r.archivedAt ? `${r.name} (zarchiwizowana)` : r.name }));
+const groups = groupsResult?.ok ? groupsResult.data : [];
 
 const flash = takeFlash(Astro.cookies);
 // A failed save comes back with what was typed; its error belongs inside the form.
@@ -64,10 +60,25 @@ const secondaryButton =
               action={`/api/admin/participants/${participant.id}`}
               submitLabel="Zapisz zmiany"
               initial={participantFormFromFlash(flash.values, participantFormInitial(participant))}
-              workshops={workshops}
+              groups={groups}
               serverError={saveError}
             />
           </section>
+
+          {!participant.archivedAt && (
+            <a
+              href={`/participants/${participant.id}`}
+              class="glass hover:bg-nav-active focus-visible:ring-ring flex min-h-14 items-center gap-3 rounded-xl p-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <span class="bg-accent text-accent-foreground flex size-10 shrink-0 items-center justify-center rounded-sm">
+                <CalendarRange className="size-5" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <span class="flex flex-1 flex-col">
+                <span class="text-sm font-semibold">Zobacz plan zajęć</span>
+                <span class="text-muted-foreground text-xs">Pracownie grupy w kolejnych tygodniach rotacji</span>
+              </span>
+            </a>
+          )}
 
           <section class="glass flex flex-col gap-4 rounded-3xl p-5" aria-labelledby="participant-actions">
             <h2 id="participant-actions" class="text-base font-bold">

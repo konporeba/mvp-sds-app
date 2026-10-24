@@ -520,29 +520,29 @@ Prove the flow over HTTP in CI, and record the decisions.
 
 #### Automated
 
-- [x] 2.1 Lint passes
-- [x] 2.2 Type check passes
-- [x] 2.3 Build passes
+- [x] 2.1 Lint passes — 4ef04f9
+- [x] 2.2 Type check passes — 4ef04f9
+- [x] 2.3 Build passes — 4ef04f9
 
 #### Manual
 
-- [x] 2.4 isWeekStale behaves at the Warsaw Monday boundary
+- [x] 2.4 isWeekStale behaves at the Warsaw Monday boundary — 4ef04f9
 
 ### Phase 3: Admin screens — groups, plan, participant group
 
 #### Automated
 
-- [ ] 3.1 Lint, type check and build pass
-- [ ] 3.2 Database tests still pass
+- [x] 3.1 Lint, type check and build pass
+- [x] 3.2 Database tests still pass
 
 #### Manual
 
-- [ ] 3.3 The 2026 plan from schedule.docx saves and reloads exactly
-- [ ] 3.4 Duplicate group in a week is rejected; a swap saves
-- [ ] 3.5 Stale-week reminder shows and clears correctly
-- [ ] 3.6 A workshop in the plan can't be archived until removed
-- [ ] 3.7 Removing the current last week clears the current week
-- [ ] 3.8 Participant group saves; form works at phone width without double submits
+- [x] 3.3 The 2026 plan from schedule.docx saves and reloads exactly
+- [x] 3.4 Duplicate group in a week is rejected; a swap saves
+- [x] 3.5 Stale-week reminder shows and clears correctly
+- [x] 3.6 A workshop in the plan can't be archived until removed
+- [x] 3.7 Removing the current last week clears the current week
+- [x] 3.8 Participant group saves; form works at phone width without double submits
 
 ### Phase 4: Participant schedule for every user
 

@@ -62,3 +62,17 @@ export async function deleteGroup(supabase: SupabaseClient, id: string): Promise
   if (error) return failure("group_delete_failed", error, GROUP_ERRORS);
   return data ? success(data) : { ok: false, message: NOT_FOUND };
 }
+
+/** Active participants per group id. */
+export async function countGroupMembers(supabase: SupabaseClient): Promise<ServiceResult<Map<string, number>>> {
+  const { data, error } = await supabase
+    .from("participants")
+    .select("group_id")
+    .is("archived_at", null)
+    .not("group_id", "is", null)
+    .overrideTypes<{ group_id: string }[], { merge: false }>();
+  if (error) return failure("group_count_failed", error);
+  const counts = new Map<string, number>();
+  for (const row of data) counts.set(row.group_id, (counts.get(row.group_id) ?? 0) + 1);
+  return success(counts);
+}

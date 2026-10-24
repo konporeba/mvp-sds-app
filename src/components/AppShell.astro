@@ -1,7 +1,7 @@
 ---
 // Signed-in page frame from the mvp-sds canvas: a glass sidebar on desktop (lg+),
 // a glass bottom bar on phones and tablets. Only pages that exist get an item.
-import { Crown, DoorOpen, LayoutDashboard, LogOut, Shapes, UserCog, Users } from "lucide-react";
+import { CalendarRange, Crown, DoorOpen, LayoutDashboard, LogOut, Shapes, UserCog, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROLE_LABELS } from "@/types";
 
@@ -21,6 +21,7 @@ const items = [
     ? [
         { href: "/admin/rooms", label: "Pokoje", Icon: DoorOpen },
         { href: "/admin/participants", label: "Uczestnicy", Icon: Users },
+        { href: "/admin/schedule", label: "Plan zajęć", Icon: CalendarRange },
         { href: "/admin/accounts", label: "Konta", Icon: UserCog },
       ]
     : []),

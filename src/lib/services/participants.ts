@@ -6,10 +6,8 @@ import type { DecisionKind, Participant } from "@/types";
 const NOT_FOUND = "Nie znaleziono uczestnika.";
 
 const SAVE_ERRORS = {
-  home_room_not_workshop: "Pracownia domowa musi być pracownią, nie pokojem specjalisty.",
-  home_room_archived: "Wybrana pracownia jest zarchiwizowana. Wybierz aktywną pracownię albo najpierw ją przywróć.",
   participant_not_found: NOT_FOUND,
-  "23503": "Wybrana pracownia nie istnieje.",
+  "23503": "Wybrana grupa nie istnieje.",
   "23514": "Sprawdź daty decyzji: koniec musi być po początku, a okres i obie daty wypełnione razem.",
 };
 
@@ -28,15 +26,15 @@ interface ParticipantRow {
   id: string;
   first_name: string;
   last_name: string;
-  home_room_id: string | null;
+  group_id: string | null;
   archived_at: string | null;
-  home_room: { name: string } | null;
+  group: { name: string } | null;
   // One-to-one (the key is the participant id); null for caregivers, whom RLS shows no deadlines.
   participant_deadlines: DeadlinesRow | DeadlinesRow[] | null;
 }
 
 const COLUMNS =
-  "id, first_name, last_name, home_room_id, archived_at, home_room:rooms(name), participant_deadlines(decision_kind, decision_start, decision_end, plan_evaluation_due)";
+  "id, first_name, last_name, group_id, archived_at, group:participant_groups(name), participant_deadlines(decision_kind, decision_start, decision_end, plan_evaluation_due)";
 
 const collator = new Intl.Collator("pl");
 
@@ -48,8 +46,8 @@ function toParticipant(row: ParticipantRow): Participant {
     id: row.id,
     firstName: row.first_name,
     lastName: row.last_name,
-    homeRoomId: row.home_room_id,
-    homeRoomName: row.home_room?.name ?? null,
+    groupId: row.group_id,
+    groupName: row.group?.name ?? null,
     archivedAt: row.archived_at,
     deadlines: deadlines && {
       decisionKind: deadlines.decision_kind,
@@ -94,11 +92,12 @@ export async function saveParticipant(
   input: ParticipantInput,
 ): Promise<ServiceResult<string>> {
   // The client is untyped, so the function's uuid result arrives as unknown.
-  const response: { data: unknown; error: PostgrestError | null } = await supabase.rpc("save_participant", {
+  // save_participant_with_group, not save_participant: the old function writes the deprecated home workshop.
+  const response: { data: unknown; error: PostgrestError | null } = await supabase.rpc("save_participant_with_group", {
     p_id: id,
     p_first_name: input.firstName,
     p_last_name: input.lastName,
-    p_home_room_id: input.homeRoomId,
+    p_group_id: input.groupId,
     p_decision_kind: input.decisionKind,
     p_decision_start: input.decisionStart,
     p_decision_end: input.decisionEnd,

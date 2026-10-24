@@ -1,8 +1,11 @@
 ---
-import { ArrowRight, DoorOpen, UserCog, Users } from "lucide-react";
+import { ArrowRight, CalendarRange, DoorOpen, UserCog, Users, UsersRound } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import Layout from "@/layouts/Layout.astro";
 import { logError } from "@/lib/log";
+import { romanWeek } from "@/lib/rotation";
+import { listGroups } from "@/lib/services/groups";
+import { getRotation } from "@/lib/services/rotation";
 import { createClient } from "@/lib/supabase";
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -33,11 +36,14 @@ async function countCaregivers() {
   return count;
 }
 
-const [rooms, participants, caregivers] = await Promise.all([
+const [rooms, participants, caregivers, rotationResult, groupsResult] = await Promise.all([
   countActive("rooms"),
   countActive("participants"),
   countCaregivers(),
+  supabase ? getRotation(supabase) : null,
+  supabase ? listGroups(supabase) : null,
 ]);
+const currentWeek = rotationResult?.ok ? rotationResult.data.currentWeek : null;
 
 const sections = [
   { href: "/admin/rooms", label: "Pokoje", note: "Pracownie i specjaliści", count: rooms, Icon: DoorOpen },
@@ -48,12 +54,26 @@ const sections = [
     count: participants,
     Icon: Users,
   },
+  {
+    href: "/admin/schedule",
+    label: "Plan zajęć",
+    note: "Rotacja grup po pracowniach",
+    count: currentWeek === null ? null : `Tydz. ${romanWeek(currentWeek)}`,
+    Icon: CalendarRange,
+  },
+  {
+    href: "/admin/groups",
+    label: "Grupy",
+    note: "Grupy uczestników",
+    count: groupsResult?.ok ? groupsResult.data.length : null,
+    Icon: UsersRound,
+  },
   { href: "/admin/accounts", label: "Konta", note: "Pracownicy i ich pracownie", count: caregivers, Icon: UserCog },
 ];
 ---
 
 <Layout title="Administracja">
-  <AppShell title="Administracja" subtitle="Pokoje, uczestnicy i konta placówki">
+  <AppShell title="Administracja" subtitle="Pokoje, uczestnicy, plan zajęć i konta placówki">
     <div class="grid max-w-2xl gap-3 sm:grid-cols-2">
       {sections.map(({ href, label, note, count, Icon }) => (
         <a

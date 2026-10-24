@@ -76,7 +76,7 @@ const secondaryButton =
                 <p class="text-muted-foreground text-sm">
                   Zarchiwizuj pokój, który już nie działa. Zniknie z list, ale jego historia zostanie zachowana.
                   {room.kind === "workshop" &&
-                    " Pracownicy przypisani do tej pracowni zostaną bez pracowni — przypisz ich ponownie w zakładce Konta."}
+                    " Pracowni z planu zajęć nie można zarchiwizować — najpierw usuń ją z planu. Pracownicy przypisani do tej pracowni zostaną bez pracowni — przypisz ich ponownie w zakładce Konta."}
                 </p>
                 <form method="POST" action={`/api/admin/rooms/${room.id}/archive`}>
                   <button type="submit" class:list={secondaryButton}>
@@ -89,8 +89,8 @@ const secondaryButton =
 
             <div class="border-border flex flex-col gap-2 border-t pt-4">
               <p class="text-muted-foreground text-sm">
-                Usuń tylko pokój dodany przez pomyłkę. Pokoju przypisanego uczestnikom lub pracownikom nie da się
-                usunąć.
+                Usuń tylko pokój dodany przez pomyłkę. Pokoju z planu zajęć, przypisanego pracownikom albo z historią
+                uczestników nie da się usunąć.
               </p>
               <form
                 method="POST"

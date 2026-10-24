@@ -15,7 +15,7 @@ export const participantSchema = z
   .object({
     firstName: name("Podaj imię"),
     lastName: name("Podaj nazwisko"),
-    homeRoomId: z.union([empty, z.uuid("Wybierz pracownię z listy")]),
+    groupId: z.union([empty, z.uuid("Wybierz grupę z listy")]),
     decisionKind: z.union([empty, z.enum(DECISION_KINDS, { error: "Wybierz okres decyzji" })]),
     decisionStart: optionalDate,
     decisionEnd: optionalDate,
@@ -43,7 +43,7 @@ export type ParticipantInput = z.infer<typeof participantSchema>;
 export const PARTICIPANT_FIELDS = [
   "firstName",
   "lastName",
-  "homeRoomId",
+  "groupId",
   "decisionKind",
   "decisionStart",
   "decisionEnd",
@@ -58,7 +58,7 @@ export function participantFormInitial(participant?: Participant | null): Partic
   return {
     firstName: participant?.firstName ?? "",
     lastName: participant?.lastName ?? "",
-    homeRoomId: participant?.homeRoomId ?? "",
+    groupId: participant?.groupId ?? "",
     decisionKind: d?.decisionKind ?? "",
     decisionStart: d?.decisionStart ?? "",
     decisionEnd: d?.decisionEnd ?? "",

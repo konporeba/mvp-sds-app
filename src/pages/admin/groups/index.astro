@@ -1,0 +1,118 @@
+---
+import { ArrowLeft, Check, Trash2, UsersRound } from "lucide-react";
+import GroupForm from "@/components/admin/GroupForm";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { takeFlash } from "@/lib/flash";
+import { countGroupMembers, listGroups } from "@/lib/services/groups";
+import { createClient } from "@/lib/supabase";
+import type { ParticipantGroup } from "@/types";
+
+const flash = takeFlash(Astro.cookies);
+// A failed create comes back with what was typed; its error belongs inside the form.
+const createError = flash.values ? flash.error : undefined;
+const pageError = flash.values ? undefined : flash.error;
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const [groupsResult, countsResult] = supabase
+  ? await Promise.all([listGroups(supabase), countGroupMembers(supabase)])
+  : [null, null];
+const groups: ParticipantGroup[] = groupsResult?.ok ? groupsResult.data : [];
+const counts = countsResult?.ok ? countsResult.data : new Map<string, number>();
+const loadError =
+  (groupsResult && !groupsResult.ok ? groupsResult.message : null) ??
+  (countsResult && !countsResult.ok ? countsResult.message : null) ??
+  (supabase ? null : "Baza danych jest chwilowo niedostępna.");
+
+// A masculine personal noun: "1 uczestnik", otherwise "2 uczestników" (dwóch uczestników), "5 uczestników".
+function members(count: number) {
+  if (count === 0) return "brak uczestników";
+  return count === 1 ? "1 uczestnik" : `${count} uczestników`;
+}
+
+const iconButton =
+  "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-sm border focus-visible:ring-2 focus-visible:outline-none";
+---
+
+<Layout title="Grupy">
+  <AppShell title="Grupy" subtitle="Grupy uczestników w planie zajęć">
+    <div class="flex max-w-2xl flex-col gap-4">
+      <a
+        href="/admin/schedule"
+        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Plan zajęć
+      </a>
+
+      <Notice notice={flash.notice} error={pageError ?? loadError} />
+
+      <section class="glass rounded-3xl p-5" aria-labelledby="add-group">
+        <h2 id="add-group" class="mb-4 text-base font-bold">
+          Dodaj grupę
+        </h2>
+        <GroupForm
+          client:load
+          initialName={flash.values?.name ?? ""}
+          otherNames={groups.map((group) => group.name)}
+          serverError={createError}
+        />
+      </section>
+
+      <section class="glass rounded-3xl p-2" aria-label="Grupy">
+        <h2 class="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+          Grupy · {groups.length}
+        </h2>
+        {groups.length === 0 ? (
+          <p class="text-muted-foreground px-3 pb-3 text-sm">Nie ma jeszcze grup. Dodaj pierwszą powyżej.</p>
+        ) : (
+          <ul class="flex flex-col">
+            {groups.map((group) => (
+              <li class="border-border flex flex-wrap items-center gap-2 border-t px-3 py-2.5 first:border-t-0">
+                <span class="bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm">
+                  <UsersRound className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <form
+                  method="POST"
+                  action={`/api/admin/groups/${group.id}`}
+                  class="flex min-w-0 flex-1 items-center gap-2"
+                >
+                  <label class="sr-only" for={`group-${group.id}`}>
+                    Nazwa grupy {group.name}
+                  </label>
+                  <input
+                    id={`group-${group.id}`}
+                    name="name"
+                    value={group.name}
+                    required
+                    maxlength={20}
+                    autocomplete="off"
+                    class="bg-input-bg border-input text-foreground focus:ring-ring/40 h-11 min-w-0 flex-1 rounded-sm border px-3 text-[15px] font-semibold focus:ring-2 focus:outline-none"
+                  />
+                  <button type="submit" class:list={iconButton} aria-label={`Zapisz nazwę grupy ${group.name}`}>
+                    <Check className="size-4" aria-hidden="true" />
+                  </button>
+                </form>
+                <span class="text-muted-foreground w-28 text-xs">{members(counts.get(group.id) ?? 0)}</span>
+                <form
+                  method="POST"
+                  action={`/api/admin/groups/${group.id}/delete`}
+                  onsubmit="return confirm('Usunąć tę grupę? Grupy z uczestnikami albo w planie zajęć nie da się usunąć.')"
+                >
+                  <button
+                    type="submit"
+                    class="bg-danger-soft text-danger focus-visible:ring-ring flex size-11 items-center justify-center rounded-sm border border-current/25 hover:brightness-95 focus-visible:ring-2 focus-visible:outline-none"
+                    aria-label={`Usuń grupę ${group.name}`}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  </AppShell>
+</Layout>

@@ -85,7 +85,7 @@ const muted = "text-muted-foreground";
                     Uczestnik
                   </th>
                   <th scope="col" class="px-3 py-2 font-semibold">
-                    Pracownia domowa
+                    Grupa
                   </th>
                   <th scope="col" class="px-3 py-2 font-semibold">
                     Decyzja
@@ -112,7 +112,7 @@ const muted = "text-muted-foreground";
                         {fullName(p)}
                       </a>
                     </td>
-                    <td class="px-3 py-2">{p.homeRoomName ?? <span class:list={muted}>—</span>}</td>
+                    <td class="px-3 py-2">{p.groupName ?? <span class:list={muted}>Bez grupy</span>}</td>
                     <td class="px-3 py-2 tabular-nums">
                       {decision(p) ?? <span class:list={muted}>brak decyzji</span>}
                     </td>
@@ -157,7 +157,7 @@ const muted = "text-muted-foreground";
                   </span>
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span class="truncate text-[14.5px] font-semibold">{fullName(p)}</span>
-                    <span class:list={cn("text-xs", muted)}>{p.homeRoomName ?? "bez pracowni domowej"}</span>
+                    <span class:list={cn("text-xs", muted)}>{p.groupName ?? "Bez grupy"}</span>
                   </span>
                   <ChevronRight className="text-muted-foreground size-[18px]" aria-hidden="true" />
                 </a>

@@ -36,3 +36,21 @@ export async function adminAction<T>(context: APIContext, action: AdminAction<T>
   setFlash(context, { notice });
   return context.redirect(path);
 }
+
+/** Runs a POST action that has no record id (e.g. the plan): redirect to `path` with the outcome. */
+export async function adminFormAction(
+  context: APIContext,
+  path: string,
+  run: (supabase: SupabaseClient) => Promise<ServiceResult<unknown>>,
+  notice: string,
+) {
+  const supabase = createClient(context.request.headers, context.cookies);
+  if (!supabase) {
+    setFlash(context, { error: "Baza danych jest chwilowo niedostępna." });
+    return context.redirect(path);
+  }
+
+  const result = await run(supabase);
+  setFlash(context, result.ok ? { notice } : { error: result.message });
+  return context.redirect(path);
+}
