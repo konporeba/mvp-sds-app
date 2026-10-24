@@ -1,7 +1,7 @@
 ---
 change_id: rooms-and-participant-roster
 title: Rooms and participant roster
-status: implementing
+status: implemented
 created: 2026-10-24
 updated: 2026-10-24
 archived_at: null

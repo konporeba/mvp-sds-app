@@ -487,16 +487,16 @@ Natalia manages participants at `/admin/participants`, with home workshop, decis
 
 #### Automated
 
-- [x] 4.1 Linting passes
-- [x] 4.2 Type checking passes
-- [x] 4.3 Build succeeds
-- [x] 4.4 Database tests still pass
-- [x] 4.5 Full smoke with participant steps passes
-- [x] 4.6 Read-only smoke still passes
+- [x] 4.1 Linting passes — d5db2dd
+- [x] 4.2 Type checking passes — d5db2dd
+- [x] 4.3 Build succeeds — d5db2dd
+- [x] 4.4 Database tests still pass — d5db2dd
+- [x] 4.5 Full smoke with participant steps passes — d5db2dd
+- [x] 4.6 Read-only smoke still passes — d5db2dd
 
 #### Manual
 
-- [x] 4.7 Admin participant flow works with correct dates and Polish feedback
-- [x] 4.8 Home workshop picker and archive-in-use message behave
-- [x] 4.9 Caregiver is redirected from /admin/participants
-- [x] 4.10 Roster and form usable on phone and desktop in both modes
+- [x] 4.7 Admin participant flow works with correct dates and Polish feedback — d5db2dd
+- [x] 4.8 Home workshop picker and archive-in-use message behave — d5db2dd
+- [x] 4.9 Caregiver is redirected from /admin/participants — d5db2dd
+- [x] 4.10 Roster and form usable on phone and desktop in both modes — d5db2dd
