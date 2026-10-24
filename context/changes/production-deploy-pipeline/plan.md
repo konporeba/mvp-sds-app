@@ -347,7 +347,7 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 
 - [x] 2.1 Linting passes
 - [x] 2.2 Workflow and docs are formatted
-- [ ] 2.3 CI is green on the PR with deploy skipped
+- [x] 2.3 CI is green on the PR with deploy skipped
 
 #### Manual
 
