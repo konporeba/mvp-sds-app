@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   ci:
@@ -34,7 +35,7 @@ jobs:
           cache: npm
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.122.0
       - run: npm ci
       - name: Start local Supabase
         run: |
@@ -59,11 +60,12 @@ jobs:
       - if: always()
         run: supabase stop --no-backup
 
-  # Read-only production check on PRs from this repo (forks never get secrets): proves the stored
-  # tokens and DB password work and lists migrations the next deploy will apply. Changes nothing;
-  # deployment: false keeps it out of the deployment history.
+  # Read-only production check, run by hand from main (Actions → CI → Run workflow): proves the
+  # stored tokens and DB password work and lists migrations the next deploy will apply. Changes
+  # nothing; deployment: false keeps it out of the deployment history. Not run on PRs: the
+  # production environment only releases its secrets to main.
   preflight:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -76,7 +78,7 @@ jobs:
           cache: npm
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.122.0
       - run: npm ci
       - name: Check Cloudflare access
         env:
@@ -135,7 +137,7 @@ jobs:
           cache: npm
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.122.0
       - run: npm ci
       - name: Apply database migrations
         env:
@@ -144,7 +146,7 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
-          supabase db push
+          supabase db push --linked
       - name: Build
         run: npm run build
       - name: Deploy Worker with its secrets
