@@ -234,11 +234,11 @@ New caregivers get their password by email. Production sends it through [Resend]
 3. API Keys → Create API Key with **Sending access**, limited to that domain. Store it as the `RESEND_API_KEY` secret.
 4. Store the sender, an address on that domain, as `EMAIL_FROM`, e.g. `SDS <no-reply@mail.example.org>`.
 
-Until all of `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and `EMAIL_FROM` are set, the deploy job stops at its configuration check. If an email cannot be sent, the account is not created (the auth user is rolled back) and the admin sees an error, so a caregiver is never left without their password.
+Until all of `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and `EMAIL_FROM` are set, the deploy job stops at its configuration check. If an email cannot be sent, the account is not created (the auth user is rolled back) and the admin sees an error, so a caregiver is never left without their password. Sending gives up after 10 seconds. If an account is still left behind without its email (after `account_rollback_failed`, or if the admin closed the page mid-request), creating it again says the address already exists: delete that user in Supabase → Authentication → Users, then create the account again.
 
 ### Logs
 
-Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`, `workshop_lookup_failed`; account creation logs `account_create_failed`, `account_create_not_configured`, `account_email_failed`, `account_rollback_failed` (an auth user may be left behind: delete it in Supabase → Authentication → Users), and email sending `email_send_failed`, `email_not_configured`. Wrong passwords are not logged, and no line contains an email, password or token.
+Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`, `workshop_lookup_failed`; account creation logs `account_admin_check_failed`, `account_create_failed`, `account_create_not_configured`, `account_email_failed`, `account_rollback_failed` (an auth user may be left behind: delete it in Supabase → Authentication → Users), and email sending `email_send_failed`, `email_not_configured`. Wrong passwords are not logged, and no line contains an email, password or token.
 
 ### Rollback
 

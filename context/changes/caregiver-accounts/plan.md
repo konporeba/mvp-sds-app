@@ -420,6 +420,27 @@ The existing room cleanup has to run after the account is deleted, because of `o
 - Room rules: `supabase/migrations/20261024120000_create_rooms_and_participants.sql:97-123`
 - Prior decisions: `context/archive/2026-10-23-admin-only-access/plan.md`
 
+## Deviations and Review Fixes
+
+Recorded after implementation; the phase blocks above remain the plan as approved.
+
+**Deviations during implementation**
+
+- Phase 4, landing: sign-in does not redirect through `/`. Both sign-in and `/` call `landingPath(role)` (`src/lib/landing.ts`), so the rule lives in one place and sign-in saves one redirect. Sign-in reads the role after signing in; when that lookup fails, it falls back to `/dashboard`, and the middleware then handles the missing role.
+- Phase 4, admin on `/workshop`: the redirect to `/dashboard` lives in `src/middleware.ts`, not the page, because a top-level `return` in Astro frontmatter crashed ESLint (`no-misused-promises`).
+- Phase 3, room page: `src/pages/admin/rooms/[id].astro` warns that archiving a workshop unassigns its caregivers, and the delete text now covers caregivers. Neither was in the plan.
+- Phase 5, smoke: throwaway addresses use `@example.com` like the rest of the script, not `@example.test`.
+- Logging: when `fetch` throws (a network error or the send timeout), `email_send_failed` logs `{ transport, message }`; for an HTTP error it logs `{ transport, status }`. `account_email_failed` logs `{ userId }` only, because `email_send_failed` already carries the transport and status. No line contains an address or password.
+- Phase 2, accounts service: an extra pre-check (`account_create_not_configured`) refuses to create anyone when the service-role key or email is missing.
+
+**Fixes from the implementation review** (`reviews/impl-review.md`)
+
+- F1: the email `fetch` gives up after 10 s (`AbortSignal.timeout`), so a hung provider is rolled back like any other send failure. The README explains how to remove a leftover account.
+- F2: `createCaregiver` checks `is_admin()` through the caller's own session before touching the service-role client, and fails closed (`account_admin_check_failed`).
+- F3: pgTAP checks that a caregiver can't choose their own workshop or change another caregiver's name (profiles 33 tests).
+- F4: migration `20261024202429_lock_room_in_profile_workshop_check.sql` reads the room `for share` in `check_profile_workshop()`, so assigning and archiving the same workshop at the same time can't leave a caregiver on an archived workshop.
+- F6: the `/workshop` lookup moved to `getOwnWorkshopName()` in `src/lib/services/accounts.ts`.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
@@ -480,12 +501,12 @@ The existing room cleanup has to run after the account is deleted, because of `o
 
 #### Automated
 
-- [x] 5.1 Full local CI set passes
-- [x] 5.2 Smoke passes locally with Mailpit
-- [ ] 5.3 PR ci and smoke jobs pass on GitHub
+- [x] 5.1 Full local CI set passes — b20f71b
+- [x] 5.2 Smoke passes locally with Mailpit — b20f71b
+- [x] 5.3 PR ci and smoke jobs pass on GitHub — b20f71b
 
 #### Manual
 
-- [ ] 5.4 Resend domain verified and production secrets added before merge
-- [ ] 5.5 Production account creation reaches a real inbox and the caregiver lands on /workshop
-- [ ] 5.6 Worker logs show no email or account errors
+- [x] 5.4 Resend domain verified and production secrets added before merge — b20f71b
+- [x] 5.5 Production account creation reaches a real inbox and the caregiver lands on /workshop — b20f71b
+- [x] 5.6 Worker logs show no email or account errors — b20f71b
