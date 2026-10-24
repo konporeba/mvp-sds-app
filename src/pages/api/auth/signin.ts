@@ -1,5 +1,7 @@
+import { isAuthApiError } from "@supabase/supabase-js";
 import type { APIRoute } from "astro";
 import { z } from "zod";
+import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
 
 const signInSchema = z.object({
@@ -25,6 +27,10 @@ export const POST: APIRoute = async (context) => {
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
 
   if (error) {
+    // Wrong credentials are expected; only server or network failures are worth a log line.
+    if (!isAuthApiError(error) || error.status >= 500) {
+      logError("signin_failed", { code: error.code, status: error.status, message: error.message });
+    }
     return context.redirect(`/auth/signin?error=${encodeURIComponent(error.message)}`);
   }
 

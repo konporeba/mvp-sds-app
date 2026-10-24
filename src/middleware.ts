@@ -1,4 +1,6 @@
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { defineMiddleware } from "astro:middleware";
+import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
 import { isUserRole } from "@/types";
 
@@ -27,20 +29,27 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (supabase) {
     const {
       data: { user },
+      error: userError,
     } = await supabase.auth.getUser();
+    if (userError && !isAuthSessionMissingError(userError)) {
+      logError("get_user_failed", { code: userError.code, status: userError.status, message: userError.message });
+    }
     context.locals.user = user ?? null;
 
     if (user) {
       const { data, error } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
 
-      if (!error && !data) {
+      if (error) {
+        logError("role_lookup_failed", { userId: user.id, code: error.code, message: error.message });
+      } else if (!data) {
         // Fail closed: an account without a profile has no role and no access.
+        logError("profile_missing", { userId: user.id });
         await supabase.auth.signOut();
         context.locals.user = null;
         if (pathname !== SIGNIN_PATH) {
           return context.redirect(signinWithError(NO_ACCESS));
         }
-      } else if (isUserRole(data?.role)) {
+      } else if (isUserRole(data.role)) {
         context.locals.role = data.role;
       }
       // On a query error the role stays null: access is denied below, but the

@@ -99,11 +99,12 @@ npx supabase init
 npx supabase start
 ```
 
-4. Copy the credentials printed by the CLI into your `.env` and `.dev.vars`:
+4. Copy the credentials printed by the CLI into your `.env` and `.dev.vars` (`.env` also gets the service-role key, which the scripts need; `.dev.vars` must not):
 
 ```
 SUPABASE_URL=http://127.0.0.1:54321
 SUPABASE_KEY=<anon key from CLI output>
+SUPABASE_SERVICE_ROLE_KEY=<service_role key from CLI output>   # .env only
 ```
 
 5. To stop the stack when done:
@@ -114,7 +115,7 @@ npx supabase stop
 
 The local Studio UI is available at `http://localhost:54323`.
 
-**Which Supabase the app talks to.** `npm run dev` reads `.dev.vars`, falling back to `.env` only when `.dev.vars` is missing; shell environment variables are ignored. `npm run build` bakes `SUPABASE_URL`/`SUPABASE_KEY` from the environment or `.env` into `dist/server/.dev.vars`, which `npm run preview` then uses. Keep both files pointed at the instance you mean to test.
+**Which Supabase the app talks to.** `npm run dev` reads `.dev.vars`, falling back to `.env` only when `.dev.vars` is missing; shell environment variables are ignored. `npm run build` bakes `SUPABASE_URL`/`SUPABASE_KEY` from the environment or `.env` into `dist/server/.dev.vars`, which `npm run preview` then uses. Keep both files pointed at the local stack: local development, `npm run smoke` and `npm run create-admin` should never reach production by accident.
 
 ### Database
 
@@ -133,19 +134,20 @@ There is no public sign-up. Every account has a row in `public.profiles` with a 
 
 Sign-up is disabled locally by `[auth] enable_signup = false` in `supabase/config.toml`. Leave `[auth.email] enable_signup = true`: despite its name it switches off the whole email provider, sign-in included.
 
-### Using a cloud Supabase project instead
+### Production values
 
-If you prefer to use a hosted Supabase project, add these variables to your `.env` and `.dev.vars` files:
-
-| Variable       | Description                                                |
-| -------------- | ---------------------------------------------------------- |
-| `SUPABASE_URL` | Project URL from Supabase dashboard → Settings → API       |
-| `SUPABASE_KEY` | `anon` public key from Supabase dashboard → Settings → API |
+Production is the hosted Supabase project `qzovpuspoednlahbxrjp`. Its values never go into `.env` or `.dev.vars`. Keep them in `.env.production` (gitignored) and pass that file explicitly to the rare one-off script that needs production:
 
 ```
-SUPABASE_URL=https://<project-ref>.supabase.co
-SUPABASE_KEY=<anon-key>
+SUPABASE_URL=https://qzovpuspoednlahbxrjp.supabase.co
+SUPABASE_KEY=<publishable key: Dashboard → Settings → API Keys>
 ```
+
+```bash
+node --env-file=.env.production scripts/create-admin.mjs <email>
+```
+
+The deployed app gets its values from the deploy pipeline, not from these files.
 
 ### Auth routes
 
@@ -173,27 +175,54 @@ It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (from `.env` or the envi
 Do these in order when provisioning a hosted project, so nobody can sign up in between:
 
 1. Dashboard → **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up" (keep the Email provider enabled).
-2. Apply the migrations: `npx supabase link --project-ref <project-ref>`, then `npx supabase db push`.
-3. Create the admin: point `SUPABASE_URL` in `.env` at the hosted project and add `SUPABASE_SERVICE_ROLE_KEY=<secret key>` (Dashboard → Settings → API Keys), run `npm run create-admin -- <admin's email>`, then remove the key from `.env` again. Don't pass the key inline on the command line, where it stays in shell history.
+2. Apply the migrations: the deploy job does this on every merge to `main` (see [Deployment](#deployment)). Before the very first push, delete any account in Authentication → Users that isn't a known staff member: the roles migration gives every existing user a caregiver profile.
+3. Create the admin: add `SUPABASE_SERVICE_ROLE_KEY=<secret key>` (Dashboard → Settings → API Keys) to `.env.production`, run `node --env-file=.env.production scripts/create-admin.mjs <admin's email>`, then remove the key from `.env.production` again. Don't pass the key inline on the command line, where it stays in shell history.
 4. Hand the printed password to the admin.
 
 ## Deployment
 
-This project deploys to [Cloudflare Workers](https://workers.cloudflare.com/).
+Production runs on [Cloudflare Workers](https://workers.cloudflare.com/) as the Worker `sds` (`https://sds.<account-subdomain>.workers.dev`), backed by the hosted Supabase project `qzovpuspoednlahbxrjp`. Nobody deploys by hand: every push to `main` runs the `deploy` job in `.github/workflows/ci.yml` once `ci` and `smoke` pass. Deploys run one at a time, in this order:
 
-1. Build the project:
+1. **Check configuration**: fails fast and names any missing secret or variable.
+2. **Migrations**: `supabase link` + `supabase db push` to the production database.
+3. **Build**: `npm run build` (no secrets needed).
+4. **Deploy**: `wrangler deploy --secrets-file`, so the code and its `SUPABASE_URL`/`SUPABASE_KEY` go live together.
+5. **Check**: `SMOKE_MODE=read-only npm run smoke` against the production URL (anonymous requests only; no data is created).
+
+Any failed step turns the run red and GitHub emails you. Pull requests never deploy.
+
+Migrations go live **before** the code, so a migration must keep working with the code that is already running: add columns and tables first, and remove or rename them only in a later deploy.
+
+### Production environment
+
+The `deploy` job reads these from the GitHub environment **`production`** (repo → Settings → Environments):
+
+| Name                    | Kind     | Where to get it                                                                                                  |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | secret   | Cloudflare → My Profile → API Tokens → Create Token → template "Edit Cloudflare Workers"                         |
+| `CLOUDFLARE_ACCOUNT_ID` | variable | Cloudflare → Workers & Pages → Account ID (right-hand panel)                                                     |
+| `SUPABASE_ACCESS_TOKEN` | secret   | Supabase → Account → Access Tokens, logged in as the account that owns `qzovpuspoednlahbxrjp`                    |
+| `SUPABASE_DB_PASSWORD`  | secret   | The project's database password (Project Settings → Database; reset it there if unknown)                         |
+| `SUPABASE_PROJECT_REF`  | variable | `qzovpuspoednlahbxrjp`                                                                                           |
+| `SUPABASE_URL`          | secret   | `https://qzovpuspoednlahbxrjp.supabase.co`                                                                       |
+| `SUPABASE_KEY`          | secret   | The project's publishable key (Project Settings → API Keys)                                                      |
+| `PRODUCTION_URL`        | variable | `https://sds.<account-subdomain>.workers.dev`, no trailing slash (Cloudflare → Workers & Pages → your subdomain) |
+
+The Cloudflare account needs a `workers.dev` subdomain registered (Workers & Pages → Overview) before the first deploy.
+
+### Logs
+
+Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`. Wrong passwords are not logged, and no line contains an email, password or token.
+
+### Rollback
+
+To put the previous Worker version back:
 
 ```bash
-npm run build
+CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler rollback
 ```
 
-2. Deploy with Wrangler:
-
-```bash
-npx wrangler deploy
-```
-
-Set `SUPABASE_URL` and `SUPABASE_KEY` as secrets in your Cloudflare dashboard or via `npx wrangler secret put`.
+This rolls back **code only**. Migrations already applied stay in place; fix a bad migration forward with a new one.
 
 ## Smoke test
 
@@ -206,14 +235,22 @@ BASE_URL=http://localhost:4321 npm run smoke
 
 It needs `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase the server uses (from `.env` or the environment). It creates throwaway users through the Admin API and deletes them at the end. Because only one admin may exist, the admin steps are reported as `SKIP` when an admin is already present (never in CI, which starts from a fresh database).
 
+`SMOKE_MODE=read-only` runs only the anonymous checks (redirects, sign-up lock-down, input validation). It needs just `SUPABASE_URL` and `SUPABASE_KEY` and creates no users, which makes it safe against production:
+
+```bash
+SMOKE_MODE=read-only BASE_URL=https://<production-url> SUPABASE_URL=… SUPABASE_KEY=… npm run smoke
+```
+
 > **Note:** this script exists primarily to guard the development of the starter itself — it is a fast sanity check that dependency upgrades did not break the build, the Cloudflare adapter or the Supabase auth flow. It is **not** a substitute for a real test suite. Once you build your own product on top of this starter, add proper tests (unit, integration, end-to-end) suited to your application.
 
 ## CI
 
-GitHub Actions runs two jobs on every push and PR to `main`:
+GitHub Actions runs these jobs on every push and PR to `main`:
 
-- **ci** — lint, `astro check` and build. Configure `SUPABASE_URL` and `SUPABASE_KEY` as repository secrets for the build step.
+- **ci** — lint, `astro check` and build. No secrets required.
 - **smoke** — starts a local Supabase via the Supabase CLI, runs the database tests (`supabase test db`), builds, serves the production preview on the Cloudflare runtime and runs `npm run smoke` against it. No secrets required; the local service-role key is passed to the smoke step only.
+- **preflight** — pull requests only: a read-only check of the `production` environment. It runs `wrangler whoami` (Cloudflare token and account), `supabase link` and `supabase migration list` (Supabase token and DB password), and shows which migrations the next deploy will apply. It changes nothing, and `deployment: false` keeps it out of the deployment history.
+- **deploy** — pushes to `main` only, after `ci` and `smoke` pass: deploys to production (see [Deployment](#deployment)). Skipped on pull requests.
 
 ## License
 

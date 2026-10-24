@@ -11,7 +11,7 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 - **Single facility**: do not add facility or tenant scoping to tables or routes.
 - **Tailwind**: merge conditional classes with `cn()` from `@/lib/utils`; never concatenate class strings.
 - **API routes**: use uppercase `GET`, `POST` exports; validate input with zod.
-- **Migrations**: `supabase/migrations/YYYYMMDDHHmmss_short_description.sql`; enable RLS on every new table with per-operation, per-role policies. Supabase grants new tables everything (incl. TRUNCATE, which ignores RLS) to `anon`/`authenticated`: `revoke all` from both, grant back only what the policies cover, and assert in pgTAP that truncate fails.
+- **Migrations**: `supabase/migrations/YYYYMMDDHHmmss_short_description.sql`; enable RLS on every new table with per-operation, per-role policies. Supabase grants new tables everything (incl. TRUNCATE, which ignores RLS) to `anon`/`authenticated`: `revoke all` from both, grant back only what the policies cover, and assert in pgTAP that truncate fails. CI pushes migrations to production **before** deploying the code, so a migration must keep working with the currently deployed code: expand first (add), contract (drop/rename) only in a later deploy.
 - **React**: no Next.js directives (`"use client"` etc.); hooks go in `src/components/hooks/`.
 
 ## Commands
@@ -25,6 +25,7 @@ Pre-commit hooks (husky + lint-staged) are inactive in a fresh clone; run `npx h
 Astro 7 SSR (`output: "server"`) + React 19 islands, Tailwind 4, Supabase, shadcn/ui on Cloudflare Workers.
 
 - `src/pages/` routes and `api/` endpoints; `src/lib/` clients and helpers (business logic in `src/lib/services/`); shared types in `src/types.ts`.
+- Server code logs unexpected failures with `logError(event, details)` from `@/lib/log` (JSON lines for Cloudflare Workers Logs); never log emails, passwords or tokens.
 - shadcn components ("new-york") in `src/components/ui/`, added with `npx shadcn@latest add <name>`. Use Astro components unless the UI needs interactivity, then React.
 - Auth: `src/middleware.ts` guards `PROTECTED_ROUTES` and `ADMIN_ROUTES` and sets `Astro.locals.role`; `src/lib/supabase.ts` is the cookie-based SSR client.
 - Roles live in `public.profiles.role` (`admin` | `caregiver`). Admin-only RLS policies call `(select public.is_admin())`; admin-only routes go under `/admin` and `/api/admin`.
@@ -43,4 +44,5 @@ Imperative, sentence-case subjects without type prefixes (e.g. `Scaffold SDS fro
 - Node version: @.nvmrc. Setup and deploy: `README.md`. Cloudflare local secrets go in `.dev.vars`; `npm run dev` prefers it over `.env` and ignores shell env vars, and `npm run preview` uses the values baked in at build time.
 - `SUPABASE_SERVICE_ROLE_KEY` is for Node scripts only: never put it in `.dev.vars` or the `astro:env` schema.
 - After editing `supabase/config.toml`, restart the stack (`npx supabase stop` + `start`); `db reset` does not reload auth settings.
-- `.github/workflows/ci.yml` runs lint, `astro check`, build (needs `SUPABASE_URL`/`SUPABASE_KEY` secrets), the database tests and the smoke test on pushes and PRs to `main`.
+- Local `.env`/`.dev.vars` point at the local Supabase stack; production values live in `.env.production` and are only passed explicitly (`node --env-file=.env.production …`).
+- `.github/workflows/ci.yml` runs lint, `astro check`, build, the database tests and the smoke test on pushes and PRs to `main`. On pushes to `main` it then deploys to production (job `deploy`, GitHub environment `production`): `supabase db push`, `wrangler deploy --secrets-file`, read-only smoke against `PRODUCTION_URL`. On PRs a read-only `preflight` job checks the production tokens and lists pending migrations. See README "Deployment".
