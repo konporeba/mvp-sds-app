@@ -32,7 +32,7 @@ Natalia manages a day-support facility where participants move between workshops
 | F-01 | admin-only-access            | (foundation) public sign-up is gone; admin and caregiver roles exist and are enforced in the database | —             | Access Control, FR-003                | done     |
 | F-02 | production-deploy-pipeline   | (foundation) merges to main reach a production environment, with server errors visible                | —             | NFR (mobile browsers), NFR (5 s sync) | done     |
 | S-01 | rooms-and-participant-roster | admin can manage rooms and add/edit participants with their decision and plan dates                   | F-01          | FR-005, FR-006                        | done     |
-| S-02 | caregiver-accounts           | admin can create a caregiver account and assign a workshop; the caregiver logs in straight into it    | F-01, S-01    | FR-001, FR-003, FR-004                | proposed |
+| S-02 | caregiver-accounts           | admin can create a caregiver account and assign a workshop; the caregiver logs in straight into it    | F-01, S-01    | FR-001, FR-003, FR-004                | in-progress |
 | S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | blocked  |
 | S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | proposed |
 | S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | proposed |
@@ -121,7 +121,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Which email service sends account, reminder and calendar mail, and from what sender address? — Owner: user. Block: no.
 - **Risk:** Introduces outbound email for the first time; S-07, S-08 and S-09 reuse it, so delivery failures must be visible rather than silent.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-03: Annual schedule
 
