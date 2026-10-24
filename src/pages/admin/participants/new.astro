@@ -6,18 +6,18 @@ import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { takeFlash } from "@/lib/flash";
 import { participantFormFromFlash, participantFormInitial } from "@/lib/schemas/participants";
-import { listRooms } from "@/lib/services/rooms";
+import { listGroups } from "@/lib/services/groups";
 import { createClient } from "@/lib/supabase";
 
 const flash = takeFlash(Astro.cookies);
 const supabase = createClient(Astro.request.headers, Astro.cookies);
-const roomsResult = supabase ? await listRooms(supabase) : null;
-const workshops = roomsResult?.ok ? roomsResult.data.filter((r) => r.kind === "workshop" && !r.archivedAt) : [];
-const loadError = roomsResult && !roomsResult.ok ? roomsResult.message : null;
+const groupsResult = supabase ? await listGroups(supabase) : null;
+const groups = groupsResult?.ok ? groupsResult.data : [];
+const loadError = groupsResult && !groupsResult.ok ? groupsResult.message : null;
 ---
 
 <Layout title="Nowy uczestnik">
-  <AppShell title="Nowy uczestnik" subtitle="Imię i nazwisko, pracownia domowa i terminy">
+  <AppShell title="Nowy uczestnik" subtitle="Imię i nazwisko, grupa i terminy">
     <div class="flex max-w-2xl flex-col gap-4">
       <a
         href="/admin/participants"
@@ -35,7 +35,7 @@ const loadError = roomsResult && !roomsResult.ok ? roomsResult.message : null;
           action="/api/admin/participants"
           submitLabel="Dodaj uczestnika"
           initial={participantFormFromFlash(flash.values, participantFormInitial())}
-          workshops={workshops.map(({ id, name }) => ({ id, name }))}
+          groups={groups}
           serverError={flash.error}
         />
       </section>

@@ -4,10 +4,11 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 
 ## Hard rules
 
-- **Participant data**: only first/last name, decision dates and plan evaluation dates, plus an optional home workshop; no health, address or contact fields. Decision and plan dates live in `participant_deadlines`, readable by the admin only.
+- **Participant data**: only first/last name, decision dates and plan evaluation dates, plus a group; no health, address or contact fields. Decision and plan dates live in `participant_deadlines`, readable by the admin only.
 - **No public sign-up**: only the admin creates accounts (password emailed to the user's chosen address); no sign-up page or endpoint for unauthenticated users.
 - **Roles**: one admin; caregivers. Admin-only: create/edit participants, rooms, schedules and calendar events; create accounts; reset passwords. Caregivers: mark attendance, move participants between rooms, view. Enforce in RLS policies, not only the UI.
 - **Offline-safe marks**: attendance marks and moves recorded offline must never be lost; deliver them when the connection returns.
+- **Where a participant belongs**: their group's cell in the current rotation week (`rotation_slots` + `rotation_state`, set by hand by the admin); specialists are moves, not plan entries. `participants.home_room_id` is deprecated: don't read or write it.
 - **Single facility**: do not add facility or tenant scoping to tables or routes.
 - **Tailwind**: merge conditional classes with `cn()` from `@/lib/utils`; never concatenate class strings.
 - **API routes**: use uppercase `GET`, `POST` exports; validate input with zod.

@@ -13,8 +13,8 @@ interface Props {
   action: string;
   submitLabel: string;
   initial: ParticipantFormValues;
-  /** Active workshops, plus the participant's current home if it has been archived. */
-  workshops: { id: string; name: string }[];
+  /** The participant groups to choose from. */
+  groups: { id: string; name: string }[];
   serverError?: string | null;
 }
 
@@ -23,7 +23,7 @@ type Errors = Partial<Record<Field, string>>;
 
 const sectionTitle = "text-label text-[13px] font-semibold";
 
-export default function ParticipantForm({ action, submitLabel, initial, workshops, serverError }: Props) {
+export default function ParticipantForm({ action, submitLabel, initial, groups, serverError }: Props) {
   const [values, setValues] = useState<ParticipantFormValues>(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useSubmitting();
@@ -86,12 +86,12 @@ export default function ParticipantForm({ action, submitLabel, initial, workshop
       </div>
 
       <SelectField
-        id="homeRoomId"
-        label="Pracownia domowa"
-        value={values.homeRoomId}
-        onChange={set("homeRoomId")}
-        options={[{ value: "", label: "— brak —" }, ...workshops.map((w) => ({ value: w.id, label: w.name }))]}
-        error={errors.homeRoomId}
+        id="groupId"
+        label="Grupa"
+        value={values.groupId}
+        onChange={set("groupId")}
+        options={[{ value: "", label: "— bez grupy —" }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+        error={errors.groupId}
       />
 
       <div className="border-border border-t pt-4">

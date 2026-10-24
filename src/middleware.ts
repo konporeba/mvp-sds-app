@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase";
 import { isUserRole } from "@/types";
 
 const WORKSHOP_PATH = "/workshop";
-const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/admin"];
+const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/admin"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
 const SIGNIN_PATH = "/auth/signin";
 

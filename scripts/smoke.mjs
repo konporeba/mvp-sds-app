@@ -2,8 +2,9 @@
 // Zero dependencies on purpose. Run against a live server (dev or preview) backed by local or cloud Supabase:
 //   BASE_URL=http://localhost:4321 npm run smoke
 // Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
-// The service-role key creates the throwaway test users; they and any rooms and participants the run created are
-// deleted again at the end. The account steps read the emailed password from the stack's Mailpit (MAILPIT_URL,
+// The service-role key creates the throwaway test users; they and any rooms, groups and participants the run
+// created are deleted again at the end. The schedule steps append their own workshops to the rotation plan and
+// remove them afterwards, restoring the current week, so an existing plan is left as it was. The account steps read the emailed password from the stack's Mailpit (MAILPIT_URL,
 // default http://127.0.0.1:54324), so the app under test must send email there (EMAIL_TRANSPORT=mailpit).
 //
 // SMOKE_MODE=read-only runs only the anonymous steps (redirects, sign-up lock-down, input validation). It needs
@@ -33,6 +34,10 @@ const createdUserIds = [];
 const createdRoomIds = [];
 const createdParticipantIds = [];
 const createdMailIds = [];
+const createdGroupIds = [];
+// The plan is shared state: smoke only appends its own columns and restores the current week.
+const createdRotationRoomIds = [];
+let originalRotationState = null;
 
 // One cookie jar per signed-in persona.
 function session() {
@@ -222,22 +227,28 @@ async function roomSteps(admin) {
 }
 
 // Admin participant management over HTTP, and what a caregiver can read through the database API.
-async function participantSteps(admin, caregiverUser) {
-  const roomName = `Smoke Dom ${runId}`;
+// Groups are at most 20 characters, so smoke names them by the run id's last digits.
+async function createGroup(admin, label) {
+  const name = `Smoke ${label} ${String(runId).slice(-6)}`;
   await step(
-    "admin creates a home workshop",
-    () => admin("/api/admin/rooms", { method: "POST", form: { name: roomName, kind: "workshop" } }),
-    noticed("/admin/rooms"),
+    `admin creates group ${label}`,
+    () => admin("/api/admin/groups", { method: "POST", form: { name } }),
+    noticed("/admin/groups"),
   );
-  const room = await supabaseRequest(`/rest/v1/rooms?name=eq.${encodeURIComponent(roomName)}&select=id`);
-  const roomId = room.data?.[0]?.id;
-  if (roomId) createdRoomIds.push(roomId);
+  const group = await supabaseRequest(`/rest/v1/participant_groups?name=eq.${encodeURIComponent(name)}&select=id`);
+  const id = group.data?.[0]?.id;
+  if (id) createdGroupIds.push(id);
+  return id;
+}
+
+async function participantSteps(admin, caregiverUser) {
+  const groupId = await createGroup(admin, "U");
 
   const lastName = `Uczestnik ${runId}`;
   const form = {
     firstName: "Smoke",
     lastName,
-    homeRoomId: roomId ?? "",
+    groupId: groupId ?? "",
     decisionKind: "three_months",
     decisionStart: "2026-10-01",
     decisionEnd: "2027-01-01",
@@ -291,13 +302,11 @@ async function participantSteps(admin, caregiverUser) {
       label: "200 with the renewed decision",
     },
   );
-  if (roomId) {
-    await step(
-      "a home workshop in use cannot be archived",
-      () => admin(`/api/admin/rooms/${roomId}/archive`, { method: "POST" }),
-      refused(`/admin/rooms/${roomId}`),
-    );
-  }
+  await step(
+    "the participant's group is saved",
+    () => supabaseRequest(`/rest/v1/participants?id=eq.${id}&select=group_id`),
+    { status: 200, check: (r) => r.data?.[0]?.group_id === groupId, label: "200 with the chosen group" },
+  );
 
   // The caregiver, through the database API with their own session: the participant yes, the dates no.
   const tokenResponse = await supabaseRequest("/auth/v1/token?grant_type=password", {
@@ -425,6 +434,114 @@ async function accountSteps(admin) {
   });
 }
 
+// The rotation plan over HTTP: columns, grid, week, and what a caregiver then sees.
+async function scheduleSteps(admin, caregiverUser) {
+  await step("schedule page renders for admin", () => admin("/admin/schedule"), { status: 200 });
+  await step("groups page renders for admin", () => admin("/admin/groups"), { status: 200 });
+
+  const groupId = await createGroup(admin, "P");
+  const rooms = [];
+  for (const label of ["A", "B"]) {
+    const name = `Smoke Plan ${label} ${runId}`;
+    await step(
+      `admin creates plan workshop ${label}`,
+      () => admin("/api/admin/rooms", { method: "POST", form: { name, kind: "workshop" } }),
+      noticed("/admin/rooms"),
+    );
+    const room = await supabaseRequest(`/rest/v1/rooms?name=eq.${encodeURIComponent(name)}&select=id,name`);
+    if (room.data?.[0]) {
+      createdRoomIds.push(room.data[0].id);
+      rooms.push(room.data[0]);
+    }
+  }
+  if (!groupId || rooms.length < 2) {
+    failed++;
+    console.log("FAIL  smoke group or workshops not found; skipping the remaining schedule steps");
+    return;
+  }
+  const [roomA, roomB] = rooms;
+
+  // Keep the existing plan: append the smoke columns after the current ones and keep every cell.
+  const columns = await supabaseRequest("/rest/v1/rotation_workshops?select=room_id&order=position");
+  const cells = await supabaseRequest("/rest/v1/rotation_slots?select=week,room_id,group_id");
+  const state = await supabaseRequest("/rest/v1/rotation_state?select=current_week,set_at");
+  originalRotationState = state.data?.[0] ?? null;
+  const existing = (cells.data ?? []).map((c) => [`cell:${c.week}:${c.room_id}`, c.group_id]);
+
+  const columnForm = new URLSearchParams();
+  for (const c of columns.data ?? []) columnForm.append("roomId", c.room_id);
+  columnForm.append("roomId", roomA.id);
+  columnForm.append("roomId", roomB.id);
+  createdRotationRoomIds.push(roomA.id, roomB.id);
+  await step(
+    "admin adds workshops to the plan",
+    () => admin("/api/admin/schedule/workshops", { method: "POST", form: columnForm }),
+    noticed("/admin/schedule"),
+  );
+  await step(
+    "a group twice in one week is rejected",
+    () =>
+      admin("/api/admin/schedule/grid", {
+        method: "POST",
+        form: [...existing, [`cell:1:${roomA.id}`, groupId], [`cell:1:${roomB.id}`, groupId]],
+      }),
+    refused("/admin/schedule"),
+  );
+  await step(
+    "admin saves the plan",
+    () => admin("/api/admin/schedule/grid", { method: "POST", form: [...existing, [`cell:1:${roomA.id}`, groupId]] }),
+    noticed("/admin/schedule"),
+  );
+  await step(
+    "admin sets the current week",
+    () => admin("/api/admin/schedule/week", { method: "POST", form: { week: "1" } }),
+    noticed("/admin/schedule"),
+  );
+  await step(
+    "a workshop in the plan cannot be archived",
+    () => admin(`/api/admin/rooms/${roomA.id}/archive`, { method: "POST" }),
+    refused(`/admin/rooms/${roomA.id}`),
+  );
+
+  const lastName = `Planowy ${runId}`;
+  await step(
+    "admin creates a participant in the group",
+    () =>
+      admin("/api/admin/participants", {
+        method: "POST",
+        form: { firstName: "Smoke", lastName, groupId, decisionKind: "", decisionStart: "", decisionEnd: "" },
+      }),
+    noticed("/admin/participants"),
+  );
+  const participant = await supabaseRequest(
+    `/rest/v1/participants?last_name=eq.${encodeURIComponent(lastName)}&select=id`,
+  );
+  const participantId = participant.data?.[0]?.id;
+  if (participantId) createdParticipantIds.push(participantId);
+
+  const caregiver = session();
+  await step(
+    "caregiver signs in again",
+    () => caregiver("/api/auth/signin", { method: "POST", form: { email: caregiverUser.email, password } }),
+    { status: 302, location: "/workshop" },
+  );
+  await step("caregiver sees the participant's workshop this week", () => caregiver("/participants"), {
+    status: 200,
+    check: (r) => r.body.includes(lastName) && r.body.includes(roomA.name),
+    label: `200 naming ${roomA.name}`,
+  });
+  await step(
+    "caregiver opens the participant's schedule",
+    () => caregiver(`/participants/${participantId ?? "missing"}`),
+    { status: 200, check: (r) => r.body.includes(roomA.name), label: `200 naming ${roomA.name}` },
+  );
+  await step(
+    "schedule API forbids caregiver",
+    () => caregiver("/api/admin/schedule/grid", { method: "POST", form: { week: "1" } }),
+    { status: 403 },
+  );
+}
+
 // Steps that need throwaway users, created with the service-role key.
 async function signedInSteps() {
   // Caregiver: allowed on the dashboard, kept out of admin routes.
@@ -485,6 +602,7 @@ async function signedInSteps() {
       "admin room steps",
       "admin participant steps",
       "admin account steps",
+      "admin schedule steps",
       "admin signs out",
     ]) {
       skip(name, "an admin already exists");
@@ -510,6 +628,7 @@ async function signedInSteps() {
     await roomSteps(admin);
     await participantSteps(admin, caregiverUser);
     await accountSteps(admin);
+    await scheduleSteps(admin, caregiverUser);
     await step("admin signs out", () => admin("/api/auth/signout", { method: "POST" }), {
       status: 302,
       location: "/auth/signin",
@@ -553,6 +672,10 @@ try {
     status: 302,
     location: "/auth/signin",
   });
+  await step("participants redirect anonymous user", () => anon("/participants"), {
+    status: 302,
+    location: "/auth/signin",
+  });
   await step("admin participants redirect anonymous user", () => anon("/admin/participants"), {
     status: 302,
     location: "/auth/signin",
@@ -585,7 +708,7 @@ try {
     await signedInSteps();
   }
 } finally {
-  // Participants and users (their profiles) first: rooms they reference cannot be deleted (on delete restrict).
+  // Participants and users (their profiles) first: rooms and groups they reference cannot be deleted (on delete restrict).
   for (const id of createdParticipantIds) {
     const result = await supabaseRequest(`/rest/v1/participants?id=eq.${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke participant ${id} -> ${result.status}`);
@@ -593,6 +716,23 @@ try {
   for (const id of createdUserIds) {
     const result = await supabaseRequest(`/auth/v1/admin/users/${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke user ${id} -> ${result.status}`);
+  }
+  // Then the smoke columns (their cells go with them), the current week as it was, and the groups.
+  for (const id of createdRotationRoomIds) {
+    const result = await supabaseRequest(`/rest/v1/rotation_workshops?room_id=eq.${id}`, { method: "DELETE" });
+    if (result.status >= 400)
+      console.log(`WARN  could not remove smoke workshop ${id} from the plan -> ${result.status}`);
+  }
+  if (originalRotationState) {
+    const result = await supabaseRequest("/rest/v1/rotation_state?id=eq.true", {
+      method: "PATCH",
+      body: originalRotationState,
+    });
+    if (result.status >= 400) console.log(`WARN  could not restore the rotation week -> ${result.status}`);
+  }
+  for (const id of createdGroupIds) {
+    const result = await supabaseRequest(`/rest/v1/participant_groups?id=eq.${id}`, { method: "DELETE" });
+    if (result.status >= 400) console.log(`WARN  could not delete smoke group ${id} -> ${result.status}`);
   }
   for (const id of createdRoomIds) {
     const result = await supabaseRequest(`/rest/v1/rooms?id=eq.${id}`, { method: "DELETE" });
