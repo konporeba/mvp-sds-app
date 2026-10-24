@@ -18,6 +18,14 @@ insert into auth.users (id, email) values
 
 update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
 
+-- Start from the seeded rotation whatever the local plan holds: weeks 1–6, no current week.
+-- (The trigger only allows removing the last week, so it is paused for this reset.)
+alter table public.rotation_weeks disable trigger rotation_weeks_check;
+delete from public.rotation_weeks where number > 6;
+insert into public.rotation_weeks (number) select generate_series(1, 6) on conflict do nothing;
+alter table public.rotation_weeks enable trigger rotation_weeks_check;
+update public.rotation_state set current_week = null, set_at = null;
+
 insert into public.rooms (id, name, kind, archived_at) values
   ('30000000-0000-0000-0000-000000000001', 'Rotation Plastyczna', 'workshop', null),
   ('30000000-0000-0000-0000-000000000002', 'Rotation Kulinarna', 'workshop', null),

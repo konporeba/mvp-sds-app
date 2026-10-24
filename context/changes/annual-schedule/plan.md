@@ -36,6 +36,7 @@ This change lets Natalia manage the groups and the rotation grid, assign each pa
   - save the grid.
 
   A group can't appear twice in one week. Empty cells are allowed, and every group without a workshop in a given week is listed as a warning.
+
 - **The current week:** she sets it by hand. From the next Monday (Warsaw time) until she changes it again, the schedule page and her Pulpit show "Ustaw tydzień rotacji — nadal tydzień III, ustawiony 12.10". The same reminder appears when no week is set.
 - **Rooms in the plan:** a workshop used as a column can't be archived, turned into a specialist room or deleted; a Polish message says to remove it from the plan first. A participant's hidden home workshop no longer blocks anything.
 - **For every user:**
@@ -98,6 +99,7 @@ Store groups, participants' groups, the rotation's weeks, columns and cells, and
 **Intent**: Model the rotation and its rules without breaking the running code.
 
 **Contract**:
+
 - **`participant_groups`:** `id uuid pk`, `name text` (trimmed, 1–20 characters), `created_at`, and a unique index on `lower(name)`.
 - **`participants`:** gains `group_id uuid references participant_groups on delete restrict` (nullable), with an index.
 - **`rotation_weeks`:** `number smallint primary key check (number between 1 and 12)`, seeded with 1–6.
@@ -135,6 +137,7 @@ Store groups, participants' groups, the rotation's weeks, columns and cells, and
 **Intent**: Lock in the access rules and the rotation's invariants.
 
 **Contract**: The new file asserts:
+
 - RLS is enabled on all five tables.
 - A caregiver:
   - reads groups, weeks, columns, cells and state;
@@ -185,6 +188,7 @@ The typed server layer the pages and routes use, plus pure helpers for the week 
 **Intent**: Shared shapes for groups and the rotation.
 
 **Contract**:
+
 - `ParticipantGroup { id, name }`.
 - `Rotation { weeks: number[]; workshops: { roomId, name }[]; cells: { week, roomId, groupId }[]; currentWeek: number | null; setAt: string | null }`.
 - `Participant` gains `groupId` and `groupName`. `homeRoomId` and `homeRoomName` are removed; nothing reads them any more.
@@ -196,6 +200,7 @@ The typed server layer the pages and routes use, plus pure helpers for the week 
 **Intent**: Logic that both pages and tests can rely on, with no I/O.
 
 **Contract**:
+
 - `romanWeek(n: number): string` returns I–XII.
 - `workshopFor(rotation, groupId, week): { roomId, name } | null`.
 - `groupsWithoutWorkshop(rotation, groups, week): ParticipantGroup[]`.
@@ -209,6 +214,7 @@ The typed server layer the pages and routes use, plus pure helpers for the week 
 **Intent**: The same zod validation in the browser and on the server.
 
 **Contract**:
+
 - `participantSchema`: `homeRoomId` is replaced by `groupId` (an empty string or a uuid, with the message "Wybierz grupę z listy"), and the form helpers follow suit.
 - `groupSchema`: `name` trimmed, 1–20 characters, with the message "Podaj nazwę grupy".
 - `gridSchema`: an array of `{ week: 1–12, roomId: uuid, groupId: uuid }` with a refinement that each `(week, groupId)` appears once. Its message is "Grupa {name} ma już pracownię w tygodniu {roman}", using names the route supplies.
@@ -222,6 +228,7 @@ The typed server layer the pages and routes use, plus pure helpers for the week 
 **Intent**: Every query and RPC call in one place, with the errors mapped to Polish.
 
 **Contract**:
+
 - **`groups.ts`:** `listGroups` (sorted with `Intl.Collator("pl", { numeric: true })`), `createGroup`, `renameGroup`, `deleteGroup`.
   - 23505 → "Grupa o tej nazwie już istnieje."
   - 23503 on delete → "Nie można usunąć — grupa ma uczestników albo jest w planie zajęć."
@@ -273,6 +280,7 @@ Natalia can manage groups, edit the plan and set the week, and assign groups to 
 **Intent**: Edit the plan the way the document reads, and keep the current week visible.
 
 **Contract**:
+
 - **"Bieżący tydzień":** a select of the existing weeks (I…N) and a save button. When the week is stale, a warning shows "Ustaw tydzień rotacji — nadal tydzień III, ustawiony 12.10", or "Tydzień rotacji nie jest ustawiony" when none is set.
 - **`RotationGrid`:**
   - Weeks are rows and the columns follow `position`. Each cell is a select of the groups plus "—".
@@ -292,6 +300,7 @@ Natalia can manage groups, edit the plan and set the week, and assign groups to 
 **Intent**: Groups replace the home workshop everywhere the admin edits participants.
 
 **Contract**:
+
 - The home-workshop select becomes "Grupa" (the groups list plus "Bez grupy").
 - The lists show a "Grupa" column, with participants without a group marked "Bez grupy".
 - The edit page links to `/participants/[id]` ("Zobacz plan zajęć").
@@ -303,6 +312,7 @@ Natalia can manage groups, edit the plan and set the week, and assign groups to 
 **Intent**: Make the plan reachable and the reminder hard to miss.
 
 **Contract**:
+
 - The admin nav gets "Plan zajęć" → `/admin/schedule`.
 - The admin home gets two new cards:
   - "Plan zajęć" (note: "Rotacja grup po pracowniach", count: the current week as a Roman numeral, or "—");
@@ -345,6 +355,7 @@ Every signed-in user can list participants and open one to see their rotation (F
 **Intent**: The read-only list S-05's "who is where" overview will later grow from.
 
 **Contract**:
+
 - `/participants` is added to `PROTECTED_ROUTES`.
 - The page lists active participants (Polish sort) with their group, or "Bez grupy", and this week's workshop.
   - When the participant's group has no workshop this week, the workshop shows as "—".
@@ -359,6 +370,7 @@ Every signed-in user can list participants and open one to see their rotation (F
 **Intent**: "Open a participant and see their individual schedule."
 
 **Contract**:
+
 - The page shows the name and the group, then a list of weeks I…N with each week's workshop (or "—") and the current week highlighted ("Ten tydzień").
 - Below it is the note "Codziennie także zajęcia z fizjoterapeutą i psychologiem — według ich grafiku".
 - A participant without a group gets "Uczestnik nie ma przypisanej grupy — plan zajęć pojawi się po przypisaniu."
@@ -405,6 +417,7 @@ Prove the flow over HTTP in CI, and record the decisions.
 **Intent**: Cover groups → plan → week → what a caregiver sees, without disturbing an existing local plan.
 
 **Contract**:
+
 - **`participantSteps`:** the participant gets a group instead of a home room. The "a home workshop in use cannot be archived" step becomes "a workshop in the plan cannot be archived".
 - **New `scheduleSteps(admin, caregiver)`**, which runs in the admin block. It:
   - checks that `/admin/schedule` and `/admin/groups` render;
@@ -425,6 +438,7 @@ Prove the flow over HTTP in CI, and record the decisions.
 **Intent**: Make the model discoverable.
 
 **Contract**:
+
 - README: the auth routes table gets `/participants`, and a short "Plan zajęć" section explains groups, the grid, the hand-set week and its reminder.
 - AGENTS.md "Hard rules" gains: "A participant's workshop for the day is their group's cell in the current rotation week (`rotation_state`); `participants.home_room_id` is deprecated: don't read or write it."
 
@@ -435,6 +449,7 @@ Prove the flow over HTTP in CI, and record the decisions.
 **Intent**: Record what was settled.
 
 **Contract**:
+
 - S-03's unknown is resolved: groups rotate weekly through workshop columns, per `schedule.docx`, and the week is set by hand.
 - Open Roadmap Question 1 is answered: "own workshop" = the group's workshop in that week. It unblocks S-10 once S-04 records the room in which attendance is marked.
 - S-04 gains the unknown "Caregivers who run two workshops (Karolina Stróżak, Beata Banasiak): which one does /workshop open?" and the note "the day's starting location = the group's workshop this week".
@@ -500,6 +515,19 @@ Prove the flow over HTTP in CI, and record the decisions.
 - Admin CRUD pattern: `src/lib/services/rooms.ts`, `src/pages/api/admin/rooms/`, `src/components/admin/ParticipantForm.tsx`
 - Lessons: `context/foundation/lessons.md` (revoke/grant and truncate)
 
+## Deviations
+
+Recorded after implementation; the phase blocks above remain the plan as approved.
+
+- **Phase 1, home-workshop check.** `check_participant_home_room()` now validates `home_room_id` only when the value changes, as well as no longer blocking room archives. Without this, a participant whose hidden, deprecated home workshop was archived could never be restored or saved: smoke's "admin can restore a participant" failed on exactly that. The running code keeps its checks whenever it actually edits the field. A roster pgTAP case covers it.
+- **Phase 2 → 3, participant switch.** The participant type, schema and service move from `homeRoomId` to `groupId` in Phase 3, together with the form and pages that use them, so each phase still builds.
+- **Phase 3, `adminFormAction()`.** This new helper in `src/lib/admin-action.ts` handles the plan's five id-less POST routes, alongside the existing `adminAction()`.
+- **Phase 3, failed grid saves.** When the grid fails to save, the typed cells are not carried back in the flash cookie, because a full grid could exceed the cookie size. The browser already blocks duplicates before submitting, so the server-side rejection is a rare backstop.
+- **Phase 4, smoke (4.2).** At the end of Phase 4, smoke passed 73 of 74 steps. The exception was the obsolete "a home workshop in use cannot be archived" step, which Phase 5 replaces. 4.2 was ticked with that exception, by decision.
+- **Phase 5, smoke.** `participantSteps` creates a group instead of a home workshop. Group names use the run id's last 6 digits, to fit 20 characters. Anonymous `/participants` is checked as well. The full run is 90 steps.
+- **Phase 5, rotation pgTAP setup.** The suite resets the rotation to weeks 1–6 with no current week inside its transaction, so it no longer depends on the local plan. Test 15 had assumed an empty current week and failed once the real plan (week III) was entered locally.
+- **Local data.** The first `npx supabase db reset` during Phase 1 wiped the local stack's data, and the local admin was recreated. Later migrations were applied with `migration up`.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
@@ -548,21 +576,21 @@ Prove the flow over HTTP in CI, and record the decisions.
 
 #### Automated
 
-- [x] 4.1 Lint, type check and build pass
-- [x] 4.2 Smoke passes
+- [x] 4.1 Lint, type check and build pass — d2811a6
+- [x] 4.2 Smoke passes — d2811a6
 
 #### Manual
 
-- [x] 4.3 Caregiver list shows group and this week's workshop on a phone
-- [x] 4.4 Participant schedule shows the rotation with the current week highlighted
-- [x] 4.5 Anonymous visitor is sent to sign-in
+- [x] 4.3 Caregiver list shows group and this week's workshop on a phone — d2811a6
+- [x] 4.4 Participant schedule shows the rotation with the current week highlighted — d2811a6
+- [x] 4.5 Anonymous visitor is sent to sign-in — d2811a6
 
 ### Phase 5: Smoke, docs and roadmap
 
 #### Automated
 
-- [ ] 5.1 Full local CI set passes
-- [ ] 5.2 Smoke passes locally including the schedule steps
+- [x] 5.1 Full local CI set passes
+- [x] 5.2 Smoke passes locally including the schedule steps
 - [ ] 5.3 PR ci and smoke jobs pass on GitHub
 
 #### Manual

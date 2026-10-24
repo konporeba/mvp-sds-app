@@ -3,7 +3,7 @@ project: SDS
 version: 1
 status: draft
 created: 2026-10-23
-updated: 2026-10-24
+updated: 2026-10-25
 prd_version: 1
 main_goal: quality
 top_blocker: time
@@ -132,7 +132,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-02, S-07, S-08, S-09, F-02
 - **Blockers:** —
 - **Unknowns:**
-  - What shape does the annual schedule take — one weekly pattern per participant for the whole year, or does it vary by date (holidays, closures, term changes)? At what time granularity? Natalia's current paper schedule is the best source. — Owner: user (with Natalia). Block: yes.
+  - What shape does the annual schedule take — one weekly pattern per participant for the whole year, or does it vary by date (holidays, closures, term changes)? At what time granularity? Natalia's current paper schedule is the best source. — Owner: user (with Natalia). Block: yes. **Resolved (S-03):** a group rotation per `schedule.docx` (2026). Participants belong to groups (I A … III B); each week every group spends the whole week in one workshop, cycling through the chosen workshops over 6 weeks (editable). The admin sets the current week by hand, with a reminder from Monday; specialists are not in the plan.
 - **Risk:** The schedule is where every participant's day starts (PRD Business Logic), so a wrong shape here forces rework of S-04, S-05 and S-10; resolving its shape first is cheaper than guessing.
 - **Status:** in-progress
 
@@ -145,7 +145,8 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-07, S-08, S-09, F-02
 - **Blockers:** —
 - **Unknowns:**
-  - What does a workshop list show for a participant with no schedule entry at the current time (e.g. before opening hours)? — Owner: user. Block: no.
+  - What does a workshop list show for a participant with no schedule entry at the current time (e.g. before opening hours)? — Owner: user. Block: no. Note from S-03: the day's starting location is the participant's group's workshop in the current rotation week; a participant without a group, or a group without a workshop that week, has none.
+  - Two caregivers (Karolina Stróżak, Beata Banasiak) each run two workshops (Zajęcia praktyczne and Pracownia kulinarna), but S-02 gives a caregiver one workshop: which one does `/workshop` open for them, or should a caregiver have several? — Owner: user (with Natalia). Block: no.
 - **Risk:** First implementation of the location rule (schedule, overridden by the latest move); it must be correct before moves are layered on top of it.
 - **Status:** proposed
 
@@ -158,7 +159,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-07, S-08, S-09, S-10
 - **Blockers:** —
 - **Unknowns:**
-  - Who moves a participant back from a specialist room — the specialist, the original workshop's caregiver, or anyone? — Owner: user (with Natalia). Block: no.
+  - Who moves a participant back from a specialist room — the specialist, the original workshop's caregiver, or anyone? — Owner: user (with Natalia). Block: no. Note from S-03: physiotherapy and psychology run daily by appointment ("według ich dziennika"), outside the rotation plan, so every specialist visit is a move.
 - **Risk:** Live updates to every connected device are the first real-time path in the app; verify the 5 s bound on facility tablets via F-02, not only on a desktop.
 - **Status:** proposed
 
@@ -222,7 +223,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-05, S-06, S-07, S-08, S-09
 - **Blockers:** —
 - **Unknowns:**
-  - What is a participant's "own workshop"? See Open Roadmap Question 1. — Owner: user (with Natalia). Block: yes.
+  - What is a participant's "own workshop"? See Open Roadmap Question 1. — Owner: user (with Natalia). Block: yes. **Answered (S-03):** the group's workshop in that week of the rotation. S-10 is unblocked once S-04 records the room each attendance mark is made in.
 - **Risk:** The total feeds reports checked against paper records, so the counting rule has to be defined before it is built; marks delivered late by S-06 must still count on the day they were recorded.
 - **Status:** blocked
 
@@ -245,7 +246,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ## Open Roadmap Questions
 
-1. **What is a participant's "own workshop"?** The PRD's attendance rule counts a day only when the participant was marked present "in their own workshop", but participant records hold only names and dates. Is it the workshop the schedule places them in for that day, or a fixed home workshop recorded elsewhere? — Owner: user (with Natalia). Block: S-10; the answer may also add a field to S-03's schedule. Update 2026-10-24: S-01 added an optional fixed home workshop per participant (`participants.home_room_id`, workshops only), matching the design's per-workshop totals. If Natalia confirms "own workshop" means that home workshop, S-10 is unblocked; if it means the day's scheduled workshop, the field stays a default and S-10 waits for S-03.
+1. **What is a participant's "own workshop"?** The PRD's attendance rule counts a day only when the participant was marked present "in their own workshop", but participant records hold only names and dates. Is it the workshop the schedule places them in for that day, or a fixed home workshop recorded elsewhere? — Owner: user (with Natalia). Block: S-10; the answer may also add a field to S-03's schedule. Update 2026-10-24: S-01 added an optional fixed home workshop per participant (`participants.home_room_id`, workshops only), matching the design's per-workshop totals. If Natalia confirms "own workshop" means that home workshop, S-10 is unblocked; if it means the day's scheduled workshop, the field stays a default and S-10 waits for S-03. **Answered 2026-10-25 (S-03):** "own workshop" is the participant's group's workshop in that week of the rotation (`schedule.docx`); `home_room_id` is deprecated. S-10 needs S-04 to record the room each mark is made in.
 
 The PRD has no open questions (all resolved during shaping on 2026-10-23).
 

@@ -55,7 +55,7 @@ npm run dev
 - `npm run lint` - Run ESLint with type-checked rules
 - `npm run lint:fix` - Auto-fix ESLint issues
 - `npm run format` - Run Prettier
-- `npm run smoke` - Smoke test sign-in, the sign-up lock-down, the role guard and admin management (rooms, participants, caregiver accounts) against a running server (`BASE_URL`, defaults to `http://localhost:4321`) — see [Smoke test](#smoke-test)
+- `npm run smoke` - Smoke test sign-in, the sign-up lock-down, the role guard and admin management (rooms, participants, caregiver accounts, the rotation plan) against a running server (`BASE_URL`, defaults to `http://localhost:4321`) — see [Smoke test](#smoke-test)
 - `npm run create-admin -- <email>` - Create the single admin account — see [Creating the admin account](#creating-the-admin-account)
 - `npx supabase test db` - Run the database (RLS) tests in `supabase/tests/database/`
 
@@ -158,15 +158,26 @@ The deployed app gets its values from the deploy pipeline, not from these files.
 
 ### Auth routes
 
-| Route          | Description                                                                       |
-| -------------- | --------------------------------------------------------------------------------- |
-| `/`            | Signed in: caregivers to `/workshop`, the admin to `/dashboard`; else sign-in     |
-| `/auth/signin` | Email/password sign-in form; afterwards the same redirect as `/`                  |
-| `/dashboard`   | Signed-in users (redirects to `/auth/signin` if unauthenticated)                  |
-| `/workshop`    | The caregiver's own workshop; the admin is redirected to `/dashboard`             |
-| `/admin`       | Admin only; caregivers are redirected to `/dashboard`, `/api/admin/*` returns 403 |
+| Route           | Description                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `/`             | Signed in: caregivers to `/workshop`, the admin to `/dashboard`; else sign-in                                                |
+| `/auth/signin`  | Email/password sign-in form; afterwards the same redirect as `/`                                                             |
+| `/dashboard`    | Signed-in users (redirects to `/auth/signin` if unauthenticated)                                                             |
+| `/workshop`     | The caregiver's own workshop; the admin is redirected to `/dashboard`                                                        |
+| `/participants` | Signed-in users: participants with their group and this week's workshop; `/participants/[id]` shows a participant's rotation |
+| `/admin`        | Admin only; caregivers are redirected to `/dashboard`, `/api/admin/*` returns 403                                            |
 
 Route protection is handled in `src/middleware.ts`: `PROTECTED_ROUTES` require a signed-in user with a role, `ADMIN_ROUTES` require the admin. A signed-in user without a profile is signed out.
+
+### Plan zajęć (group rotation)
+
+The facility plans its year as a rotation: participants belong to groups (I A … III B), and each week every group spends the whole week in one workshop. The admin keeps it in the app:
+
+- `/admin/groups`: the groups (add, rename, delete while unused). Each participant gets one group on the participant form.
+- `/admin/schedule`: the plan as a grid, with weeks I–VI (more can be added) as rows and the workshops taking part as columns. Each cell holds the group that spends that week there; a group can have only one workshop per week. A workshop in the plan can't be archived until it is removed from the plan.
+- **The current week is set by hand** on `/admin/schedule`. Nothing moves it on automatically, so a closed week simply isn't advanced. From the next Monday (Warsaw time) until it is set again, the plan page and the admin's Pulpit show a reminder.
+
+A participant's workshop for the day is their group's cell in the current week. Physiotherapy and psychology sessions are not part of the plan: they happen daily by appointment, and S-05 will record them as moves. `participants.home_room_id` from S-01 is deprecated and no longer read or written.
 
 ### Creating the admin account
 
@@ -252,7 +263,7 @@ This rolls back **code only**. Migrations already applied stay in place; fix a b
 
 ## Smoke test
 
-`scripts/smoke.mjs` is a dependency-free Node script that checks over HTTP that sign-up is gone (app routes and Supabase itself), sign-in validates input, caregivers land on `/workshop` and are kept out of `/admin`, the admin manages rooms, participants and caregiver accounts, and an account without a profile is signed out. The account steps create a caregiver through the app, read the emailed password from Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) and sign in with it, so the server must send its email there (`EMAIL_TRANSPORT=mailpit` in `.dev.vars`). Run it against the dev server or the production preview:
+`scripts/smoke.mjs` is a dependency-free Node script that checks over HTTP that sign-up is gone (app routes and Supabase itself), sign-in validates input, caregivers land on `/workshop` and are kept out of `/admin`, the admin manages rooms, participants, caregiver accounts and the rotation plan, a caregiver sees each participant's workshop for the week, and an account without a profile is signed out. The schedule steps append their own workshops to an existing plan and remove them again, restoring the current week. The account steps create a caregiver through the app, read the emailed password from Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) and sign in with it, so the server must send its email there (`EMAIL_TRANSPORT=mailpit` in `.dev.vars`). Run it against the dev server or the production preview:
 
 ```bash
 npm run dev            # or: npm run build && npm run preview
