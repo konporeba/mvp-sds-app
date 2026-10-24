@@ -55,7 +55,7 @@ npm run dev
 - `npm run lint` - Run ESLint with type-checked rules
 - `npm run lint:fix` - Auto-fix ESLint issues
 - `npm run format` - Run Prettier
-- `npm run smoke` - Smoke test sign-in, the sign-up lock-down and the role guard against a running server (`BASE_URL`, defaults to `http://localhost:4321`) — see [Smoke test](#smoke-test)
+- `npm run smoke` - Smoke test sign-in, the sign-up lock-down, the role guard and admin management (rooms, participants, caregiver accounts) against a running server (`BASE_URL`, defaults to `http://localhost:4321`) — see [Smoke test](#smoke-test)
 - `npm run create-admin -- <email>` - Create the single admin account — see [Creating the admin account](#creating-the-admin-account)
 - `npx supabase test db` - Run the database (RLS) tests in `supabase/tests/database/`
 
@@ -99,13 +99,20 @@ npx supabase init
 npx supabase start
 ```
 
-4. Copy the credentials printed by the CLI into your `.env` and `.dev.vars` (`.env` also gets the service-role key, which the scripts need; `.dev.vars` must not):
+4. Copy the credentials printed by the CLI into your `.env` and `.dev.vars`. Both get the service-role key: the scripts read it from `.env`, the app from `.dev.vars` (to create caregiver accounts). `.dev.vars` also sends the app's email to the stack's Mailpit:
 
 ```
 SUPABASE_URL=http://127.0.0.1:54321
 SUPABASE_KEY=<anon key from CLI output>
-SUPABASE_SERVICE_ROLE_KEY=<service_role key from CLI output>   # .env only
+SUPABASE_SERVICE_ROLE_KEY=<service_role key from CLI output>
+
+# .dev.vars only
+EMAIL_TRANSPORT=mailpit
+MAILPIT_URL=http://127.0.0.1:54324
+EMAIL_FROM=SDS <no-reply@sds.local>
 ```
+
+Emails the app sends (such as a new caregiver's password) appear in Mailpit at `http://127.0.0.1:54324`.
 
 5. To stop the stack when done:
 
@@ -153,9 +160,10 @@ The deployed app gets its values from the deploy pipeline, not from these files.
 
 | Route          | Description                                                                       |
 | -------------- | --------------------------------------------------------------------------------- |
-| `/`            | Redirects to `/dashboard` when signed in, otherwise to `/auth/signin`             |
-| `/auth/signin` | Email/password sign-in form                                                       |
+| `/`            | Signed in: caregivers to `/workshop`, the admin to `/dashboard`; else sign-in     |
+| `/auth/signin` | Email/password sign-in form; afterwards the same redirect as `/`                  |
 | `/dashboard`   | Signed-in users (redirects to `/auth/signin` if unauthenticated)                  |
+| `/workshop`    | The caregiver's own workshop; the admin is redirected to `/dashboard`             |
 | `/admin`       | Admin only; caregivers are redirected to `/dashboard`, `/api/admin/*` returns 403 |
 
 Route protection is handled in `src/middleware.ts`: `PROTECTED_ROUTES` require a signed-in user with a role, `ADMIN_ROUTES` require the admin. A signed-in user without a profile is signed out.
@@ -168,7 +176,9 @@ The admin account is created once per environment by the developer:
 npm run create-admin -- natalia@example.com
 ```
 
-It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (from `.env` or the environment; for the local stack the key is `SERVICE_ROLE_KEY` in `npx supabase status -o env`). It refuses to run if an admin already exists or the email is taken, and prints a generated password once — hand it to the admin in person. The service-role key bypasses RLS: keep it out of `.dev.vars` and the `astro:env` schema.
+It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (from `.env` or the environment; for the local stack the key is `SERVICE_ROLE_KEY` in `npx supabase status -o env`). It refuses to run if an admin already exists or the email is taken, and prints a generated password once — hand it to the admin in person.
+
+Caregiver accounts are created by the admin in the app (**Konta**), not with a script: the app generates the password and emails it to the caregiver (see [Email (Resend)](#email-resend)). The service-role key bypasses RLS; in the app only `src/lib/supabase-admin.ts` reads it, to create and delete auth users.
 
 ### Hosted Supabase setup
 
@@ -186,7 +196,7 @@ Production runs on [Cloudflare Workers](https://workers.cloudflare.com/) as the 
 1. **Check configuration**: fails fast and names any missing secret or variable.
 2. **Migrations**: `supabase link` + `supabase db push` to the production database.
 3. **Build**: `npm run build` (no secrets needed).
-4. **Deploy**: `wrangler deploy --secrets-file`, so the code and its `SUPABASE_URL`/`SUPABASE_KEY` go live together.
+4. **Deploy**: `wrangler deploy --secrets-file`, so the code and its secrets (`SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`) go live together.
 5. **Check**: `SMOKE_MODE=read-only npm run smoke` against the production URL (anonymous requests only; no data is created).
 
 Any failed step turns the run red and GitHub emails you. Pull requests never deploy.
@@ -197,22 +207,38 @@ Migrations go live **before** the code, so a migration must keep working with th
 
 The `deploy` job reads these from the GitHub environment **`production`** (repo → Settings → Environments):
 
-| Name                    | Kind     | Where to get it                                                                                                  |
-| ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`  | secret   | Cloudflare → My Profile → API Tokens → Create Token → template "Edit Cloudflare Workers"                         |
-| `CLOUDFLARE_ACCOUNT_ID` | variable | Cloudflare → Workers & Pages → Account ID (right-hand panel)                                                     |
-| `SUPABASE_ACCESS_TOKEN` | secret   | Supabase → Account → Access Tokens, logged in as the account that owns `qzovpuspoednlahbxrjp`                    |
-| `SUPABASE_DB_PASSWORD`  | secret   | The project's database password (Project Settings → Database; reset it there if unknown)                         |
-| `SUPABASE_PROJECT_REF`  | variable | `qzovpuspoednlahbxrjp`                                                                                           |
-| `SUPABASE_URL`          | secret   | `https://qzovpuspoednlahbxrjp.supabase.co`                                                                       |
-| `SUPABASE_KEY`          | secret   | The project's publishable key (Project Settings → API Keys)                                                      |
-| `PRODUCTION_URL`        | variable | `https://sds.<account-subdomain>.workers.dev`, no trailing slash (Cloudflare → Workers & Pages → your subdomain) |
+| Name                        | Kind     | Where to get it                                                                                                  |
+| --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`      | secret   | Cloudflare → My Profile → API Tokens → Create Token → template "Edit Cloudflare Workers"                         |
+| `CLOUDFLARE_ACCOUNT_ID`     | variable | Cloudflare → Workers & Pages → Account ID (right-hand panel)                                                     |
+| `SUPABASE_ACCESS_TOKEN`     | secret   | Supabase → Account → Access Tokens, logged in as the account that owns `qzovpuspoednlahbxrjp`                    |
+| `SUPABASE_DB_PASSWORD`      | secret   | The project's database password (Project Settings → Database; reset it there if unknown)                         |
+| `SUPABASE_PROJECT_REF`      | variable | `qzovpuspoednlahbxrjp`                                                                                           |
+| `SUPABASE_URL`              | secret   | `https://qzovpuspoednlahbxrjp.supabase.co`                                                                       |
+| `SUPABASE_KEY`              | secret   | The project's publishable key (Project Settings → API Keys)                                                      |
+| `SUPABASE_SERVICE_ROLE_KEY` | secret   | The project's secret key (Project Settings → API Keys → Secret keys); bypasses RLS, used only to create accounts |
+| `RESEND_API_KEY`            | secret   | Resend → API Keys, with sending access only (see [Email (Resend)](#email-resend))                                |
+| `EMAIL_FROM`                | secret   | The sender, on the verified Resend domain, e.g. `SDS <no-reply@mail.example.org>`                                |
+| `PRODUCTION_URL`            | variable | `https://sds.<account-subdomain>.workers.dev`, no trailing slash (Cloudflare → Workers & Pages → your subdomain) |
 
 The Cloudflare account needs a `workers.dev` subdomain registered (Workers & Pages → Overview) before the first deploy.
 
+Set secrets from your own terminal so their values never land in a file or shell history: `gh secret set <NAME> --env production` prompts for the value.
+
+### Email (Resend)
+
+New caregivers get their password by email. Production sends it through [Resend](https://resend.com); locally and in CI it goes to the Supabase stack's Mailpit instead (`EMAIL_TRANSPORT=mailpit`), and production never sets `EMAIL_TRANSPORT` or `MAILPIT_URL`.
+
+1. Create a Resend account and add a sending domain you control (Domains → Add Domain), e.g. `mail.example.org`.
+2. Add the DNS records Resend lists (SPF and DKIM) at your DNS provider and wait until the domain shows **Verified**. A DMARC record (`_dmarc` TXT `v=DMARC1; p=none;`) also helps keep the mail out of spam.
+3. API Keys → Create API Key with **Sending access**, limited to that domain. Store it as the `RESEND_API_KEY` secret.
+4. Store the sender, an address on that domain, as `EMAIL_FROM`, e.g. `SDS <no-reply@mail.example.org>`.
+
+Until all of `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and `EMAIL_FROM` are set, the deploy job stops at its configuration check. If an email cannot be sent, the account is not created (the auth user is rolled back) and the admin sees an error, so a caregiver is never left without their password.
+
 ### Logs
 
-Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`. Wrong passwords are not logged, and no line contains an email, password or token.
+Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`, `workshop_lookup_failed`; account creation logs `account_create_failed`, `account_create_not_configured`, `account_email_failed`, `account_rollback_failed` (an auth user may be left behind: delete it in Supabase → Authentication → Users), and email sending `email_send_failed`, `email_not_configured`. Wrong passwords are not logged, and no line contains an email, password or token.
 
 ### Rollback
 
@@ -226,14 +252,14 @@ This rolls back **code only**. Migrations already applied stay in place; fix a b
 
 ## Smoke test
 
-`scripts/smoke.mjs` is a dependency-free Node script that checks over HTTP that sign-up is gone (app routes and Supabase itself), sign-in validates input, caregivers reach `/dashboard` but not `/admin`, the admin reaches `/admin`, and an account without a profile is signed out. Run it against the dev server or the production preview:
+`scripts/smoke.mjs` is a dependency-free Node script that checks over HTTP that sign-up is gone (app routes and Supabase itself), sign-in validates input, caregivers land on `/workshop` and are kept out of `/admin`, the admin manages rooms, participants and caregiver accounts, and an account without a profile is signed out. The account steps create a caregiver through the app, read the emailed password from Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) and sign in with it, so the server must send its email there (`EMAIL_TRANSPORT=mailpit` in `.dev.vars`). Run it against the dev server or the production preview:
 
 ```bash
 npm run dev            # or: npm run build && npm run preview
 BASE_URL=http://localhost:4321 npm run smoke
 ```
 
-It needs `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase the server uses (from `.env` or the environment). It creates throwaway users through the Admin API and deletes them at the end. Because only one admin may exist, the admin steps are reported as `SKIP` when an admin is already present (never in CI, which starts from a fresh database).
+It needs `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase the server uses (from `.env` or the environment). It creates throwaway users through the Admin API and deletes them, their rooms and participants, and the account email at the end. Because only one admin may exist, the admin steps are reported as `SKIP` when an admin is already present (never in CI, which starts from a fresh database).
 
 `SMOKE_MODE=read-only` runs only the anonymous checks (redirects, sign-up lock-down, input validation). It needs just `SUPABASE_URL` and `SUPABASE_KEY` and creates no users, which makes it safe against production:
 
@@ -248,7 +274,7 @@ SMOKE_MODE=read-only BASE_URL=https://<production-url> SUPABASE_URL=… SUPABASE
 GitHub Actions runs these jobs on every push and PR to `main`:
 
 - **ci** — lint, `astro check` and build. No secrets required.
-- **smoke** — starts a local Supabase via the Supabase CLI, runs the database tests (`supabase test db`), builds, serves the production preview on the Cloudflare runtime and runs `npm run smoke` against it. No secrets required; the local service-role key is passed to the smoke step only.
+- **smoke** — starts a local Supabase via the Supabase CLI (with Mailpit), runs the database tests (`supabase test db`), builds, serves the production preview on the Cloudflare runtime and runs `npm run smoke` against it. No secrets required: the preview gets the throwaway stack's own service-role key and sends email to its Mailpit.
 - **preflight** — manual runs from `main` only (Actions → CI → Run workflow): a read-only check of the `production` environment. It runs `wrangler whoami` (Cloudflare token and account), `supabase link` and `supabase migration list` (Supabase token and DB password), and shows which migrations the next deploy will apply. It changes nothing, and `deployment: false` keeps it out of the deployment history.
 - **deploy** — pushes to `main` only, after `ci` and `smoke` pass: deploys to production (see [Deployment](#deployment)). Skipped on pull requests.
 

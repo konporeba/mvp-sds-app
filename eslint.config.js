@@ -36,7 +36,24 @@ const baseConfig = defineConfig({
     ],
     "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
     "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+    "no-restricted-imports": [
+      "error",
+      {
+        patterns: [
+          {
+            group: ["@/lib/supabase-admin", "**/lib/supabase-admin"],
+            message: "The service-role client bypasses RLS: only src/lib/services/accounts.ts may use it.",
+          },
+        ],
+      },
+    ],
   },
+});
+
+// The one module allowed to create and delete auth users with the service-role client.
+const serviceRoleConfig = defineConfig({
+  files: ["src/lib/services/accounts.ts"],
+  rules: { "no-restricted-imports": "off" },
 });
 
 const reactConfig = defineConfig({
@@ -80,6 +97,7 @@ const scriptsConfig = defineConfig({
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
   baseConfig,
+  serviceRoleConfig,
   reactConfig,
   eslintPluginAstro.configs["flat/recommended"],
   eslintPluginAstro.configs["flat/jsx-a11y-recommended"],

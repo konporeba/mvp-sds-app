@@ -4,7 +4,8 @@ import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
 import { isUserRole } from "@/types";
 
-const PROTECTED_ROUTES = ["/dashboard", "/admin"];
+const WORKSHOP_PATH = "/workshop";
+const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/admin"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
 const SIGNIN_PATH = "/auth/signin";
 
@@ -64,6 +65,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (!context.locals.role) {
       return context.redirect(signinWithError(ACCESS_CHECK_FAILED));
     }
+  }
+
+  // The workshop page belongs to caregivers; the admin has no workshop.
+  if (matches(pathname, [WORKSHOP_PATH]) && context.locals.role === "admin") {
+    return context.redirect("/dashboard");
   }
 
   if (matches(pathname, ADMIN_ROUTES) && context.locals.role !== "admin") {

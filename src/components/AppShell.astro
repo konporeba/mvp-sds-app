@@ -1,7 +1,7 @@
 ---
 // Signed-in page frame from the mvp-sds canvas: a glass sidebar on desktop (lg+),
 // a glass bottom bar on phones and tablets. Only pages that exist get an item.
-import { Crown, DoorOpen, LayoutDashboard, LogOut, Users } from "lucide-react";
+import { Crown, DoorOpen, LayoutDashboard, LogOut, Shapes, UserCog, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROLE_LABELS } from "@/types";
 
@@ -15,11 +15,13 @@ const { user, role } = Astro.locals;
 const { pathname } = Astro.url;
 
 const items = [
+  ...(role === "caregiver" ? [{ href: "/workshop", label: "Pracownia", Icon: Shapes }] : []),
   { href: "/dashboard", label: "Pulpit", Icon: LayoutDashboard },
   ...(role === "admin"
     ? [
         { href: "/admin/rooms", label: "Pokoje", Icon: DoorOpen },
         { href: "/admin/participants", label: "Uczestnicy", Icon: Users },
+        { href: "/admin/accounts", label: "Konta", Icon: UserCog },
       ]
     : []),
 ].map((item) => ({ ...item, active: pathname === item.href || pathname.startsWith(`${item.href}/`) }));
