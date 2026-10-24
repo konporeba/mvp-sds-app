@@ -56,6 +56,34 @@ export interface Participant {
   deadlines: ParticipantDeadlines | null;
 }
 
+/** A group of participants that rotates through the workshops together. */
+export interface ParticipantGroup {
+  id: string;
+  name: string;
+}
+
+/** A column of the rotation plan: a workshop, in plan order. */
+export interface RotationWorkshop {
+  roomId: string;
+  name: string;
+}
+
+/** One cell of the plan: in `week`, the workshop `roomId` hosts `groupId`. */
+export interface RotationCell {
+  week: number;
+  roomId: string;
+  groupId: string;
+}
+
+/** The whole plan plus the hand-set current week (`setAt` is an ISO timestamp). */
+export interface Rotation {
+  weeks: number[];
+  workshops: RotationWorkshop[];
+  cells: RotationCell[];
+  currentWeek: number | null;
+  setAt: string | null;
+}
+
 /** A caregiver's account (public.profiles). Names are null for accounts made outside the app. */
 export interface CaregiverAccount {
   id: string;

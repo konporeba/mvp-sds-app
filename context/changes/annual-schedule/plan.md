@@ -508,25 +508,25 @@ Prove the flow over HTTP in CI, and record the decisions.
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly on a fresh stack
-- [x] 1.2 Database tests pass
-- [x] 1.3 Existing smoke passes except the replaced home-workshop step
+- [x] 1.1 Migration applies cleanly on a fresh stack — d10260d
+- [x] 1.2 Database tests pass — d10260d
+- [x] 1.3 Existing smoke passes except the replaced home-workshop step — d10260d
 
 #### Manual
 
-- [x] 1.4 New tables exist with weeks 1–6 and one state row; participants unchanged
+- [x] 1.4 New tables exist with weeks 1–6 and one state row; participants unchanged — d10260d
 
 ### Phase 2: Server — types, schemas, services, rotation helpers
 
 #### Automated
 
-- [ ] 2.1 Lint passes
-- [ ] 2.2 Type check passes
-- [ ] 2.3 Build passes
+- [x] 2.1 Lint passes
+- [x] 2.2 Type check passes
+- [x] 2.3 Build passes
 
 #### Manual
 
-- [ ] 2.4 isWeekStale behaves at the Warsaw Monday boundary
+- [x] 2.4 isWeekStale behaves at the Warsaw Monday boundary
 
 ### Phase 3: Admin screens — groups, plan, participant group
 
