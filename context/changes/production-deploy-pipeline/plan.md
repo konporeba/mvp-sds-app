@@ -360,13 +360,13 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 
 #### Automated
 
-- [x] 3.1 Deploy run on main is green with migration, URL and passing check
-- [x] 3.2 Production URL serves the app
+- [x] 3.1 Deploy run on main is green with migration, URL and passing check — fe69192
+- [x] 3.2 Production URL serves the app — fe69192
 
 #### Manual
 
-- [x] 3.3 Unknown hosted accounts removed and migration list checked before merge
-- [x] 3.4 Site URL set to the production URL
-- [x] 3.5 Natalia's admin account reaches /admin on production
-- [x] 3.6 Workers Logs shows requests and no line for a wrong password
-- [x] 3.7 Production URL works on a facility tablet
+- [x] 3.3 Unknown hosted accounts removed and migration list checked before merge — fe69192
+- [x] 3.4 Site URL set to the production URL — fe69192
+- [x] 3.5 Natalia's admin account reaches /admin on production — fe69192
+- [x] 3.6 Workers Logs shows requests and no line for a wrong password — fe69192
+- [x] 3.7 Production URL works on a facility tablet — fe69192
