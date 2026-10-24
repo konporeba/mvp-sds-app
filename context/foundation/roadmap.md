@@ -31,7 +31,7 @@ Natalia manages a day-support facility where participants move between workshops
 | ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------- | -------- |
 | F-01 | admin-only-access            | (foundation) public sign-up is gone; admin and caregiver roles exist and are enforced in the database | —             | Access Control, FR-003                | done     |
 | F-02 | production-deploy-pipeline   | (foundation) merges to main reach a production environment, with server errors visible                | —             | NFR (mobile browsers), NFR (5 s sync) | done     |
-| S-01 | rooms-and-participant-roster | admin can manage rooms and add/edit participants with their decision and plan dates                   | F-01          | FR-005, FR-006                        | proposed |
+| S-01 | rooms-and-participant-roster | admin can manage rooms and add/edit participants with their decision and plan dates                   | F-01          | FR-005, FR-006                        | done     |
 | S-02 | caregiver-accounts           | admin can create a caregiver account and assign a workshop; the caregiver logs in straight into it    | F-01, S-01    | FR-001, FR-003, FR-004                | proposed |
 | S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | blocked  |
 | S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | proposed |
@@ -108,7 +108,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** First domain data in the app; the data-minimisation rule (names and dates only — no health, address or contact fields) must be locked in here because every later slice reads these records.
-- **Status:** proposed
+- **Status:** done
 
 ### S-02: Caregiver accounts and workshop assignment
 
@@ -245,7 +245,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 
 ## Open Roadmap Questions
 
-1. **What is a participant's "own workshop"?** The PRD's attendance rule counts a day only when the participant was marked present "in their own workshop", but participant records hold only names and dates. Is it the workshop the schedule places them in for that day, or a fixed home workshop recorded elsewhere? — Owner: user (with Natalia). Block: S-10; the answer may also add a field to S-03's schedule.
+1. **What is a participant's "own workshop"?** The PRD's attendance rule counts a day only when the participant was marked present "in their own workshop", but participant records hold only names and dates. Is it the workshop the schedule places them in for that day, or a fixed home workshop recorded elsewhere? — Owner: user (with Natalia). Block: S-10; the answer may also add a field to S-03's schedule. Update 2026-10-24: S-01 added an optional fixed home workshop per participant (`participants.home_room_id`, workshops only), matching the design's per-workshop totals. If Natalia confirms "own workshop" means that home workshop, S-10 is unblocked; if it means the day's scheduled workshop, the field stays a default and S-10 waits for S-03.
 
 The PRD has no open questions (all resolved during shaping on 2026-10-23).
 
@@ -265,3 +265,4 @@ The PRD has no open questions (all resolved during shaping on 2026-10-23).
 
 - **F-01: (foundation) public sign-up is removed end to end, Natalia's single admin account exists, and every user carries an admin or caregiver role that database access policies and the route guard can check.** — Archived 2026-10-23 → `context/archive/2026-10-23-admin-only-access/`. Lesson: —.
 - **F-02: (foundation) a merge to main deploys the app to a production environment backed by a production database, and server-side errors are visible to the developer.** — Archived 2026-10-24 → `context/archive/2026-10-23-production-deploy-pipeline/`. Lesson: —.
+- **S-01: admin can manage the list of rooms (workshops and specialists such as the psychologist) and add and edit participants with first and last name, decision dates and plan evaluation dates.** — Archived 2026-10-24 → `context/archive/2026-10-24-rooms-and-participant-roster/`. Lesson: —.
