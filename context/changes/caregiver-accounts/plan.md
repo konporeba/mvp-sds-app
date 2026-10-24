@@ -480,12 +480,12 @@ The existing room cleanup has to run after the account is deleted, because of `o
 
 #### Automated
 
-- [x] 5.1 Full local CI set passes
-- [x] 5.2 Smoke passes locally with Mailpit
-- [ ] 5.3 PR ci and smoke jobs pass on GitHub
+- [x] 5.1 Full local CI set passes — b20f71b
+- [x] 5.2 Smoke passes locally with Mailpit — b20f71b
+- [x] 5.3 PR ci and smoke jobs pass on GitHub — b20f71b
 
 #### Manual
 
-- [ ] 5.4 Resend domain verified and production secrets added before merge
-- [ ] 5.5 Production account creation reaches a real inbox and the caregiver lands on /workshop
-- [ ] 5.6 Worker logs show no email or account errors
+- [x] 5.4 Resend domain verified and production secrets added before merge — b20f71b
+- [x] 5.5 Production account creation reaches a real inbox and the caregiver lands on /workshop — b20f71b
+- [x] 5.6 Worker logs show no email or account errors — b20f71b
