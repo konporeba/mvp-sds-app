@@ -2,7 +2,7 @@
 // Zero dependencies on purpose. Run against a live server (dev or preview) backed by local or cloud Supabase:
 //   BASE_URL=http://localhost:4321 npm run smoke
 // Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
-// The service-role key creates the throwaway test users; they are deleted again at the end.
+// The service-role key creates the throwaway test users; they and any rooms the run created are deleted again at the end.
 //
 // SMOKE_MODE=read-only runs only the anonymous steps (redirects, sign-up lock-down, input validation). It needs
 // just SUPABASE_URL and SUPABASE_KEY and creates no users, so CI can run it against production after each deploy.
@@ -26,6 +26,7 @@ const runId = Date.now();
 // Random per run: a run killed before cleanup must not leave accounts with a known password.
 const password = `Smoke-${randomUUID()}-1a!`;
 const createdUserIds = [];
+const createdRoomIds = [];
 
 // One cookie jar per signed-in persona.
 function session() {
@@ -103,6 +104,54 @@ function skip(name, reason) {
 
 const rejected = { status: (s) => s >= 400, label: ">= 400" };
 
+// Admin room management over HTTP: create, duplicate rejected, rename, archive, restore, delete.
+async function roomSteps(admin) {
+  const name = `Smoke Pracownia ${runId}`;
+  await step("rooms page renders for admin", () => admin("/admin/rooms"), { status: 200 });
+  await step(
+    "admin creates a room",
+    () => admin("/api/admin/rooms", { method: "POST", form: { name, kind: "workshop" } }),
+    { status: 302, location: "/admin/rooms?notice=" },
+  );
+  const lookup = await step(
+    "find the created room",
+    () => supabaseRequest(`/rest/v1/rooms?name=eq.${encodeURIComponent(name)}&select=id`),
+    { status: 200 },
+  );
+  const id = lookup.data?.[0]?.id;
+  if (!id) {
+    failed++;
+    console.log("FAIL  created room not found; skipping the remaining room steps");
+    return;
+  }
+  createdRoomIds.push(id);
+
+  await step(
+    "duplicate room name in another case is rejected",
+    () => admin("/api/admin/rooms", { method: "POST", form: { name: name.toLowerCase(), kind: "workshop" } }),
+    { status: 302, location: "/admin/rooms?error=" },
+  );
+  await step("room page renders for admin", () => admin(`/admin/rooms/${id}`), { status: 200 });
+  await step(
+    "admin renames a room",
+    () =>
+      admin(`/api/admin/rooms/${id}`, {
+        method: "POST",
+        form: { name: `Smoke Specjalista ${runId}`, kind: "specialist" },
+      }),
+    { status: 302, location: "/admin/rooms?notice=" },
+  );
+  for (const action of ["archive", "restore", "delete"]) {
+    await step(`admin can ${action} a room`, () => admin(`/api/admin/rooms/${id}/${action}`, { method: "POST" }), {
+      status: 302,
+      location: "/admin/rooms?notice=",
+    });
+  }
+  await step("malformed room id is not found", () => admin("/api/admin/rooms/not-a-uuid/archive", { method: "POST" }), {
+    status: 404,
+  });
+}
+
 // Steps that need throwaway users, created with the service-role key.
 async function signedInSteps() {
   // Caregiver: allowed on the dashboard, kept out of admin routes.
@@ -124,6 +173,12 @@ async function signedInSteps() {
     location: "/dashboard",
   });
   await step("admin API forbids caregiver", () => caregiver("/api/admin/ping"), { status: 403 });
+  await step(
+    "rooms API forbids caregiver",
+    () =>
+      caregiver("/api/admin/rooms", { method: "POST", form: { name: `Smoke Caregiver ${runId}`, kind: "workshop" } }),
+    { status: 403 },
+  );
   await step("signout clears session", () => caregiver("/api/auth/signout", { method: "POST" }), {
     status: 302,
     location: "/auth/signin",
@@ -136,7 +191,7 @@ async function signedInSteps() {
   // Admin: only one may exist, so this path runs only when there is none yet (always in CI).
   const existingAdmins = await supabaseRequest("/rest/v1/profiles?role=eq.admin&select=id");
   if (Array.isArray(existingAdmins.data) && existingAdmins.data.length > 0) {
-    for (const name of ["admin signs in", "admin page renders for admin", "admin signs out"]) {
+    for (const name of ["admin signs in", "admin page renders for admin", "admin room steps", "admin signs out"]) {
       skip(name, "an admin already exists");
     }
   } else {
@@ -153,6 +208,7 @@ async function signedInSteps() {
       { status: 302, location: "/dashboard" },
     );
     await step("admin page renders for admin", () => admin("/admin"), { status: 200 });
+    await roomSteps(admin);
     await step("admin signs out", () => admin("/api/auth/signout", { method: "POST" }), {
       status: 302,
       location: "/auth/signin",
@@ -190,6 +246,10 @@ try {
   await step("home redirects anonymous user", () => anon("/"), { status: 302, location: "/auth/signin" });
   await step("dashboard redirects anonymous user", () => anon("/dashboard"), { status: 302, location: "/auth/signin" });
   await step("admin redirects anonymous user", () => anon("/admin"), { status: 302, location: "/auth/signin" });
+  await step("admin rooms redirect anonymous user", () => anon("/admin/rooms"), {
+    status: 302,
+    location: "/auth/signin",
+  });
   await step("sign-up page is gone", () => anon("/auth/signup"), { status: 404 });
   await step(
     "sign-up endpoint is gone",
@@ -218,6 +278,10 @@ try {
     await signedInSteps();
   }
 } finally {
+  for (const id of createdRoomIds) {
+    const result = await supabaseRequest(`/rest/v1/rooms?id=eq.${id}`, { method: "DELETE" });
+    if (result.status >= 400) console.log(`WARN  could not delete smoke room ${id} -> ${result.status}`);
+  }
   for (const id of createdUserIds) {
     const result = await supabaseRequest(`/auth/v1/admin/users/${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke user ${id} -> ${result.status}`);

@@ -454,34 +454,34 @@ Natalia manages participants at `/admin/participants`, with home workshop, decis
 
 #### Automated
 
-- [x] 2.1 Linting passes
-- [x] 2.2 Type checking passes
-- [x] 2.3 Build succeeds
-- [x] 2.4 Full smoke passes unchanged against the local preview
-- [x] 2.5 No English UI strings or bg-cosmic left in pages and components
+- [x] 2.1 Linting passes — d8cb65b
+- [x] 2.2 Type checking passes — d8cb65b
+- [x] 2.3 Build succeeds — d8cb65b
+- [x] 2.4 Full smoke passes unchanged against the local preview — d8cb65b
+- [x] 2.5 No English UI strings or bg-cosmic left in pages and components — d8cb65b
 
 #### Manual
 
-- [x] 2.6 Pages match the canvas in light and dark mode on phone and desktop
-- [x] 2.7 Polish wrong-password message and caregiver redirect from /admin
-- [x] 2.8 Navigation reachable on phone and desktop with visible focus
+- [x] 2.6 Pages match the canvas in light and dark mode on phone and desktop — d8cb65b
+- [x] 2.7 Polish wrong-password message and caregiver redirect from /admin — d8cb65b
+- [x] 2.8 Navigation reachable on phone and desktop with visible focus — d8cb65b
 
 ### Phase 3: Rooms Administration
 
 #### Automated
 
-- [ ] 3.1 Linting passes
-- [ ] 3.2 Type checking passes
-- [ ] 3.3 Build succeeds
-- [ ] 3.4 Database tests still pass
-- [ ] 3.5 Full smoke with room steps passes
-- [ ] 3.6 Read-only smoke still passes
+- [x] 3.1 Linting passes
+- [x] 3.2 Type checking passes
+- [x] 3.3 Build succeeds
+- [x] 3.4 Database tests still pass
+- [x] 3.5 Full smoke with room steps passes
+- [x] 3.6 Read-only smoke still passes
 
 #### Manual
 
-- [ ] 3.7 Admin room flow works on desktop and phone with Polish feedback
-- [ ] 3.8 Duplicate room name message keeps the typed name
-- [ ] 3.9 Rooms page reads well in light and dark mode
+- [x] 3.7 Admin room flow works on desktop and phone with Polish feedback
+- [x] 3.8 Duplicate room name message keeps the typed name
+- [x] 3.9 Rooms page reads well in light and dark mode
 
 ### Phase 4: Participants Administration
 
