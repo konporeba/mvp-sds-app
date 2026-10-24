@@ -42,7 +42,8 @@ Imperative, sentence-case subjects without type prefixes (e.g. `Scaffold SDS fro
 ## Environment & CI
 
 - Node version: @.nvmrc. Setup and deploy: `README.md`. Cloudflare local secrets go in `.dev.vars`; `npm run dev` prefers it over `.env` and ignores shell env vars, and `npm run preview` uses the values baked in at build time.
-- `SUPABASE_SERVICE_ROLE_KEY` is for Node scripts only: never put it in `.dev.vars` or the `astro:env` schema.
+- `SUPABASE_SERVICE_ROLE_KEY` bypasses RLS. In the app only `src/lib/supabase-admin.ts` reads it, and only `src/lib/services/accounts.ts` may import that module (lint enforces it), to create and delete auth users; never use it for data queries. Locally it goes in `.dev.vars` as the stack's secret key; in production it is a Worker secret.
+- Email goes through `sendEmail` in `@/lib/email`. Locally and in CI it lands in the stack's Mailpit (`EMAIL_TRANSPORT=mailpit`, `MAILPIT_URL=http://127.0.0.1:54324`, viewable in the browser); production always uses Resend and never sets those two.
 - After editing `supabase/config.toml`, restart the stack (`npx supabase stop` + `start`); `db reset` does not reload auth settings.
 - Local `.env`/`.dev.vars` point at the local Supabase stack; production values live in `.env.production` and are only passed explicitly (`node --env-file=.env.production …`).
 - `.github/workflows/ci.yml` runs lint, `astro check`, build, the database tests and the smoke test on pushes and PRs to `main`. On pushes to `main` it then deploys to production (job `deploy`, GitHub environment `production`): `supabase db push`, `wrangler deploy --secrets-file`, read-only smoke against `PRODUCTION_URL`. The `production` environment releases its secrets to `main` only; a read-only `preflight` job, run by hand from `main` (`workflow_dispatch`), checks the production tokens and lists pending migrations. See README "Deployment".

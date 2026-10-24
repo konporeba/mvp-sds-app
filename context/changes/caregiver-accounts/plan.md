@@ -428,25 +428,25 @@ The existing room cleanup has to run after the account is deleted, because of `o
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly on a fresh stack
-- [x] 1.2 Database tests pass
-- [x] 1.3 Existing smoke still passes against the unchanged app
+- [x] 1.1 Migration applies cleanly on a fresh stack — 32286bd
+- [x] 1.2 Database tests pass — 32286bd
+- [x] 1.3 Existing smoke still passes against the unchanged app — 32286bd
 
 #### Manual
 
-- [x] 1.4 Existing profiles show their email backfilled and role unchanged
+- [x] 1.4 Existing profiles show their email backfilled and role unchanged — 32286bd
 
 ### Phase 2: Server plumbing — secrets, service-role client, email, accounts service
 
 #### Automated
 
-- [ ] 2.1 Lint passes and a stray supabase-admin import fails lint
-- [ ] 2.2 Type check passes
-- [ ] 2.3 Build passes
+- [x] 2.1 Lint passes and a stray supabase-admin import fails lint
+- [x] 2.2 Type check passes
+- [x] 2.3 Build passes
 
 #### Manual
 
-- [ ] 2.4 sendEmail delivers to local Mailpit
+- [x] 2.4 sendEmail delivers to local Mailpit
 
 ### Phase 3: Admin accounts UI and API
 

@@ -55,3 +55,13 @@ export interface Participant {
   archivedAt: string | null;
   deadlines: ParticipantDeadlines | null;
 }
+
+/** A caregiver's account (public.profiles). Names are null for accounts made outside the app. */
+export interface CaregiverAccount {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  workshopRoomId: string | null;
+  workshopName: string | null;
+}

@@ -21,6 +21,18 @@ export default defineConfig({
     schema: {
       SUPABASE_URL: envField.string({ context: "server", access: "secret", optional: true }),
       SUPABASE_KEY: envField.string({ context: "server", access: "secret", optional: true }),
+      // Bypasses RLS: read only by src/lib/supabase-admin.ts (lint enforces who imports it).
+      SUPABASE_SERVICE_ROLE_KEY: envField.string({ context: "server", access: "secret", optional: true }),
+      // Email: Resend in production; Mailpit from the local Supabase stack in development and CI.
+      EMAIL_TRANSPORT: envField.enum({
+        context: "server",
+        access: "secret",
+        values: ["resend", "mailpit"],
+        default: "resend",
+      }),
+      EMAIL_FROM: envField.string({ context: "server", access: "secret", optional: true }),
+      RESEND_API_KEY: envField.string({ context: "server", access: "secret", optional: true }),
+      MAILPIT_URL: envField.string({ context: "server", access: "secret", optional: true }),
     },
   },
 });
