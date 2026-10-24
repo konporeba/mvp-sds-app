@@ -1,5 +1,5 @@
 ---
-import { ArrowRight, DoorOpen, Users } from "lucide-react";
+import { ArrowRight, DoorOpen, UserCog, Users } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import Layout from "@/layouts/Layout.astro";
 import { logError } from "@/lib/log";
@@ -20,7 +20,24 @@ async function countActive(table: "rooms" | "participants") {
   return count;
 }
 
-const [rooms, participants] = await Promise.all([countActive("rooms"), countActive("participants")]);
+async function countCaregivers() {
+  if (!supabase) return null;
+  const { count, error } = await supabase
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("role", "caregiver");
+  if (error) {
+    logError("admin_count_failed", { table: "profiles", code: error.code, message: error.message });
+    return null;
+  }
+  return count;
+}
+
+const [rooms, participants, caregivers] = await Promise.all([
+  countActive("rooms"),
+  countActive("participants"),
+  countCaregivers(),
+]);
 
 const sections = [
   { href: "/admin/rooms", label: "Pokoje", note: "Pracownie i specjaliści", count: rooms, Icon: DoorOpen },
@@ -31,11 +48,12 @@ const sections = [
     count: participants,
     Icon: Users,
   },
+  { href: "/admin/accounts", label: "Konta", note: "Pracownicy i ich pracownie", count: caregivers, Icon: UserCog },
 ];
 ---
 
 <Layout title="Administracja">
-  <AppShell title="Administracja" subtitle="Pokoje i uczestnicy placówki">
+  <AppShell title="Administracja" subtitle="Pokoje, uczestnicy i konta placówki">
     <div class="grid max-w-2xl gap-3 sm:grid-cols-2">
       {sections.map(({ href, label, note, count, Icon }) => (
         <a

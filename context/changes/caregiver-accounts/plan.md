@@ -440,28 +440,28 @@ The existing room cleanup has to run after the account is deleted, because of `o
 
 #### Automated
 
-- [x] 2.1 Lint passes and a stray supabase-admin import fails lint
-- [x] 2.2 Type check passes
-- [x] 2.3 Build passes
+- [x] 2.1 Lint passes and a stray supabase-admin import fails lint — e1cfb1a
+- [x] 2.2 Type check passes — e1cfb1a
+- [x] 2.3 Build passes — e1cfb1a
 
 #### Manual
 
-- [x] 2.4 sendEmail delivers to local Mailpit
+- [x] 2.4 sendEmail delivers to local Mailpit — e1cfb1a
 
 ### Phase 3: Admin accounts UI and API
 
 #### Automated
 
-- [ ] 3.1 Lint, type check and build pass
-- [ ] 3.2 Database tests still pass
+- [x] 3.1 Lint, type check and build pass
+- [x] 3.2 Database tests still pass
 
 #### Manual
 
-- [ ] 3.3 Creating a caregiver emails a working password and lists the account
-- [ ] 3.4 Duplicate email is rejected and keeps the typed form
-- [ ] 3.5 Email failure rolls the account back
-- [ ] 3.6 Edit saves; archiving the workshop shows "Brak pracowni"
-- [ ] 3.7 Forms work at phone width and resist double submits
+- [x] 3.3 Creating a caregiver emails a working password and lists the account
+- [x] 3.4 Duplicate email is rejected and keeps the typed form
+- [x] 3.5 Email failure rolls the account back
+- [x] 3.6 Edit saves; archiving the workshop shows "Brak pracowni"
+- [x] 3.7 Forms work at phone width and resist double submits
 
 ### Phase 4: Caregiver landing
 

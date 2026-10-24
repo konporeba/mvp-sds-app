@@ -47,6 +47,13 @@ function toAccount(row: ProfileRow): CaregiverAccount {
   };
 }
 
+/** "Ewa Lis", or the email for an account made outside the app (no name). */
+export function accountName(account: Pick<CaregiverAccount, "firstName" | "lastName" | "email">) {
+  const name = [account.firstName, account.lastName].filter(Boolean).join(" ");
+  if (name) return name;
+  return account.email ?? "Konto bez nazwy";
+}
+
 function sortKey(account: CaregiverAccount) {
   return [account.lastName, account.firstName, account.email].filter(Boolean).join(" ");
 }

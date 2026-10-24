@@ -1,0 +1,76 @@
+---
+import { ArrowLeft, Mail } from "lucide-react";
+import AccountForm from "@/components/admin/AccountForm";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { idSchema } from "@/lib/schemas/id";
+import { takeFlash } from "@/lib/flash";
+import { accountFormFromFlash, accountFormInitial } from "@/lib/schemas/accounts";
+import { accountName, getCaregiver } from "@/lib/services/accounts";
+import { listRooms } from "@/lib/services/rooms";
+import { createClient } from "@/lib/supabase";
+
+const NOT_FOUND = "Nie znaleziono konta.";
+
+const id = idSchema.safeParse(Astro.params.id);
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+const [accountResult, roomsResult] =
+  id.success && supabase ? await Promise.all([getCaregiver(supabase, id.data), listRooms(supabase)]) : [null, null];
+const account = accountResult?.ok ? accountResult.data : null;
+const loadError = accountResult && !accountResult.ok ? accountResult.message : account ? null : NOT_FOUND;
+if (!account && loadError === NOT_FOUND) {
+  Astro.response.status = 404;
+}
+
+// A caregiver's workshop is always active (archiving one unassigns its caregivers).
+const workshops = (roomsResult?.ok ? roomsResult.data : [])
+  .filter((r) => r.kind === "workshop" && !r.archivedAt)
+  .map(({ id, name }) => ({ id, name }));
+
+const flash = takeFlash(Astro.cookies);
+// A failed save comes back with what was typed; its error belongs inside the form.
+const saveError = flash.values ? flash.error : undefined;
+const pageError = flash.values ? undefined : flash.error;
+const title = account ? accountName(account) : "Konto";
+---
+
+<Layout title={title}>
+  <AppShell title={title} subtitle="Edycja konta pracownika">
+    <div class="flex max-w-2xl flex-col gap-4">
+      <a
+        href="/admin/accounts"
+        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Wszystkie konta
+      </a>
+
+      <Notice notice={flash.notice} error={pageError ?? loadError} />
+
+      {account && (
+        <section class="glass flex flex-col gap-5 rounded-3xl p-5" aria-label="Dane pracownika">
+          <p class="flex flex-col gap-1">
+            <span class="text-label text-[13px] font-semibold">Adres e-mail</span>
+            <span class="flex items-center gap-2 text-[15px] break-all">
+              <Mail className="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" />
+              {account.email ?? "—"}
+            </span>
+          </p>
+          {!account.workshopRoomId && <Notice error="Ten pracownik nie ma przypisanej pracowni. Wybierz ją poniżej." />}
+          <AccountForm
+            client:load
+            action={`/api/admin/accounts/${account.id}`}
+            submitLabel="Zapisz zmiany"
+            pendingText="Zapisywanie…"
+            initial={accountFormFromFlash(flash.values, accountFormInitial(account))}
+            workshops={workshops}
+            withEmail={false}
+            serverError={saveError}
+          />
+        </section>
+      )}
+    </div>
+  </AppShell>
+</Layout>

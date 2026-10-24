@@ -1,0 +1,148 @@
+---
+import { ChevronRight, CircleAlert, UserPlus } from "lucide-react";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { takeFlash } from "@/lib/flash";
+import { accountName, listCaregivers } from "@/lib/services/accounts";
+import { createClient } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+import type { CaregiverAccount } from "@/types";
+
+const flash = takeFlash(Astro.cookies);
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const result = supabase ? await listCaregivers(supabase) : null;
+// Caregivers without a workshop first: they need reassigning (e.g. after their workshop was archived).
+const accounts: CaregiverAccount[] = result?.ok
+  ? [...result.data.filter((a) => !a.workshopRoomId), ...result.data.filter((a) => a.workshopRoomId)]
+  : [];
+const loadError = result && !result.ok ? result.message : supabase ? null : "Baza danych jest chwilowo niedostępna.";
+const unassigned = accounts.filter((a) => !a.workshopRoomId).length;
+
+function initials(account: CaregiverAccount) {
+  const letters = `${account.firstName?.charAt(0) ?? ""}${account.lastName?.charAt(0) ?? ""}`;
+  return (letters || (account.email?.charAt(0) ?? "?")).toLocaleUpperCase("pl");
+}
+
+const avatar =
+  "bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm text-xs font-bold";
+const muted = "text-muted-foreground";
+const noWorkshop =
+  "bg-warning-soft text-warning inline-flex items-center gap-1 rounded-sm border border-current/25 px-2 py-0.5 text-xs font-semibold";
+---
+
+<Layout title="Konta">
+  <AppShell
+    title="Konta"
+    subtitle={`Pracownicy: ${accounts.length}${unassigned > 0 ? ` · bez pracowni: ${unassigned}` : ""}`}
+  >
+    <div class="flex max-w-4xl flex-col gap-4">
+      <Notice notice={flash.notice} error={flash.error ?? loadError} />
+
+      <div class="flex justify-end">
+        <a
+          href="/admin/accounts/new"
+          class="bg-grad focus-visible:ring-ring flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none sm:w-auto"
+        >
+          <UserPlus className="size-[18px]" aria-hidden="true" />
+          Dodaj konto
+        </a>
+      </div>
+
+      {accounts.length === 0 ? (
+        <p class:list={cn("glass rounded-3xl p-5 text-sm", muted)}>
+          Nie ma jeszcze kont pracowników. Dodaj pierwsze przyciskiem powyżej.
+        </p>
+      ) : (
+        <>
+          {/* Desktop: a table. */}
+          <div class="glass hidden overflow-x-auto rounded-3xl p-2 md:block">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class:list={cn("text-[11px] font-semibold tracking-[0.08em] uppercase", muted)}>
+                  <th scope="col" class="px-3 py-2 font-semibold">
+                    Pracownik
+                  </th>
+                  <th scope="col" class="px-3 py-2 font-semibold">
+                    E-mail
+                  </th>
+                  <th scope="col" class="px-3 py-2 font-semibold">
+                    Pracownia
+                  </th>
+                  <th scope="col" class="px-3 py-2">
+                    <span class="sr-only">Akcje</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.map((a) => (
+                  <tr class="border-border border-t">
+                    <td class="px-3 py-2">
+                      <a
+                        href={`/admin/accounts/${a.id}`}
+                        class="focus-visible:ring-ring flex min-h-11 items-center gap-3 rounded-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span class:list={avatar} aria-hidden="true">
+                          {initials(a)}
+                        </span>
+                        {accountName(a)}
+                      </a>
+                    </td>
+                    <td class="px-3 py-2 break-all">{a.email ?? <span class:list={muted}>—</span>}</td>
+                    <td class="px-3 py-2">
+                      {a.workshopName ?? (
+                        <span class:list={noWorkshop}>
+                          <CircleAlert className="size-3.5" aria-hidden="true" />
+                          Brak pracowni
+                        </span>
+                      )}
+                    </td>
+                    <td class="px-3 py-2 text-right">
+                      <a
+                        href={`/admin/accounts/${a.id}`}
+                        class="text-muted-foreground focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                        aria-label={`Edytuj: ${accountName(a)}`}
+                      >
+                        <ChevronRight className="size-[18px]" aria-hidden="true" />
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phone and small tablet: cards. */}
+          <ul class="flex flex-col gap-2 md:hidden">
+            {accounts.map((a) => (
+              <li class="glass rounded-xl p-3.5">
+                <a
+                  href={`/admin/accounts/${a.id}`}
+                  class="focus-visible:ring-ring flex min-h-11 items-center gap-3 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <span class:list={avatar} aria-hidden="true">
+                    {initials(a)}
+                  </span>
+                  <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span class="truncate text-[14.5px] font-semibold">{accountName(a)}</span>
+                    <span class:list={cn("truncate text-xs", muted)}>{a.email}</span>
+                    {a.workshopName ? (
+                      <span class="text-xs font-medium">{a.workshopName}</span>
+                    ) : (
+                      <span class:list={cn(noWorkshop, "w-fit")}>
+                        <CircleAlert className="size-3.5" aria-hidden="true" />
+                        Brak pracowni
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight className="text-muted-foreground size-[18px]" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  </AppShell>
+</Layout>
