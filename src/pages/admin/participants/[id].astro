@@ -1,0 +1,126 @@
+---
+import { Archive, ArrowLeft, RotateCcw, Trash2 } from "lucide-react";
+import ParticipantForm from "@/components/admin/ParticipantForm";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { idSchema } from "@/lib/schemas/id";
+import { participantFormFromParams, participantFormInitial } from "@/lib/schemas/participants";
+import { fullName, getParticipant } from "@/lib/services/participants";
+import { listRooms } from "@/lib/services/rooms";
+import { createClient } from "@/lib/supabase";
+
+const NOT_FOUND = "Nie znaleziono uczestnika.";
+
+const id = idSchema.safeParse(Astro.params.id);
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+const [participantResult, roomsResult] =
+  id.success && supabase ? await Promise.all([getParticipant(supabase, id.data), listRooms(supabase)]) : [null, null];
+const participant = participantResult?.ok ? participantResult.data : null;
+const loadError =
+  participantResult && !participantResult.ok ? participantResult.message : participant ? null : NOT_FOUND;
+if (!participant && loadError === NOT_FOUND) {
+  Astro.response.status = 404;
+}
+
+// Active workshops, plus the current home if it has since been archived (only possible for an archived participant).
+const rooms = roomsResult?.ok ? roomsResult.data : [];
+const workshops = rooms
+  .filter((r) => r.kind === "workshop" && (!r.archivedAt || r.id === participant?.homeRoomId))
+  .map((r) => ({ id: r.id, name: r.archivedAt ? `${r.name} (zarchiwizowana)` : r.name }));
+
+const params = Astro.url.searchParams;
+// A failed save comes back with what was typed; its error belongs inside the form.
+const saveError = params.has("firstName") ? params.get("error") : null;
+const pageError = params.has("firstName") ? null : params.get("error");
+
+const secondaryButton =
+  "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none";
+---
+
+<Layout title={participant ? fullName(participant) : "Uczestnik"}>
+  <AppShell
+    title={participant ? fullName(participant) : "Uczestnik"}
+    subtitle={participant?.archivedAt ? "Uczestnik zarchiwizowany" : "Edycja uczestnika"}
+  >
+    <div class="flex max-w-2xl flex-col gap-4">
+      <a
+        href={participant?.archivedAt ? "/admin/participants?archived=1" : "/admin/participants"}
+        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Wszyscy uczestnicy
+      </a>
+
+      <Notice notice={params.get("notice")} error={pageError ?? loadError} />
+
+      {participant && (
+        <>
+          <section class="glass rounded-3xl p-5" aria-label="Dane uczestnika">
+            <ParticipantForm
+              client:load
+              action={`/api/admin/participants/${participant.id}`}
+              submitLabel="Zapisz zmiany"
+              initial={participantFormFromParams(params, participantFormInitial(participant))}
+              workshops={workshops}
+              serverError={saveError}
+            />
+          </section>
+
+          <section class="glass flex flex-col gap-4 rounded-3xl p-5" aria-labelledby="participant-actions">
+            <h2 id="participant-actions" class="text-base font-bold">
+              Archiwizacja i usuwanie
+            </h2>
+
+            {participant.archivedAt ? (
+              <div class="flex flex-col gap-2">
+                <p class="text-muted-foreground text-sm">
+                  Uczestnik jest zarchiwizowany: pracownicy go nie widzą, a jego dane zostają zachowane.
+                </p>
+                <form method="POST" action={`/api/admin/participants/${participant.id}/restore`}>
+                  <button type="submit" class:list={secondaryButton}>
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    Przywróć
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <div class="flex flex-col gap-2">
+                <p class="text-muted-foreground text-sm">
+                  Zarchiwizuj uczestnika, który zakończył pobyt. Zniknie z list, ale jego historia zostanie zachowana.
+                </p>
+                <form method="POST" action={`/api/admin/participants/${participant.id}/archive`}>
+                  <button type="submit" class:list={secondaryButton}>
+                    <Archive className="size-4" aria-hidden="true" />
+                    Zarchiwizuj
+                  </button>
+                </form>
+              </div>
+            )}
+
+            <div class="border-border flex flex-col gap-2 border-t pt-4">
+              <p class="text-muted-foreground text-sm">
+                Usuń tylko uczestnika dodanego przez pomyłkę albo na wniosek o usunięcie danych. Usunięcia nie można
+                cofnąć.
+              </p>
+              <form
+                method="POST"
+                action={`/api/admin/participants/${participant.id}/delete`}
+                onsubmit="return confirm('Usunąć tego uczestnika na stałe? Tej operacji nie można cofnąć.')"
+              >
+                <button
+                  type="submit"
+                  class="bg-danger-soft text-danger focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border border-current/25 px-4 text-sm font-semibold hover:brightness-95 focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  Usuń uczestnika
+                </button>
+              </form>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  </AppShell>
+</Layout>

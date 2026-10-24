@@ -2,7 +2,8 @@
 // Zero dependencies on purpose. Run against a live server (dev or preview) backed by local or cloud Supabase:
 //   BASE_URL=http://localhost:4321 npm run smoke
 // Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
-// The service-role key creates the throwaway test users; they and any rooms the run created are deleted again at the end.
+// The service-role key creates the throwaway test users; they and any rooms and participants the run created are
+// deleted again at the end.
 //
 // SMOKE_MODE=read-only runs only the anonymous steps (redirects, sign-up lock-down, input validation). It needs
 // just SUPABASE_URL and SUPABASE_KEY and creates no users, so CI can run it against production after each deploy.
@@ -27,6 +28,7 @@ const runId = Date.now();
 const password = `Smoke-${randomUUID()}-1a!`;
 const createdUserIds = [];
 const createdRoomIds = [];
+const createdParticipantIds = [];
 
 // One cookie jar per signed-in persona.
 function session() {
@@ -58,12 +60,13 @@ function session() {
   };
 }
 
-async function supabaseRequest(path, { method = "GET", body, key = SUPABASE_SERVICE_ROLE_KEY } = {}) {
+// `token` signs the request as a user (their access token) instead of with the key itself.
+async function supabaseRequest(path, { method = "GET", body, key = SUPABASE_SERVICE_ROLE_KEY, token } = {}) {
   const response = await fetch(SUPABASE_URL + path, {
     method,
     headers: {
       apikey: key,
-      Authorization: `Bearer ${key}`,
+      Authorization: `Bearer ${token ?? key}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
     },
@@ -89,7 +92,10 @@ async function step(name, run, expected) {
   const actual = await run();
   const statusOk =
     typeof expected.status === "function" ? expected.status(actual.status) : actual.status === expected.status;
-  const ok = statusOk && (expected.location === undefined || actual.location.startsWith(expected.location));
+  const ok =
+    statusOk &&
+    (expected.location === undefined || actual.location.startsWith(expected.location)) &&
+    (expected.check === undefined || expected.check(actual));
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
   if (!ok) {
     failed++;
@@ -152,6 +158,120 @@ async function roomSteps(admin) {
   });
 }
 
+// Admin participant management over HTTP, and what a caregiver can read through the database API.
+async function participantSteps(admin, caregiverUser) {
+  const roomName = `Smoke Dom ${runId}`;
+  await step(
+    "admin creates a home workshop",
+    () => admin("/api/admin/rooms", { method: "POST", form: { name: roomName, kind: "workshop" } }),
+    { status: 302, location: "/admin/rooms?notice=" },
+  );
+  const room = await supabaseRequest(`/rest/v1/rooms?name=eq.${encodeURIComponent(roomName)}&select=id`);
+  const roomId = room.data?.[0]?.id;
+  if (roomId) createdRoomIds.push(roomId);
+
+  const lastName = `Uczestnik ${runId}`;
+  const form = {
+    firstName: "Smoke",
+    lastName,
+    homeRoomId: roomId ?? "",
+    decisionKind: "three_months",
+    decisionStart: "2026-10-01",
+    decisionEnd: "2027-01-01",
+    planEvaluationDue: "2027-03-01",
+  };
+  await step("participants page renders for admin", () => admin("/admin/participants"), { status: 200 });
+  await step("new participant page renders for admin", () => admin("/admin/participants/new"), { status: 200 });
+  await step(
+    "admin creates a participant with deadlines",
+    () => admin("/api/admin/participants", { method: "POST", form }),
+    { status: 302, location: "/admin/participants?notice=" },
+  );
+  const lookup = await step(
+    "find the created participant",
+    () => supabaseRequest(`/rest/v1/participants?last_name=eq.${encodeURIComponent(lastName)}&select=id`),
+    { status: 200 },
+  );
+  const id = lookup.data?.[0]?.id;
+  if (!id) {
+    failed++;
+    console.log("FAIL  created participant not found; skipping the remaining participant steps");
+    return;
+  }
+  createdParticipantIds.push(id);
+
+  await step(
+    "decision ending before it starts is rejected",
+    () =>
+      admin("/api/admin/participants", {
+        method: "POST",
+        form: { ...form, lastName: `Błędny ${runId}`, decisionEnd: "2026-09-01" },
+      }),
+    { status: 302, location: "/admin/participants/new?error=" },
+  );
+  await step("participant page renders for admin", () => admin(`/admin/participants/${id}`), { status: 200 });
+  await step(
+    "admin renews a participant's decision",
+    () =>
+      admin(`/api/admin/participants/${id}`, {
+        method: "POST",
+        form: { ...form, decisionKind: "one_year", decisionEnd: "2027-10-01" },
+      }),
+    { status: 302, location: "/admin/participants?notice=" },
+  );
+  await step(
+    "deadlines are saved with the participant",
+    () => supabaseRequest(`/rest/v1/participant_deadlines?participant_id=eq.${id}&select=decision_kind,decision_end`),
+    {
+      status: 200,
+      check: (r) => r.data?.[0]?.decision_kind === "one_year" && r.data[0].decision_end === "2027-10-01",
+      label: "200 with the renewed decision",
+    },
+  );
+  if (roomId) {
+    await step(
+      "a home workshop in use cannot be archived",
+      () => admin(`/api/admin/rooms/${roomId}/archive`, { method: "POST" }),
+      { status: 302, location: `/admin/rooms/${roomId}?error=` },
+    );
+  }
+
+  // The caregiver, through the database API with their own session: the participant yes, the dates no.
+  const tokenResponse = await supabaseRequest("/auth/v1/token?grant_type=password", {
+    method: "POST",
+    key: SUPABASE_KEY,
+    body: { email: caregiverUser.email, password },
+  });
+  const token = tokenResponse.data?.access_token;
+  await step(
+    "caregiver reads the active participant",
+    () => supabaseRequest(`/rest/v1/participants?id=eq.${id}&select=id`, { key: SUPABASE_KEY, token }),
+    { status: 200, check: (r) => r.data?.length === 1, label: "200 with 1 row" },
+  );
+  await step(
+    "caregiver reads no deadlines",
+    () =>
+      supabaseRequest(`/rest/v1/participant_deadlines?participant_id=eq.${id}&select=participant_id`, {
+        key: SUPABASE_KEY,
+        token,
+      }),
+    { status: 200, check: (r) => Array.isArray(r.data) && r.data.length === 0, label: "200 with no rows" },
+  );
+
+  for (const action of ["archive", "restore", "delete"]) {
+    await step(
+      `admin can ${action} a participant`,
+      () => admin(`/api/admin/participants/${id}/${action}`, { method: "POST" }),
+      { status: 302, location: "/admin/participants?notice=" },
+    );
+  }
+  await step(
+    "malformed participant id is not found",
+    () => admin("/api/admin/participants/not-a-uuid/delete", { method: "POST" }),
+    { status: 404 },
+  );
+}
+
 // Steps that need throwaway users, created with the service-role key.
 async function signedInSteps() {
   // Caregiver: allowed on the dashboard, kept out of admin routes.
@@ -179,6 +299,19 @@ async function signedInSteps() {
       caregiver("/api/admin/rooms", { method: "POST", form: { name: `Smoke Caregiver ${runId}`, kind: "workshop" } }),
     { status: 403 },
   );
+  await step(
+    "participants API forbids caregiver",
+    () =>
+      caregiver("/api/admin/participants", {
+        method: "POST",
+        form: { firstName: "Smoke", lastName: `Caregiver ${runId}` },
+      }),
+    { status: 403 },
+  );
+  await step("admin participants redirect caregiver to dashboard", () => caregiver("/admin/participants"), {
+    status: 302,
+    location: "/dashboard",
+  });
   await step("signout clears session", () => caregiver("/api/auth/signout", { method: "POST" }), {
     status: 302,
     location: "/auth/signin",
@@ -191,7 +324,13 @@ async function signedInSteps() {
   // Admin: only one may exist, so this path runs only when there is none yet (always in CI).
   const existingAdmins = await supabaseRequest("/rest/v1/profiles?role=eq.admin&select=id");
   if (Array.isArray(existingAdmins.data) && existingAdmins.data.length > 0) {
-    for (const name of ["admin signs in", "admin page renders for admin", "admin room steps", "admin signs out"]) {
+    for (const name of [
+      "admin signs in",
+      "admin page renders for admin",
+      "admin room steps",
+      "admin participant steps",
+      "admin signs out",
+    ]) {
       skip(name, "an admin already exists");
     }
   } else {
@@ -209,6 +348,7 @@ async function signedInSteps() {
     );
     await step("admin page renders for admin", () => admin("/admin"), { status: 200 });
     await roomSteps(admin);
+    await participantSteps(admin, caregiverUser);
     await step("admin signs out", () => admin("/api/auth/signout", { method: "POST" }), {
       status: 302,
       location: "/auth/signin",
@@ -250,6 +390,10 @@ try {
     status: 302,
     location: "/auth/signin",
   });
+  await step("admin participants redirect anonymous user", () => anon("/admin/participants"), {
+    status: 302,
+    location: "/auth/signin",
+  });
   await step("sign-up page is gone", () => anon("/auth/signup"), { status: 404 });
   await step(
     "sign-up endpoint is gone",
@@ -278,6 +422,11 @@ try {
     await signedInSteps();
   }
 } finally {
+  // Participants first: rooms they reference cannot be deleted (on delete restrict).
+  for (const id of createdParticipantIds) {
+    const result = await supabaseRequest(`/rest/v1/participants?id=eq.${id}`, { method: "DELETE" });
+    if (result.status >= 400) console.log(`WARN  could not delete smoke participant ${id} -> ${result.status}`);
+  }
   for (const id of createdRoomIds) {
     const result = await supabaseRequest(`/rest/v1/rooms?id=eq.${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke room ${id} -> ${result.status}`);

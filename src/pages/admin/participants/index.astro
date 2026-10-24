@@ -1,0 +1,191 @@
+---
+import { ChevronRight, RotateCcw, UserPlus } from "lucide-react";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { formatDate } from "@/lib/dates";
+import { fullName, listParticipants } from "@/lib/services/participants";
+import { createClient } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+import { DECISION_KIND_LABELS, type Participant } from "@/types";
+
+const params = Astro.url.searchParams;
+const archived = params.get("archived") === "1";
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const result = supabase ? await listParticipants(supabase, { archived }) : null;
+const participants: Participant[] = result?.ok ? result.data : [];
+const loadError = result && !result.ok ? result.message : supabase ? null : "Baza danych jest chwilowo niedostępna.";
+
+function initials(p: Participant) {
+  return `${p.firstName.charAt(0)}${p.lastName.charAt(0)}`.toLocaleUpperCase("pl");
+}
+
+function decision(p: Participant) {
+  const d = p.deadlines;
+  if (!d?.decisionKind || !d.decisionEnd) return null;
+  return `${DECISION_KIND_LABELS[d.decisionKind]} do ${formatDate(d.decisionEnd)}`;
+}
+
+function evaluation(p: Participant) {
+  return p.deadlines?.planEvaluationDue ? formatDate(p.deadlines.planEvaluationDue) : null;
+}
+
+const tabs = [
+  { href: "/admin/participants", label: "Aktywni", current: !archived },
+  { href: "/admin/participants?archived=1", label: "Zarchiwizowani", current: archived },
+];
+const tabClass =
+  "flex min-h-[38px] flex-1 items-center justify-center rounded-[11px] px-3 text-[13px] font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const tabActive = "bg-nav-active shadow-nav-active font-semibold text-foreground";
+const avatar =
+  "bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm text-xs font-bold";
+const muted = "text-muted-foreground";
+---
+
+<Layout title="Uczestnicy">
+  <AppShell title="Uczestnicy" subtitle={`${archived ? "W archiwum" : "Aktywni"}: ${participants.length}`}>
+    <div class="flex max-w-4xl flex-col gap-4">
+      <Notice notice={params.get("notice")} error={params.get("error") ?? loadError} />
+
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <nav aria-label="Lista uczestników" class="glass flex gap-0.5 rounded-lg p-[3px] sm:w-80">
+          {tabs.map((tab) => (
+            <a
+              href={tab.href}
+              aria-current={tab.current ? "page" : undefined}
+              class:list={cn(tabClass, tab.current && tabActive)}
+            >
+              {tab.label}
+            </a>
+          ))}
+        </nav>
+        <a
+          href="/admin/participants/new"
+          class="bg-grad focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <UserPlus className="size-[18px]" aria-hidden="true" />
+          Dodaj uczestnika
+        </a>
+      </div>
+
+      {participants.length === 0 ? (
+        <p class:list={cn("glass rounded-3xl p-5 text-sm", muted)}>
+          {archived ? "Archiwum jest puste." : "Nie ma jeszcze uczestników. Dodaj pierwszego przyciskiem powyżej."}
+        </p>
+      ) : (
+        <>
+          {/* Desktop: a table. */}
+          <div class="glass hidden overflow-x-auto rounded-3xl p-2 md:block">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class:list={cn("text-[11px] font-semibold tracking-[0.08em] uppercase", muted)}>
+                  <th scope="col" class="px-3 py-2 font-semibold">
+                    Uczestnik
+                  </th>
+                  <th scope="col" class="px-3 py-2 font-semibold">
+                    Pracownia domowa
+                  </th>
+                  <th scope="col" class="px-3 py-2 font-semibold">
+                    Decyzja
+                  </th>
+                  <th scope="col" class="px-3 py-2 font-semibold">
+                    Ocena planu do
+                  </th>
+                  <th scope="col" class="px-3 py-2">
+                    <span class="sr-only">Akcje</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {participants.map((p) => (
+                  <tr class="border-border border-t">
+                    <td class="px-3 py-2">
+                      <a
+                        href={`/admin/participants/${p.id}`}
+                        class="focus-visible:ring-ring flex min-h-11 items-center gap-3 rounded-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span class:list={avatar} aria-hidden="true">
+                          {initials(p)}
+                        </span>
+                        {fullName(p)}
+                      </a>
+                    </td>
+                    <td class="px-3 py-2">{p.homeRoomName ?? <span class:list={muted}>—</span>}</td>
+                    <td class="px-3 py-2 tabular-nums">
+                      {decision(p) ?? <span class:list={muted}>brak decyzji</span>}
+                    </td>
+                    <td class="px-3 py-2 tabular-nums">{evaluation(p) ?? <span class:list={muted}>—</span>}</td>
+                    <td class="px-3 py-2 text-right">
+                      {archived ? (
+                        <form method="POST" action={`/api/admin/participants/${p.id}/restore`}>
+                          <button
+                            type="submit"
+                            class="bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring inline-flex min-h-11 items-center gap-1.5 rounded-sm border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                          >
+                            <RotateCcw className="size-4" aria-hidden="true" />
+                            Przywróć
+                          </button>
+                        </form>
+                      ) : (
+                        <a
+                          href={`/admin/participants/${p.id}`}
+                          class="text-muted-foreground focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                          aria-label={`Edytuj: ${fullName(p)}`}
+                        >
+                          <ChevronRight className="size-[18px]" aria-hidden="true" />
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phone and small tablet: cards. */}
+          <ul class="flex flex-col gap-2 md:hidden">
+            {participants.map((p) => (
+              <li class="glass flex flex-col gap-2 rounded-xl p-3.5">
+                <a
+                  href={`/admin/participants/${p.id}`}
+                  class="focus-visible:ring-ring flex min-h-11 items-center gap-3 rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <span class:list={avatar} aria-hidden="true">
+                    {initials(p)}
+                  </span>
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate text-[14.5px] font-semibold">{fullName(p)}</span>
+                    <span class:list={cn("text-xs", muted)}>{p.homeRoomName ?? "bez pracowni domowej"}</span>
+                  </span>
+                  <ChevronRight className="text-muted-foreground size-[18px]" aria-hidden="true" />
+                </a>
+                <dl class="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <dt class:list={muted}>Decyzja</dt>
+                    <dd class="font-medium tabular-nums">{decision(p) ?? "brak decyzji"}</dd>
+                  </div>
+                  <div>
+                    <dt class:list={muted}>Ocena planu do</dt>
+                    <dd class="font-medium tabular-nums">{evaluation(p) ?? "—"}</dd>
+                  </div>
+                </dl>
+                {archived && (
+                  <form method="POST" action={`/api/admin/participants/${p.id}/restore`}>
+                    <button
+                      type="submit"
+                      class="bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 w-full items-center justify-center gap-1.5 rounded-sm border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      <RotateCcw className="size-4" aria-hidden="true" />
+                      Przywróć
+                    </button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  </AppShell>
+</Layout>

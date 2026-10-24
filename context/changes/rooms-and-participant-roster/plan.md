@@ -470,33 +470,33 @@ Natalia manages participants at `/admin/participants`, with home workshop, decis
 
 #### Automated
 
-- [x] 3.1 Linting passes
-- [x] 3.2 Type checking passes
-- [x] 3.3 Build succeeds
-- [x] 3.4 Database tests still pass
-- [x] 3.5 Full smoke with room steps passes
-- [x] 3.6 Read-only smoke still passes
+- [x] 3.1 Linting passes — 7884f39
+- [x] 3.2 Type checking passes — 7884f39
+- [x] 3.3 Build succeeds — 7884f39
+- [x] 3.4 Database tests still pass — 7884f39
+- [x] 3.5 Full smoke with room steps passes — 7884f39
+- [x] 3.6 Read-only smoke still passes — 7884f39
 
 #### Manual
 
-- [x] 3.7 Admin room flow works on desktop and phone with Polish feedback
-- [x] 3.8 Duplicate room name message keeps the typed name
-- [x] 3.9 Rooms page reads well in light and dark mode
+- [x] 3.7 Admin room flow works on desktop and phone with Polish feedback — 7884f39
+- [x] 3.8 Duplicate room name message keeps the typed name — 7884f39
+- [x] 3.9 Rooms page reads well in light and dark mode — 7884f39
 
 ### Phase 4: Participants Administration
 
 #### Automated
 
-- [ ] 4.1 Linting passes
-- [ ] 4.2 Type checking passes
-- [ ] 4.3 Build succeeds
-- [ ] 4.4 Database tests still pass
-- [ ] 4.5 Full smoke with participant steps passes
-- [ ] 4.6 Read-only smoke still passes
+- [x] 4.1 Linting passes
+- [x] 4.2 Type checking passes
+- [x] 4.3 Build succeeds
+- [x] 4.4 Database tests still pass
+- [x] 4.5 Full smoke with participant steps passes
+- [x] 4.6 Read-only smoke still passes
 
 #### Manual
 
-- [ ] 4.7 Admin participant flow works with correct dates and Polish feedback
-- [ ] 4.8 Home workshop picker and archive-in-use message behave
-- [ ] 4.9 Caregiver is redirected from /admin/participants
-- [ ] 4.10 Roster and form usable on phone and desktop in both modes
+- [x] 4.7 Admin participant flow works with correct dates and Polish feedback
+- [x] 4.8 Home workshop picker and archive-in-use message behave
+- [x] 4.9 Caregiver is redirected from /admin/participants
+- [x] 4.10 Roster and form usable on phone and desktop in both modes

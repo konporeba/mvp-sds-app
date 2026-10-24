@@ -1,0 +1,43 @@
+---
+import { ArrowLeft } from "lucide-react";
+import ParticipantForm from "@/components/admin/ParticipantForm";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { participantFormFromParams, participantFormInitial } from "@/lib/schemas/participants";
+import { listRooms } from "@/lib/services/rooms";
+import { createClient } from "@/lib/supabase";
+
+const params = Astro.url.searchParams;
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const roomsResult = supabase ? await listRooms(supabase) : null;
+const workshops = roomsResult?.ok ? roomsResult.data.filter((r) => r.kind === "workshop" && !r.archivedAt) : [];
+const loadError = roomsResult && !roomsResult.ok ? roomsResult.message : null;
+---
+
+<Layout title="Nowy uczestnik">
+  <AppShell title="Nowy uczestnik" subtitle="Imię i nazwisko, pracownia domowa i terminy">
+    <div class="flex max-w-2xl flex-col gap-4">
+      <a
+        href="/admin/participants"
+        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Wszyscy uczestnicy
+      </a>
+
+      <Notice error={loadError} />
+
+      <section class="glass rounded-3xl p-5" aria-label="Dane uczestnika">
+        <ParticipantForm
+          client:load
+          action="/api/admin/participants"
+          submitLabel="Dodaj uczestnika"
+          initial={participantFormFromParams(params, participantFormInitial())}
+          workshops={workshops.map(({ id, name }) => ({ id, name }))}
+          serverError={params.get("error")}
+        />
+      </section>
+    </div>
+  </AppShell>
+</Layout>
