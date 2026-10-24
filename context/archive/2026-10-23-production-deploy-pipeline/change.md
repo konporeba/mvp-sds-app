@@ -1,10 +1,10 @@
 ---
 change_id: production-deploy-pipeline
 title: Deploy main to production with server error visibility
-status: impl_reviewed
+status: archived
 created: 2026-10-23
 updated: 2026-10-24
-archived_at: null
+archived_at: 2026-10-24T11:04:08Z
 ---
 
 ## Notes

@@ -3,7 +3,7 @@ project: SDS
 version: 1
 status: draft
 created: 2026-10-23
-updated: 2026-10-23
+updated: 2026-10-24
 prd_version: 1
 main_goal: quality
 top_blocker: time
@@ -30,7 +30,7 @@ Natalia manages a day-support facility where participants move between workshops
 | ID   | Change ID                    | Outcome (user can …)                                                                                  | Prerequisites | PRD refs                              | Status   |
 | ---- | ---------------------------- | ----------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------- | -------- |
 | F-01 | admin-only-access            | (foundation) public sign-up is gone; admin and caregiver roles exist and are enforced in the database | —             | Access Control, FR-003                | done     |
-| F-02 | production-deploy-pipeline   | (foundation) merges to main reach a production environment, with server errors visible                | —             | NFR (mobile browsers), NFR (5 s sync) | ready    |
+| F-02 | production-deploy-pipeline   | (foundation) merges to main reach a production environment, with server errors visible                | —             | NFR (mobile browsers), NFR (5 s sync) | done     |
 | S-01 | rooms-and-participant-roster | admin can manage rooms and add/edit participants with their decision and plan dates                   | F-01          | FR-005, FR-006                        | proposed |
 | S-02 | caregiver-accounts           | admin can create a caregiver account and assign a workshop; the caregiver logs in straight into it    | F-01, S-01    | FR-001, FR-003, FR-004                | proposed |
 | S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | blocked  |
@@ -94,7 +94,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Do the production database project and hosting account exist, with their secrets available to CI? — Owner: user. Block: no.
 - **Risk:** Sequenced early because `quality` is the goal and the two hardest promises (5 s sync, nothing lost offline) can only be proven on real devices; kept to deploy + error visibility, no dashboards.
-- **Status:** ready
+- **Status:** done
 
 ## Slices
 
@@ -264,3 +264,4 @@ The PRD has no open questions (all resolved during shaping on 2026-10-23).
 (Empty on first generation. `/10x-archive` appends entries here.)
 
 - **F-01: (foundation) public sign-up is removed end to end, Natalia's single admin account exists, and every user carries an admin or caregiver role that database access policies and the route guard can check.** — Archived 2026-10-23 → `context/archive/2026-10-23-admin-only-access/`. Lesson: —.
+- **F-02: (foundation) a merge to main deploys the app to a production environment backed by a production database, and server-side errors are visible to the developer.** — Archived 2026-10-24 → `context/archive/2026-10-23-production-deploy-pipeline/`. Lesson: —.
