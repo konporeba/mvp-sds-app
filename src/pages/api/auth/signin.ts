@@ -1,8 +1,10 @@
 import { isAuthApiError } from "@supabase/supabase-js";
 import type { APIRoute } from "astro";
 import { z } from "zod";
+import { landingPath } from "@/lib/landing";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
+import { isUserRole } from "@/types";
 
 const signInSchema = z.object({
   email: z
@@ -31,7 +33,7 @@ export const POST: APIRoute = async (context) => {
   if (!supabase) {
     return context.redirect(signinWithError("Logowanie jest chwilowo niedostępne."));
   }
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
 
   if (error) {
     // Wrong credentials are expected; only server or network failures are worth a log line.
@@ -44,5 +46,8 @@ export const POST: APIRoute = async (context) => {
     );
   }
 
-  return context.redirect("/dashboard");
+  // The client now carries the new session, so RLS lets the user read their own role. On a
+  // lookup failure or a missing profile the dashboard's middleware check takes over.
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
+  return context.redirect(landingPath(isUserRole(profile?.role) ? profile.role : null));
 };

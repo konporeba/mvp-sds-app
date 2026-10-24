@@ -316,10 +316,12 @@ async function signedInSteps() {
     { status: 302, location: "/auth/signin?error=" },
   );
   await step(
-    "caregiver signs in",
+    "caregiver signs in and lands on their workshop",
     () => caregiver("/api/auth/signin", { method: "POST", form: { email: caregiverUser.email, password } }),
-    { status: 302, location: "/dashboard" },
+    { status: 302, location: "/workshop" },
   );
+  await step("workshop page renders for caregiver", () => caregiver("/workshop"), { status: 200 });
+  await step("home redirects caregiver to workshop", () => caregiver("/"), { status: 302, location: "/workshop" });
   await step("dashboard renders for caregiver", () => caregiver("/dashboard"), { status: 200 });
   await step("admin redirects caregiver to dashboard", () => caregiver("/admin"), {
     status: 302,
@@ -380,6 +382,10 @@ async function signedInSteps() {
       { status: 302, location: "/dashboard" },
     );
     await step("admin page renders for admin", () => admin("/admin"), { status: 200 });
+    await step("workshop redirects admin to dashboard", () => admin("/workshop"), {
+      status: 302,
+      location: "/dashboard",
+    });
     await roomSteps(admin);
     await participantSteps(admin, caregiverUser);
     await step("admin signs out", () => admin("/api/auth/signout", { method: "POST" }), {
@@ -394,7 +400,8 @@ async function signedInSteps() {
   await step(
     "profile-less user signs in",
     () => orphan("/api/auth/signin", { method: "POST", form: { email: orphanUser.email, password } }),
-    { status: 302, location: "/dashboard" },
+    // Still a caregiver at this point: the profile is deleted in the next step.
+    { status: 302, location: "/workshop" },
   );
   await step(
     "delete the user's profile",
@@ -418,6 +425,7 @@ try {
   const anon = session();
   await step("home redirects anonymous user", () => anon("/"), { status: 302, location: "/auth/signin" });
   await step("dashboard redirects anonymous user", () => anon("/dashboard"), { status: 302, location: "/auth/signin" });
+  await step("workshop redirects anonymous user", () => anon("/workshop"), { status: 302, location: "/auth/signin" });
   await step("admin redirects anonymous user", () => anon("/admin"), { status: 302, location: "/auth/signin" });
   await step("admin rooms redirect anonymous user", () => anon("/admin/rooms"), {
     status: 302,

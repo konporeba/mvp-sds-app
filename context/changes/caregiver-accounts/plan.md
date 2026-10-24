@@ -452,29 +452,29 @@ The existing room cleanup has to run after the account is deleted, because of `o
 
 #### Automated
 
-- [x] 3.1 Lint, type check and build pass
-- [x] 3.2 Database tests still pass
+- [x] 3.1 Lint, type check and build pass — 82cf159
+- [x] 3.2 Database tests still pass — 82cf159
 
 #### Manual
 
-- [x] 3.3 Creating a caregiver emails a working password and lists the account
-- [x] 3.4 Duplicate email is rejected and keeps the typed form
-- [x] 3.5 Email failure rolls the account back
-- [x] 3.6 Edit saves; archiving the workshop shows "Brak pracowni"
-- [x] 3.7 Forms work at phone width and resist double submits
+- [x] 3.3 Creating a caregiver emails a working password and lists the account — 82cf159
+- [x] 3.4 Duplicate email is rejected and keeps the typed form — 82cf159
+- [x] 3.5 Email failure rolls the account back — 82cf159
+- [x] 3.6 Edit saves; archiving the workshop shows "Brak pracowni" — 82cf159
+- [x] 3.7 Forms work at phone width and resist double submits — 82cf159
 
 ### Phase 4: Caregiver landing
 
 #### Automated
 
-- [ ] 4.1 Lint, type check and build pass
-- [ ] 4.2 Existing smoke passes
+- [x] 4.1 Lint, type check and build pass
+- [x] 4.2 Existing smoke passes
 
 #### Manual
 
-- [ ] 4.3 Caregiver lands on /workshop with their workshop on a phone-width browser
-- [ ] 4.4 Unassigned caregiver sees the unassigned message
-- [ ] 4.5 Admin still lands on /dashboard and is redirected from /workshop
+- [x] 4.3 Caregiver lands on /workshop with their workshop on a phone-width browser
+- [x] 4.4 Unassigned caregiver sees the unassigned message
+- [x] 4.5 Admin still lands on /dashboard and is redirected from /workshop
 
 ### Phase 5: CI, deploy, smoke and docs
 
