@@ -26,3 +26,6 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Source documents with real staff names (see context/changes/annual-schedule/plan.md)
+schedule.docx

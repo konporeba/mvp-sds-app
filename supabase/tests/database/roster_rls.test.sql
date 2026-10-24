@@ -1,12 +1,13 @@
 -- RLS and integrity rules for rooms, participants and participant_deadlines:
 -- caregivers read active rooms and participants but no dates and write nothing;
--- the admin reads and writes everything; the database keeps homes valid.
+-- the admin reads and writes everything; the database keeps homes valid (home_room_id is
+-- deprecated by the group rotation, so a home no longer blocks archiving its room).
 -- Run with: npx supabase test db
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(41);
+select plan(42);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -225,24 +226,32 @@ select throws_ok(
   'an archived workshop cannot be an active participant''s home'
 );
 
-select throws_ok(
+-- The home workshop is deprecated by the group rotation (S-03): it no longer blocks rooms.
+select lives_ok(
   $$ update public.rooms set archived_at = now() where id = '10000000-0000-0000-0000-000000000001' $$,
-  '23514',
-  'room_archive_in_use',
-  'a workshop that is home to an active participant cannot be archived'
+  'a workshop that is only an active participant''s home can be archived'
 );
 
-select throws_ok(
+update public.rooms set archived_at = null where id = '10000000-0000-0000-0000-000000000001';
+
+select lives_ok(
   $$ update public.rooms set kind = 'specialist' where id = '10000000-0000-0000-0000-000000000001' $$,
-  '23514',
-  'room_kind_in_use',
-  'a workshop that is home to an active participant cannot become a specialist room'
+  'a workshop that is only an active participant''s home can become a specialist room'
 );
+
+update public.rooms set kind = 'workshop' where id = '10000000-0000-0000-0000-000000000001';
 
 select lives_ok(
   $$ update public.rooms set archived_at = now() where id = '10000000-0000-0000-0000-000000000002' $$,
   'a workshop that is home only to archived participants can be archived'
 );
+
+select lives_ok(
+  $$ update public.participants set archived_at = null where id = '20000000-0000-0000-0000-000000000002' $$,
+  'a participant whose unchanged (deprecated) home workshop is archived can be restored'
+);
+
+update public.participants set archived_at = now() where id = '20000000-0000-0000-0000-000000000002';
 
 select throws_ok(
   $$ delete from public.rooms where id = '10000000-0000-0000-0000-000000000002' $$,
