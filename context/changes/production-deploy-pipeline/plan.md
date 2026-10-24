@@ -133,7 +133,7 @@ In this mode only `SUPABASE_URL` and `SUPABASE_KEY` are required. `SUPABASE_SERV
 
 - Linting passes: `npm run lint`
 - Type checking passes: `npx astro check`
-- Build succeeds and the Worker config is clean: `npm run build`, then `node -e "const j=require('./dist/server/wrangler.json'); if (j.name!=='sds'||j.kv_namespaces||j.images) process.exit(1)"`
+- Build succeeds and the Worker config is clean: `npm run build`, then `node -e "const j=require('./dist/server/wrangler.json'); if (j.name!=='sds'||j.kv_namespaces?.length||j.images) process.exit(1)"`
 - Wrangler accepts the bundle without uploading: `npx wrangler deploy --dry-run`
 - Full smoke passes against the local production preview: `npm run build && npm run preview -- --port 4321`, then `npm run smoke`
 - Read-only smoke passes against the same preview with no service-role key in the environment: `SMOKE_MODE=read-only npm run smoke`
@@ -203,6 +203,14 @@ Add the `deploy` job to CI, document deploy, rollback and logs, and have the dev
 | `SUPABASE_URL`          | secret   | `https://qzovpuspoednlahbxrjp.supabase.co`                                                                            |
 | `SUPABASE_KEY`          | secret   | The project's publishable (anon) key                                                                                  |
 | `PRODUCTION_URL`        | variable | `https://sds.<account-subdomain>.workers.dev` (Cloudflare dashboard → Workers & Pages → your `workers.dev` subdomain) |
+
+#### Addendum (implementation)
+
+Added during implementation and adjusted after the implementation review (`reviews/impl-review.md`):
+
+- **`preflight` job** (commit `8379707`): a read-only production check (`wrangler whoami`, `supabase link` + `supabase migration list --linked`) with `environment: { name: production, deployment: false }`. It first ran on same-repo PRs; after review F1 it runs only on `workflow_dispatch` from `main`, and the `production` environment's deployment-branch policy allows only `main`.
+- **"Check production configuration"** as the first `deploy` step: fails fast and names any missing secret or variable.
+- **CLI hardening** after review F2: `supabase db push --linked`, and `supabase/setup-cli` pinned to `2.122.0` in `smoke`, `preflight` and `deploy`.
 
 ### Success Criteria:
 
