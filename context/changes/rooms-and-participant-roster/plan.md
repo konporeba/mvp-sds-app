@@ -205,7 +205,7 @@ Apply the mvp-sds design system app-wide (tokens, fonts, light/dark, layout and 
 - Type checking passes: `npx astro check`
 - Build succeeds: `npm run build`
 - Full smoke passes unchanged against the local preview: `npm run build && npm run preview -- --port 4321`, then `npm run smoke`
-- No English UI strings or `bg-cosmic` left in pages and components: `grep -rnE "bg-cosmic|Sign in|Dashboard|Sign out|Password|Welcome" src/pages src/components` returns nothing
+- No English UI strings or `bg-cosmic` left in pages and components (user-visible text only, not identifiers like `PasswordToggle`): `grep -rnE "bg-cosmic|[\">][^\"<{]*\b(Sign in|Dashboard|Sign out|Password|Welcome)\b[^\"<]*[\"<]" src/pages src/components` returns nothing
 
 #### Manual Verification:
 
@@ -389,6 +389,17 @@ Natalia manages participants at `/admin/participants`, with home workshop, decis
 **Implementation Note**: After completing this phase and all automated verification passes, pause here for manual confirmation from the human that the manual testing was successful before proceeding to the next phase.
 
 ---
+
+## Addendum (implementation)
+
+Added during implementation and after the implementation review (`reviews/impl-review.md`):
+
+- **`home_room_archived` rule** (Phase 1): an active participant's home must be an active workshop. This complements `room_archive_in_use` on the participant side (create, edit, restore) and is covered by pgTAP.
+- **Archived home stays selectable** (Phase 4): on an archived participant's edit page, the current home workshop is offered even if it has since been archived, labelled "(zarchiwizowana)".
+- **Dashboard link** (Phase 2): the admin's Pulpit links to Administracja.
+- **404 pages with a message** (Phases 3–4): `/admin/rooms/[id]` and `/admin/participants/[id]` set status 404 and render "Nie znaleziono …" instead of returning an empty response. A top-level `return` in Astro frontmatter crashes the `@typescript-eslint/no-misused-promises` rule.
+- **Flash cookie instead of query parameters** (review F1): admin redirects go to bare paths. The outcome, and the typed values after a failed save, ride in a one-shot httpOnly cookie `sds_flash` (`src/lib/flash.ts`, path `/admin`, 60 s), so participant names and dates never appear in URLs, browser history or request logs. This replaces `?notice=` and `?error=` in the Phase 3 and 4 contracts.
+- **Submit buttons disable while posting** (review F2): `SubmitButton` takes a `pending` prop driven by `src/components/hooks/useSubmitting.ts`, because `useFormStatus` never fires for native URL-action forms.
 
 ## Testing Strategy
 

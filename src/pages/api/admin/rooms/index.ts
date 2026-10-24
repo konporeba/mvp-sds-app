@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { withError, withNotice } from "@/lib/notice";
+import { setFlash } from "@/lib/flash";
 import { roomSchema } from "@/lib/schemas/rooms";
 import { createRoom } from "@/lib/services/rooms";
 import { createClient } from "@/lib/supabase";
@@ -15,20 +15,25 @@ export const POST: APIRoute = async (context) => {
   };
   // Sent back on failure so the form keeps what was typed.
   const typed = { name: text("name"), kind: text("kind") };
+  const fail = (error: string) => {
+    setFlash(context, { error, values: typed });
+    return context.redirect(LIST);
+  };
 
   const parsed = roomSchema.safeParse(typed);
   if (!parsed.success) {
-    return context.redirect(withError(LIST, parsed.error.issues[0].message, typed));
+    return fail(parsed.error.issues[0].message);
   }
 
   const supabase = createClient(context.request.headers, context.cookies);
   if (!supabase) {
-    return context.redirect(withError(LIST, "Baza danych jest chwilowo niedostępna.", typed));
+    return fail("Baza danych jest chwilowo niedostępna.");
   }
 
   const result = await createRoom(supabase, parsed.data);
   if (!result.ok) {
-    return context.redirect(withError(LIST, result.message, typed));
+    return fail(result.message);
   }
-  return context.redirect(withNotice(LIST, `Dodano pokój „${result.data.name}”.`));
+  setFlash(context, { notice: `Dodano pokój „${result.data.name}”.` });
+  return context.redirect(LIST);
 };

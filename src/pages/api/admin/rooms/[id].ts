@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { adminAction } from "@/lib/admin-action";
-import { withError } from "@/lib/notice";
+import { setFlash } from "@/lib/flash";
 import { idSchema } from "@/lib/schemas/id";
 import { roomSchema } from "@/lib/schemas/rooms";
 import { updateRoom } from "@/lib/services/rooms";
@@ -14,7 +14,8 @@ export const POST: APIRoute = async (context) => {
 
   const parsed = roomSchema.safeParse(Object.fromEntries(await context.request.formData()));
   if (!parsed.success) {
-    return context.redirect(withError(`/admin/rooms/${id.data}`, parsed.error.issues[0].message));
+    setFlash(context, { error: parsed.error.issues[0].message });
+    return context.redirect(`/admin/rooms/${id.data}`);
   }
 
   return adminAction(context, {

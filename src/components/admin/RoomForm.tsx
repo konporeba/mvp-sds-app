@@ -3,6 +3,7 @@ import { Check, DoorOpen, Shapes, Stethoscope } from "lucide-react";
 import { FormField } from "@/components/forms/FormField";
 import { ServerError } from "@/components/forms/ServerError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
+import { useSubmitting } from "@/components/hooks/useSubmitting";
 import { roomSchema } from "@/lib/schemas/rooms";
 import { cn } from "@/lib/utils";
 import { ROOM_KIND_LABELS, ROOM_KINDS, type RoomKind } from "@/types";
@@ -37,6 +38,7 @@ export default function RoomForm({
   const [name, setName] = useState(initialName);
   const [kind, setKind] = useState(initialKind);
   const [errors, setErrors] = useState<Errors>({});
+  const [submitting, setSubmitting] = useSubmitting();
 
   function validate() {
     const next: Errors = {};
@@ -54,9 +56,11 @@ export default function RoomForm({
   }
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    if (!validate()) {
+    if (submitting || !validate()) {
       e.preventDefault();
+      return;
     }
+    setSubmitting(true);
   }
 
   return (
@@ -120,7 +124,7 @@ export default function RoomForm({
 
       <ServerError message={serverError} />
 
-      <SubmitButton pendingText="Zapisywanie…" icon={<Check className="size-[18px]" />}>
+      <SubmitButton pending={submitting} pendingText="Zapisywanie…" icon={<Check className="size-[18px]" />}>
         {submitLabel}
       </SubmitButton>
     </form>

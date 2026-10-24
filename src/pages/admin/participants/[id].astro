@@ -5,7 +5,8 @@ import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { idSchema } from "@/lib/schemas/id";
-import { participantFormFromParams, participantFormInitial } from "@/lib/schemas/participants";
+import { takeFlash } from "@/lib/flash";
+import { participantFormFromFlash, participantFormInitial } from "@/lib/schemas/participants";
 import { fullName, getParticipant } from "@/lib/services/participants";
 import { listRooms } from "@/lib/services/rooms";
 import { createClient } from "@/lib/supabase";
@@ -30,10 +31,10 @@ const workshops = rooms
   .filter((r) => r.kind === "workshop" && (!r.archivedAt || r.id === participant?.homeRoomId))
   .map((r) => ({ id: r.id, name: r.archivedAt ? `${r.name} (zarchiwizowana)` : r.name }));
 
-const params = Astro.url.searchParams;
+const flash = takeFlash(Astro.cookies);
 // A failed save comes back with what was typed; its error belongs inside the form.
-const saveError = params.has("firstName") ? params.get("error") : null;
-const pageError = params.has("firstName") ? null : params.get("error");
+const saveError = flash.values ? flash.error : undefined;
+const pageError = flash.values ? undefined : flash.error;
 
 const secondaryButton =
   "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none";
@@ -53,7 +54,7 @@ const secondaryButton =
         Wszyscy uczestnicy
       </a>
 
-      <Notice notice={params.get("notice")} error={pageError ?? loadError} />
+      <Notice notice={flash.notice} error={pageError ?? loadError} />
 
       {participant && (
         <>
@@ -62,7 +63,7 @@ const secondaryButton =
               client:load
               action={`/api/admin/participants/${participant.id}`}
               submitLabel="Zapisz zmiany"
-              initial={participantFormFromParams(params, participantFormInitial(participant))}
+              initial={participantFormFromFlash(flash.values, participantFormInitial(participant))}
               workshops={workshops}
               serverError={saveError}
             />

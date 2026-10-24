@@ -4,13 +4,14 @@ import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { formatDate } from "@/lib/dates";
+import { takeFlash } from "@/lib/flash";
 import { fullName, listParticipants } from "@/lib/services/participants";
 import { createClient } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { DECISION_KIND_LABELS, type Participant } from "@/types";
 
-const params = Astro.url.searchParams;
-const archived = params.get("archived") === "1";
+const archived = Astro.url.searchParams.get("archived") === "1";
+const flash = takeFlash(Astro.cookies);
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 const result = supabase ? await listParticipants(supabase, { archived }) : null;
@@ -46,7 +47,7 @@ const muted = "text-muted-foreground";
 <Layout title="Uczestnicy">
   <AppShell title="Uczestnicy" subtitle={`${archived ? "W archiwum" : "Aktywni"}: ${participants.length}`}>
     <div class="flex max-w-4xl flex-col gap-4">
-      <Notice notice={params.get("notice")} error={params.get("error") ?? loadError} />
+      <Notice notice={flash.notice} error={flash.error ?? loadError} />
 
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <nav aria-label="Lista uczestników" class="glass flex gap-0.5 rounded-lg p-[3px] sm:w-80">

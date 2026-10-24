@@ -4,15 +4,15 @@ import RoomForm from "@/components/admin/RoomForm";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
+import { takeFlash } from "@/lib/flash";
 import { listRooms } from "@/lib/services/rooms";
 import { createClient } from "@/lib/supabase";
 import { ROOM_KIND_LABELS, type Room } from "@/types";
 
-const params = Astro.url.searchParams;
-// A failed create redirects back with what was typed; its error belongs inside the form.
-const typedName = params.get("name");
-const createError = typedName !== null ? params.get("error") : null;
-const pageError = typedName === null ? params.get("error") : null;
+const flash = takeFlash(Astro.cookies);
+// A failed create comes back with what was typed; its error belongs inside the form.
+const createError = flash.values ? flash.error : undefined;
+const pageError = flash.values ? undefined : flash.error;
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 const result = supabase ? await listRooms(supabase) : null;
@@ -35,7 +35,7 @@ const groups = [
 <Layout title="Pokoje">
   <AppShell title="Pokoje" subtitle="Pracownie i pokoje specjalistów">
     <div class="flex max-w-3xl flex-col gap-4">
-      <Notice notice={params.get("notice")} error={pageError ?? loadError} />
+      <Notice notice={flash.notice} error={pageError ?? loadError} />
 
       <section class="glass rounded-3xl p-5" aria-labelledby="add-room">
         <h2 id="add-room" class="mb-4 text-base font-bold">
@@ -45,8 +45,8 @@ const groups = [
           client:load
           action="/api/admin/rooms"
           submitLabel="Dodaj pokój"
-          initialName={typedName ?? ""}
-          initialKind={params.get("kind") ?? ""}
+          initialName={flash.values?.name ?? ""}
+          initialKind={flash.values?.kind ?? ""}
           otherNames={rooms.map((room) => room.name)}
           serverError={createError}
         />

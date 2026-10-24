@@ -4,11 +4,12 @@ import ParticipantForm from "@/components/admin/ParticipantForm";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
-import { participantFormFromParams, participantFormInitial } from "@/lib/schemas/participants";
+import { takeFlash } from "@/lib/flash";
+import { participantFormFromFlash, participantFormInitial } from "@/lib/schemas/participants";
 import { listRooms } from "@/lib/services/rooms";
 import { createClient } from "@/lib/supabase";
 
-const params = Astro.url.searchParams;
+const flash = takeFlash(Astro.cookies);
 const supabase = createClient(Astro.request.headers, Astro.cookies);
 const roomsResult = supabase ? await listRooms(supabase) : null;
 const workshops = roomsResult?.ok ? roomsResult.data.filter((r) => r.kind === "workshop" && !r.archivedAt) : [];
@@ -33,9 +34,9 @@ const loadError = roomsResult && !roomsResult.ok ? roomsResult.message : null;
           client:load
           action="/api/admin/participants"
           submitLabel="Dodaj uczestnika"
-          initial={participantFormFromParams(params, participantFormInitial())}
+          initial={participantFormFromFlash(flash.values, participantFormInitial())}
           workshops={workshops.map(({ id, name }) => ({ id, name }))}
-          serverError={params.get("error")}
+          serverError={flash.error}
         />
       </section>
     </div>

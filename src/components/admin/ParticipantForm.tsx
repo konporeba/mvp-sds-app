@@ -4,6 +4,7 @@ import { FormField } from "@/components/forms/FormField";
 import { SelectField } from "@/components/forms/SelectField";
 import { ServerError } from "@/components/forms/ServerError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
+import { useSubmitting } from "@/components/hooks/useSubmitting";
 import { participantSchema, type ParticipantFormValues } from "@/lib/schemas/participants";
 import { cn } from "@/lib/utils";
 import { DECISION_KIND_LABELS, DECISION_KINDS } from "@/types";
@@ -25,6 +26,7 @@ const sectionTitle = "text-label text-[13px] font-semibold";
 export default function ParticipantForm({ action, submitLabel, initial, workshops, serverError }: Props) {
   const [values, setValues] = useState<ParticipantFormValues>(initial);
   const [errors, setErrors] = useState<Errors>({});
+  const [submitting, setSubmitting] = useSubmitting();
 
   function set(field: Field) {
     return (value: string) => {
@@ -47,9 +49,11 @@ export default function ParticipantForm({ action, submitLabel, initial, workshop
   }
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    if (!validate()) {
+    if (submitting || !validate()) {
       e.preventDefault();
+      return;
     }
+    setSubmitting(true);
   }
 
   function clearDecision() {
@@ -157,7 +161,7 @@ export default function ParticipantForm({ action, submitLabel, initial, workshop
 
       <ServerError message={serverError} />
 
-      <SubmitButton pendingText="Zapisywanie…" icon={<Check className="size-[18px]" />}>
+      <SubmitButton pending={submitting} pendingText="Zapisywanie…" icon={<Check className="size-[18px]" />}>
         {submitLabel}
       </SubmitButton>
     </form>

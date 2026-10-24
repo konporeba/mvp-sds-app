@@ -3,6 +3,7 @@ import { Mail, Lock, ArrowRight } from "lucide-react";
 import { FormField } from "@/components/forms/FormField";
 import { PasswordToggle } from "@/components/auth/PasswordToggle";
 import { SubmitButton } from "@/components/forms/SubmitButton";
+import { useSubmitting } from "@/components/hooks/useSubmitting";
 import { ServerError } from "@/components/forms/ServerError";
 
 interface Props {
@@ -14,6 +15,7 @@ export default function SignInForm({ serverError }: Props) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [submitting, setSubmitting] = useSubmitting();
 
   function validate() {
     const next: typeof errors = {};
@@ -34,9 +36,11 @@ export default function SignInForm({ serverError }: Props) {
   }
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    if (!validate()) {
+    if (submitting || !validate()) {
       e.preventDefault();
+      return;
     }
+    setSubmitting(true);
   }
 
   return (
@@ -80,7 +84,7 @@ export default function SignInForm({ serverError }: Props) {
 
       <ServerError message={serverError} />
 
-      <SubmitButton pendingText="Logowanie…" icon={<ArrowRight className="size-[18px]" />}>
+      <SubmitButton pending={submitting} pendingText="Logowanie…" icon={<ArrowRight className="size-[18px]" />}>
         Zaloguj się
       </SubmitButton>
     </form>

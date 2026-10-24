@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { withError, withNotice } from "@/lib/notice";
+import { setFlash } from "@/lib/flash";
 import { idSchema } from "@/lib/schemas/id";
 import { participantFormValues, participantSchema } from "@/lib/schemas/participants";
 import { fullName, saveParticipant } from "@/lib/services/participants";
@@ -11,22 +11,26 @@ export const POST: APIRoute = async (context) => {
   if (!id.success) {
     return new Response(null, { status: 404 });
   }
-  const form = `/admin/participants/${id.data}`;
   const typed = participantFormValues(await context.request.formData());
+  const fail = (error: string) => {
+    setFlash(context, { error, values: typed });
+    return context.redirect(`/admin/participants/${id.data}`);
+  };
 
   const parsed = participantSchema.safeParse(typed);
   if (!parsed.success) {
-    return context.redirect(withError(form, parsed.error.issues[0].message, typed));
+    return fail(parsed.error.issues[0].message);
   }
 
   const supabase = createClient(context.request.headers, context.cookies);
   if (!supabase) {
-    return context.redirect(withError(form, "Baza danych jest chwilowo niedostępna.", typed));
+    return fail("Baza danych jest chwilowo niedostępna.");
   }
 
   const result = await saveParticipant(supabase, id.data, parsed.data);
   if (!result.ok) {
-    return context.redirect(withError(form, result.message, typed));
+    return fail(result.message);
   }
-  return context.redirect(withNotice("/admin/participants", `Zapisano zmiany: ${fullName(parsed.data)}.`));
+  setFlash(context, { notice: `Zapisano zmiany: ${fullName(parsed.data)}.` });
+  return context.redirect("/admin/participants");
 };

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { APIContext } from "astro";
-import { withError, withNotice } from "@/lib/notice";
+import { setFlash } from "@/lib/flash";
 import { idSchema } from "@/lib/schemas/id";
 import type { ServiceResult } from "@/lib/services/result";
 import { createClient } from "@/lib/supabase";
@@ -23,13 +23,16 @@ export async function adminAction<T>(context: APIContext, action: AdminAction<T>
 
   const supabase = createClient(context.request.headers, context.cookies);
   if (!supabase) {
-    return context.redirect(withError(action.failurePath(id), "Baza danych jest chwilowo niedostępna."));
+    setFlash(context, { error: "Baza danych jest chwilowo niedostępna." });
+    return context.redirect(action.failurePath(id));
   }
 
   const result = await action.run(supabase, id);
   if (!result.ok) {
-    return context.redirect(withError(action.failurePath(id), result.message));
+    setFlash(context, { error: result.message });
+    return context.redirect(action.failurePath(id));
   }
   const { path, notice } = action.done(result.data);
-  return context.redirect(withNotice(path, notice));
+  setFlash(context, { notice });
+  return context.redirect(path);
 }

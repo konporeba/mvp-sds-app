@@ -4,6 +4,7 @@ import RoomForm from "@/components/admin/RoomForm";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
+import { takeFlash } from "@/lib/flash";
 import { idSchema } from "@/lib/schemas/id";
 import { getRoom, listRooms } from "@/lib/services/rooms";
 import { createClient } from "@/lib/supabase";
@@ -22,7 +23,7 @@ if (!room && loadError === NOT_FOUND) {
   Astro.response.status = 404;
 }
 
-const params = Astro.url.searchParams;
+const flash = takeFlash(Astro.cookies);
 const secondaryButton =
   "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none";
 ---
@@ -38,7 +39,7 @@ const secondaryButton =
         Wszystkie pokoje
       </a>
 
-      <Notice notice={params.get("notice")} error={params.get("error") ?? loadError} />
+      <Notice notice={flash.notice} error={flash.error ?? loadError} />
 
       {room && (
         <>

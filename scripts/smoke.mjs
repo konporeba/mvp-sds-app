@@ -56,7 +56,38 @@ function session() {
       body: form ? new URLSearchParams(form).toString() : undefined,
     });
     storeCookies(response);
-    return { status: response.status, location: response.headers.get("location") ?? "" };
+    return { status: response.status, location: response.headers.get("location") ?? "", flash: readFlash(response) };
+  };
+}
+
+// The admin pages' one-shot outcome cookie (src/lib/flash.ts), if this response set one.
+function readFlash(response) {
+  const raw = response.headers.getSetCookie().find((cookie) => cookie.startsWith("sds_flash="));
+  const value = raw?.split(";")[0].slice("sds_flash=".length);
+  if (!value) return null;
+  try {
+    return JSON.parse(decodeURIComponent(value));
+  } catch {
+    return null;
+  }
+}
+
+// Admin redirects keep personal data out of the URL: a bare path, with the outcome in the flash cookie.
+function noticed(path) {
+  return {
+    status: 302,
+    location: path,
+    check: (r) => r.location === path && Boolean(r.flash?.notice),
+    label: `302 ${path} with a notice`,
+  };
+}
+
+function refused(path) {
+  return {
+    status: 302,
+    location: path,
+    check: (r) => r.location === path && Boolean(r.flash?.error),
+    label: `302 ${path} with an error`,
   };
 }
 
@@ -96,7 +127,8 @@ async function step(name, run, expected) {
     statusOk &&
     (expected.location === undefined || actual.location.startsWith(expected.location)) &&
     (expected.check === undefined || expected.check(actual));
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}`);
+  const flash = actual.flash ? `  [${actual.flash.notice ?? actual.flash.error ?? ""}]` : "";
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}  -> ${actual.status} ${actual.location}${flash}`);
   if (!ok) {
     failed++;
     console.log(`      expected ${expected.label ?? expected.status} ${expected.location ?? ""}`);
@@ -117,7 +149,7 @@ async function roomSteps(admin) {
   await step(
     "admin creates a room",
     () => admin("/api/admin/rooms", { method: "POST", form: { name, kind: "workshop" } }),
-    { status: 302, location: "/admin/rooms?notice=" },
+    noticed("/admin/rooms"),
   );
   const lookup = await step(
     "find the created room",
@@ -135,7 +167,7 @@ async function roomSteps(admin) {
   await step(
     "duplicate room name in another case is rejected",
     () => admin("/api/admin/rooms", { method: "POST", form: { name: name.toLowerCase(), kind: "workshop" } }),
-    { status: 302, location: "/admin/rooms?error=" },
+    refused("/admin/rooms"),
   );
   await step("room page renders for admin", () => admin(`/admin/rooms/${id}`), { status: 200 });
   await step(
@@ -145,13 +177,14 @@ async function roomSteps(admin) {
         method: "POST",
         form: { name: `Smoke Specjalista ${runId}`, kind: "specialist" },
       }),
-    { status: 302, location: "/admin/rooms?notice=" },
+    noticed("/admin/rooms"),
   );
   for (const action of ["archive", "restore", "delete"]) {
-    await step(`admin can ${action} a room`, () => admin(`/api/admin/rooms/${id}/${action}`, { method: "POST" }), {
-      status: 302,
-      location: "/admin/rooms?notice=",
-    });
+    await step(
+      `admin can ${action} a room`,
+      () => admin(`/api/admin/rooms/${id}/${action}`, { method: "POST" }),
+      noticed("/admin/rooms"),
+    );
   }
   await step("malformed room id is not found", () => admin("/api/admin/rooms/not-a-uuid/archive", { method: "POST" }), {
     status: 404,
@@ -164,7 +197,7 @@ async function participantSteps(admin, caregiverUser) {
   await step(
     "admin creates a home workshop",
     () => admin("/api/admin/rooms", { method: "POST", form: { name: roomName, kind: "workshop" } }),
-    { status: 302, location: "/admin/rooms?notice=" },
+    noticed("/admin/rooms"),
   );
   const room = await supabaseRequest(`/rest/v1/rooms?name=eq.${encodeURIComponent(roomName)}&select=id`);
   const roomId = room.data?.[0]?.id;
@@ -185,7 +218,7 @@ async function participantSteps(admin, caregiverUser) {
   await step(
     "admin creates a participant with deadlines",
     () => admin("/api/admin/participants", { method: "POST", form }),
-    { status: 302, location: "/admin/participants?notice=" },
+    noticed("/admin/participants"),
   );
   const lookup = await step(
     "find the created participant",
@@ -207,7 +240,7 @@ async function participantSteps(admin, caregiverUser) {
         method: "POST",
         form: { ...form, lastName: `Błędny ${runId}`, decisionEnd: "2026-09-01" },
       }),
-    { status: 302, location: "/admin/participants/new?error=" },
+    refused("/admin/participants/new"),
   );
   await step("participant page renders for admin", () => admin(`/admin/participants/${id}`), { status: 200 });
   await step(
@@ -217,7 +250,7 @@ async function participantSteps(admin, caregiverUser) {
         method: "POST",
         form: { ...form, decisionKind: "one_year", decisionEnd: "2027-10-01" },
       }),
-    { status: 302, location: "/admin/participants?notice=" },
+    noticed("/admin/participants"),
   );
   await step(
     "deadlines are saved with the participant",
@@ -232,7 +265,7 @@ async function participantSteps(admin, caregiverUser) {
     await step(
       "a home workshop in use cannot be archived",
       () => admin(`/api/admin/rooms/${roomId}/archive`, { method: "POST" }),
-      { status: 302, location: `/admin/rooms/${roomId}?error=` },
+      refused(`/admin/rooms/${roomId}`),
     );
   }
 
@@ -262,7 +295,7 @@ async function participantSteps(admin, caregiverUser) {
     await step(
       `admin can ${action} a participant`,
       () => admin(`/api/admin/participants/${id}/${action}`, { method: "POST" }),
-      { status: 302, location: "/admin/participants?notice=" },
+      noticed("/admin/participants"),
     );
   }
   await step(

@@ -66,12 +66,10 @@ export function participantFormInitial(participant?: Participant | null): Partic
   };
 }
 
-/** After a failed save the API redirects back with what was typed; prefer it over the saved values. */
-export function participantFormFromParams(params: URLSearchParams, fallback: ParticipantFormValues) {
-  if (!params.has("error") || !params.has("firstName")) return fallback;
-  return Object.fromEntries(
-    PARTICIPANT_FIELDS.map((field) => [field, params.get(field) ?? ""]),
-  ) as ParticipantFormValues;
+/** After a failed save the flash carries what was typed; prefer it over the saved values. */
+export function participantFormFromFlash(values: Record<string, string> | undefined, fallback: ParticipantFormValues) {
+  if (!values) return fallback;
+  return Object.fromEntries(PARTICIPANT_FIELDS.map((field) => [field, values[field] ?? ""])) as ParticipantFormValues;
 }
 
 /** The posted fields as plain strings (files and missing fields become ""). */
