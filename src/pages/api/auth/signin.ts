@@ -6,23 +6,30 @@ import { createClient } from "@/lib/supabase";
 
 const signInSchema = z.object({
   email: z
-    .string({ error: "Email is required" })
+    .string({ error: "Podaj adres e-mail" })
     .trim()
-    .min(1, "Email is required")
-    .pipe(z.email("Enter a valid email address")),
-  password: z.string({ error: "Password is required" }).min(1, "Password is required"),
+    .min(1, "Podaj adres e-mail")
+    .pipe(z.email("Podaj prawidłowy adres e-mail")),
+  password: z.string({ error: "Podaj hasło" }).min(1, "Podaj hasło"),
 });
+
+const INVALID_CREDENTIALS = "Nieprawidłowy e-mail lub hasło.";
+const SIGNIN_FAILED = "Nie udało się zalogować. Spróbuj ponownie.";
+
+function signinWithError(message: string) {
+  return `/auth/signin?error=${encodeURIComponent(message)}`;
+}
 
 export const POST: APIRoute = async (context) => {
   const form = await context.request.formData();
   const parsed = signInSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
-    return context.redirect(`/auth/signin?error=${encodeURIComponent(parsed.error.issues[0].message)}`);
+    return context.redirect(signinWithError(parsed.error.issues[0].message));
   }
 
   const supabase = createClient(context.request.headers, context.cookies);
   if (!supabase) {
-    return context.redirect(`/auth/signin?error=${encodeURIComponent("Supabase is not configured")}`);
+    return context.redirect(signinWithError("Logowanie jest chwilowo niedostępne."));
   }
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
 
@@ -31,7 +38,10 @@ export const POST: APIRoute = async (context) => {
     if (!isAuthApiError(error) || error.status >= 500) {
       logError("signin_failed", { code: error.code, status: error.status, message: error.message });
     }
-    return context.redirect(`/auth/signin?error=${encodeURIComponent(error.message)}`);
+    // Supabase's own message is English; only the wrong-credentials case is worth telling apart.
+    return context.redirect(
+      signinWithError(error.code === "invalid_credentials" ? INVALID_CREDENTIALS : SIGNIN_FAILED),
+    );
   }
 
   return context.redirect("/dashboard");

@@ -1,18 +1,60 @@
 ---
-import Topbar from "@/components/Topbar.astro";
+import { ArrowRight, DoorOpen, Users } from "lucide-react";
+import AppShell from "@/components/AppShell.astro";
 import Layout from "@/layouts/Layout.astro";
+import { logError } from "@/lib/log";
+import { createClient } from "@/lib/supabase";
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+async function countActive(table: "rooms" | "participants") {
+  if (!supabase) return null;
+  const { count, error } = await supabase
+    .from(table)
+    .select("id", { count: "exact", head: true })
+    .is("archived_at", null);
+  if (error) {
+    logError("admin_count_failed", { table, code: error.code, message: error.message });
+    return null;
+  }
+  return count;
+}
+
+const [rooms, participants] = await Promise.all([countActive("rooms"), countActive("participants")]);
+
+const sections = [
+  { href: "/admin/rooms", label: "Pokoje", note: "Pracownie i specjaliści", count: rooms, Icon: DoorOpen },
+  {
+    href: "/admin/participants",
+    label: "Uczestnicy",
+    note: "Lista, decyzje i oceny planu",
+    count: participants,
+    Icon: Users,
+  },
+];
 ---
 
-<Layout title="Administration">
-  <div class="bg-cosmic min-h-screen p-4 sm:p-8">
-    <Topbar />
-    <div class="flex justify-center pt-8 sm:pt-16">
-      <div class="w-full max-w-md rounded-2xl border border-white/10 bg-white/10 p-6 text-center text-white backdrop-blur-xl sm:p-8">
-        <h1 class="mb-4 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-2xl font-bold text-transparent sm:text-3xl">
-          Administration
-        </h1>
-        <p class="text-blue-100/80">Rooms, participants and accounts will be managed here.</p>
-      </div>
+<Layout title="Administracja">
+  <AppShell title="Administracja" subtitle="Pokoje i uczestnicy placówki">
+    <div class="grid max-w-2xl gap-3 sm:grid-cols-2">
+      {sections.map(({ href, label, note, count, Icon }) => (
+        <a
+          href={href}
+          class="glass hover:bg-nav-active focus-visible:ring-ring flex flex-col gap-3 rounded-3xl p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <span class="flex items-center justify-between">
+            <span class="bg-accent text-accent-foreground flex size-10 items-center justify-center rounded-sm">
+              <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <ArrowRight className="text-muted-foreground size-[18px]" aria-hidden="true" />
+          </span>
+          <span class="flex flex-col gap-0.5">
+            <span class="font-display text-title text-2xl font-bold tabular-nums">{count ?? "—"}</span>
+            <span class="text-sm font-semibold">{label}</span>
+            <span class="text-muted-foreground text-xs">{note}</span>
+          </span>
+        </a>
+      ))}
     </div>
-  </div>
+  </AppShell>
 </Layout>

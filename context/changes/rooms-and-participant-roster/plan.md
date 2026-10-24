@@ -440,31 +440,31 @@ Natalia manages participants at `/admin/participants`, with home workshop, decis
 
 #### Automated
 
-- [x] 1.1 Migration applies on a fresh local database
-- [x] 1.2 Database tests pass, including the new file
-- [x] 1.3 Linting passes
-- [x] 1.4 Formatting passes for changed docs
+- [x] 1.1 Migration applies on a fresh local database — d0cab00
+- [x] 1.2 Database tests pass, including the new file — d0cab00
+- [x] 1.3 Linting passes — d0cab00
+- [x] 1.4 Formatting passes for changed docs — d0cab00
 
 #### Manual
 
-- [x] 1.5 RLS enabled and no TRUNCATE grant in local Studio
-- [x] 1.6 Migration reviewed against lessons.md
+- [x] 1.5 RLS enabled and no TRUNCATE grant in local Studio — d0cab00
+- [x] 1.6 Migration reviewed against lessons.md — d0cab00
 
 ### Phase 2: Design System and Polish App Shell
 
 #### Automated
 
-- [ ] 2.1 Linting passes
-- [ ] 2.2 Type checking passes
-- [ ] 2.3 Build succeeds
-- [ ] 2.4 Full smoke passes unchanged against the local preview
-- [ ] 2.5 No English UI strings or bg-cosmic left in pages and components
+- [x] 2.1 Linting passes
+- [x] 2.2 Type checking passes
+- [x] 2.3 Build succeeds
+- [x] 2.4 Full smoke passes unchanged against the local preview
+- [x] 2.5 No English UI strings or bg-cosmic left in pages and components
 
 #### Manual
 
-- [ ] 2.6 Pages match the canvas in light and dark mode on phone and desktop
-- [ ] 2.7 Polish wrong-password message and caregiver redirect from /admin
-- [ ] 2.8 Navigation reachable on phone and desktop with visible focus
+- [x] 2.6 Pages match the canvas in light and dark mode on phone and desktop
+- [x] 2.7 Polish wrong-password message and caregiver redirect from /admin
+- [x] 2.8 Navigation reachable on phone and desktop with visible focus
 
 ### Phase 3: Rooms Administration
 
