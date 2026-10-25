@@ -387,10 +387,10 @@ Additive only: new nullable `client_id`, new `tapped_at` with default, new funct
 
 #### Automated
 
-- [x] 6.1 All CI checks pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db`
-- [x] 6.2 Smoke passes: `npm run smoke`
+- [x] 6.1 All CI checks pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db` — e0b4e68
+- [x] 6.2 Smoke passes: `npm run smoke` — e0b4e68
 
 #### Manual
 
-- [x] 6.3 iOS and Android tablets: airplane-mode marks and moves arrive after reconnect, also after closing the browser
-- [x] 6.4 Wrong tablet clock: ordering stays sensible and a future clock is clamped
+- [x] 6.3 iOS and Android tablets: airplane-mode marks and moves arrive after reconnect, also after closing the browser — e0b4e68
+- [x] 6.4 Wrong tablet clock: ordering stays sensible and a future clock is clamped — e0b4e68
