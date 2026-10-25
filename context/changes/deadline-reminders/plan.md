@@ -299,19 +299,19 @@ Additive only. Existing dates inside a window will produce reminders on the firs
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Lint and types pass: `npm run lint`, `npx astro check`
+- [x] 2.1 Unit tests pass: `npm test` — fbadee2
+- [x] 2.2 Lint and types pass: `npm run lint`, `npx astro check` — fbadee2
 
 ### Phase 3: Worker cron wiring
 
 #### Automated
 
-- [ ] 3.1 Build, lint, types and tests pass: `npm run build`, `npm run lint`, `npx astro check`, `npm test`
+- [x] 3.1 Build, lint, types and tests pass: `npm run build`, `npm run lint`, `npx astro check`, `npm test`
 
 #### Manual
 
-- [ ] 3.2 `npm run preview` still serves pages and API routes
-- [ ] 3.3 A scheduled invocation runs the job locally and a digest lands in Mailpit
+- [x] 3.2 `npm run preview` still serves pages and API routes
+- [x] 3.3 A scheduled invocation runs the job locally and a digest lands in Mailpit
 
 ### Phase 4: Dashboard card
 
