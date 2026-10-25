@@ -1,10 +1,10 @@
 ---
 change_id: offline-safe-marks-and-moves
 title: Offline safe marks and moves
-status: impl_reviewed
+status: archived
 created: 2026-10-25
 updated: 2026-10-25
-archived_at: null
+archived_at: 2026-10-25T11:45:41Z
 ---
 
 ## Notes
