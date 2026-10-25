@@ -4,6 +4,7 @@
 // goes away by itself when the date is changed (or the participant is archived), so there is
 // nothing to dismiss.
 import { BellRing, CircleAlert } from "lucide-react";
+import { formatDate } from "@/lib/dates";
 import { daysUntil, reminderLabel } from "@/lib/reminders";
 import { facilityToday } from "@/lib/rotation";
 import { cn } from "@/lib/utils";
@@ -30,8 +31,9 @@ const rows = reminders.map((reminder) => ({
   <p role="status" class:list={warning}>
     <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
     <span class="flex-1">
-      Sprawdzanie przypomnień nie działa{health.lastRunAt ? ` od ${health.lastRunAt.slice(0, 10)}` : ""}. Terminy
-      poniżej mogą być niepełne.
+      Sprawdzanie przypomnień nie działa
+      {health.lastRunAt ? ` od ${formatDate(facilityToday(new Date(health.lastRunAt)))}` : ""}. Terminy poniżej mogą być
+      niepełne.
     </span>
   </p>
 )}

@@ -93,14 +93,14 @@ describe("runReminderJob", () => {
     expect(calls.find((c) => c.name === "record_reminder_email")?.args?.p_error).toBeTruthy();
   });
 
-  it("still records the run when a function fails", async () => {
+  it("writes no heartbeat when a core step fails, so the dashboard can tell", async () => {
     const { client, calls } = fakeClient({
       run_deadline_reminders: { error: { code: "XX000", message: "boom" } },
       pending_reminder_emails: { error: { code: "XX000", message: "boom" } },
     });
     const result = await runReminderJob({ client, sendEmail: vi.fn(), now });
     expect(result).toEqual({ created: 0, emailed: 0, failed: 0 });
-    expect(calls.at(-1)?.name).toBe("record_reminder_run");
+    expect(names(calls)).not.toContain("record_reminder_run");
   });
 
   it("does nothing without a service-role client", async () => {

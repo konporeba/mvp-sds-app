@@ -280,6 +280,12 @@ Additive only. Existing dates inside a window will produce reminders on the firs
 - Seams: `participant_deadlines` migration (`supabase/migrations/20261024120000_create_rooms_and_participants.sql:49`), `src/lib/email.ts`, `src/lib/supabase-admin.ts`, `src/pages/dashboard.astro`
 - Prior plan for patterns: `context/archive/2026-10-25-offline-safe-marks-and-moves/plan.md`
 
+## Addendum (implementation)
+
+- `reminderLabel(kind, dueDate, today)` has no `stage` argument: the text depends only on the kind and the days left.
+- The local trigger for a scheduled run is `/cdn-cgi/handler/scheduled` (wrangler `--test-scheduled`), not `/__scheduled`; the README has the working steps.
+- The job writes no `reminder_runs` heartbeat when its create or list step fails, so a broken checker shows the stale warning (review finding F1).
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

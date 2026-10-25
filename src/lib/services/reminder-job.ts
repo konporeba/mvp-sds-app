@@ -41,6 +41,9 @@ export async function runReminderJob({
   now = new Date(),
 }: Deps = {}): Promise<ReminderJobResult> {
   const result: ReminderJobResult = { created: 0, emailed: 0, failed: 0 };
+  // A failed create or list step means the job did not do its work: no heartbeat is written then,
+  // so the dashboard's "checker not running" warning appears instead of a false all-clear.
+  let worked = true;
   if (!client) {
     logError("reminder_job_not_configured");
     return result;
@@ -48,6 +51,7 @@ export async function runReminderJob({
 
   const created = await client.rpc("run_deadline_reminders");
   if (created.error) {
+    worked = false;
     logError("reminder_create_failed", { code: created.error.code, message: created.error.message });
   } else {
     result.created = Number(created.data ?? 0);
@@ -55,6 +59,7 @@ export async function runReminderJob({
 
   const pending = await client.rpc("pending_reminder_emails");
   if (pending.error) {
+    worked = false;
     logError("reminder_pending_failed", { code: pending.error.code, message: pending.error.message });
   } else {
     const rows = (pending.data ?? []) as PendingRow[];
@@ -87,7 +92,8 @@ export async function runReminderJob({
     }
   }
 
-  // Always the last step: the dashboard reads this row to tell that the job is alive.
+  // The dashboard reads this row to tell that the job is alive.
+  if (!worked) return result;
   const run = await client.rpc("record_reminder_run", {
     p_created: result.created,
     p_emailed: result.emailed,

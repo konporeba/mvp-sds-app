@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(44);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -136,6 +136,20 @@ select is(
   array['month:2027-06-30'],
   'the stages restart from the new date'
 );
+
+-- Reverting to the earlier date reopens its old reminders as they were (already emailed or not) and
+-- creates nothing new for it; moving on again closes them. A known behaviour, not a bug.
+update public.participant_deadlines set decision_end = '2026-10-21', decision_start = '2026-07-21'
+where participant_id = '57000000-0000-0000-0000-000000000001';
+select lives_ok($$ select public.run_deadline_reminders('2027-05-30') $$, 'a run after reverting the date succeeds');
+select is(
+  (select array_agg(stage::text || ':' || due_date::text order by stage) from public.open_deadline_reminders
+    where participant_id = '57000000-0000-0000-0000-000000000001'),
+  array['month:2026-10-21', 'week:2026-10-21'],
+  'reverting the date reopens the old reminders and a run adds none'
+);
+update public.participant_deadlines set decision_end = '2027-06-30', decision_start = '2027-03-30'
+where participant_id = '57000000-0000-0000-0000-000000000001';
 
 -- Archiving closes the open reminders.
 update public.participants set archived_at = now() where id = '57000000-0000-0000-0000-000000000001';
