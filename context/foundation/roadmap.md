@@ -33,7 +33,7 @@ Natalia manages a day-support facility where participants move between workshops
 | F-02 | production-deploy-pipeline   | (foundation) merges to main reach a production environment, with server errors visible                | —             | NFR (mobile browsers), NFR (5 s sync) | done        |
 | S-01 | rooms-and-participant-roster | admin can manage rooms and add/edit participants with their decision and plan dates                   | F-01          | FR-005, FR-006                        | done        |
 | S-02 | caregiver-accounts           | admin can create a caregiver account and assign a workshop; the caregiver logs in straight into it    | F-01, S-01    | FR-001, FR-003, FR-004                | done        |
-| S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | in-progress |
+| S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | done        |
 | S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | proposed    |
 | S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | proposed    |
 | S-06 | offline-safe-marks-and-moves | caregiver keeps marking and moving while offline; nothing is lost when the connection returns         | S-05          | FR-009, FR-010, NFR (offline)         | proposed    |
@@ -134,7 +134,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - What shape does the annual schedule take — one weekly pattern per participant for the whole year, or does it vary by date (holidays, closures, term changes)? At what time granularity? Natalia's current paper schedule is the best source. — Owner: user (with Natalia). Block: yes. **Resolved (S-03):** a group rotation per `schedule.docx` (2026). Participants belong to groups (I A … III B); each week every group spends the whole week in one workshop, cycling through the chosen workshops over 6 weeks (editable). The admin sets the current week by hand, with a reminder from Monday; specialists are not in the plan.
 - **Risk:** The schedule is where every participant's day starts (PRD Business Logic), so a wrong shape here forces rework of S-04, S-05 and S-10; resolving its shape first is cheaper than guessing.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-04: Workshop attendance
 
@@ -268,3 +268,4 @@ The PRD has no open questions (all resolved during shaping on 2026-10-23).
 - **F-02: (foundation) a merge to main deploys the app to a production environment backed by a production database, and server-side errors are visible to the developer.** — Archived 2026-10-24 → `context/archive/2026-10-23-production-deploy-pipeline/`. Lesson: —.
 - **S-01: admin can manage the list of rooms (workshops and specialists such as the psychologist) and add and edit participants with first and last name, decision dates and plan evaluation dates.** — Archived 2026-10-24 → `context/archive/2026-10-24-rooms-and-participant-roster/`. Lesson: —.
 - **S-02: admin can create a caregiver account with the password sent to the caregiver's chosen email and assign them to a workshop; the caregiver logs in and opens straight into that workshop.** — Archived 2026-10-24 → `context/archive/2026-10-24-caregiver-accounts/`. Lesson: —.
+- **S-03: admin can build each participant's annual schedule (which activity and room at which time of day), and any user can open a participant and see their individual schedule.** — Archived 2026-10-25 → `context/archive/2026-10-24-annual-schedule/`. Lesson: —.
