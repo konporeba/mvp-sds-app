@@ -7,6 +7,9 @@ updated: 2026-10-25
 prd_version: 1
 main_goal: quality
 top_blocker: time
+milestone_id: sds-first-release
+milestone_seq: 1
+milestone_status: done
 ---
 
 # Roadmap: SDS
@@ -14,6 +17,15 @@ top_blocker: time
 > Derived from `context/foundation/prd.md` (v1) + auto-researched codebase baseline.
 > Edit-in-place; archive when superseded.
 > Slices below are listed in dependency order. The "At a glance" table is the index.
+
+## Milestone
+
+**M-1: SDS first release** — Status: done
+
+- **Intent:** Staff see where every participant is, mark attendance and moves even offline, the admin is reminded before decisions and plan evaluations expire, and a shared calendar, password resets and monthly attendance totals are in place.
+- **Source materials:** `context/foundation/prd.md` (v1)
+- **Done when:** every F-NN and S-NN below is `done`.
+- **Scope anchors:** the PRD's functional requirements FR-001 to FR-018 and user story US-01.
 
 ## Vision recap
 
@@ -261,6 +273,10 @@ The PRD has no open questions (all resolved during shaping on 2026-10-23).
 - **Native mobile app** — Why parked: PRD Non-Goals; web only.
 - **Individual plan documents** — Why parked: PRD Non-Goals; "individual plan" means the schedule only (S-03).
 - **Participant or family access** — Why parked: PRD Non-Goals; staff only.
+
+## Milestone History
+
+- **M-1: SDS first release** (`sds-first-release`) — closed 2026-10-25. All foundations and slices (F-01 to S-10) delivered and archived.
 
 ## Done
 
