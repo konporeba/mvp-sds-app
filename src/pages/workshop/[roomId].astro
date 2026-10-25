@@ -42,10 +42,10 @@ const rooms = workshops?.ok ? workshops.data : [];
       </div>
     )}
 
-    {data && (
+    {data && Astro.locals.user && (
       <div class="flex max-w-2xl flex-col gap-4">
         {rotation?.ok && <WeekReminder rotation={rotation.data} audience="staff" />}
-        <AttendanceList client:load initial={data} realtime={getRealtimeConfig()}>
+        <AttendanceList client:load initial={data} userId={Astro.locals.user.id} realtime={getRealtimeConfig()}>
           <WorkshopSwitcher slot="switcher" current={roomId} workshops={rooms} />
         </AttendanceList>
       </div>

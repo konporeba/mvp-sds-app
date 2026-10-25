@@ -1,14 +1,15 @@
 import { Check, CircleAlert, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import MoveActions from "@/components/attendance/MoveActions";
+import QueueStatus, { QueuedBadge } from "@/components/attendance/QueueStatus";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
+import { useWriteQueue } from "@/components/hooks/useWriteQueue";
 import { plural } from "@/lib/plural";
 import { cn } from "@/lib/utils";
 import type {
   AttendanceMark,
   AttendanceStatus,
   AwayInfo,
-  ParticipantMove,
   RealtimeConfig,
   WorkshopAttendance,
   WorkshopParticipant,
@@ -17,6 +18,8 @@ import type {
 
 interface Props {
   initial: WorkshopAttendance;
+  /** The signed-in user; the offline queue sends only their taps. */
+  userId: string;
   /** From the page; null falls back to polling. */
   realtime?: RealtimeConfig | null;
   /** The workshop switcher (server-rendered), shown inside the hero. */
@@ -27,8 +30,6 @@ const time = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour:
 
 const RADIUS = 34;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-
-const NETWORK_ERROR = "Brak połączenia — nie zapisano. Spróbuj ponownie.";
 
 /** Absent beats away beats present beats unmarked (see src/lib/location.ts). */
 function stateOf(p: WorkshopParticipant) {
@@ -54,10 +55,12 @@ function subtitle(p: WorkshopParticipant) {
   return { text: "Do sprawdzenia", tone: "text-warning" };
 }
 
+const SAVE_ON_DEVICE_FAILED = "Nie udało się zapisać zmiany na tym urządzeniu. Spróbuj ponownie.";
+
 const toggleBase =
   "flex h-11 w-11 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60";
 
-export default function AttendanceList({ initial, realtime = null, switcher }: Props) {
+export default function AttendanceList({ initial, userId, realtime = null, switcher }: Props) {
   const [data, setData] = useState(initial);
   const [pending, setPending] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +68,8 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
   // When the last write finished: a poll that started before it may carry the old state.
   const lastWriteAt = useRef(0);
   const pendingRef = useRef<string[]>([]);
+  // Participants with a tap in the offline queue: a refetch must not undo what was just tapped.
+  const queuedRef = useRef<string[]>([]);
 
   const { refresh, stale } = useLiveSync<WorkshopAttendance>({
     fetchUrl: `/api/attendance?roomId=${encodeURIComponent(initial.room.id)}`,
@@ -72,15 +77,16 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
     onData: (fresh, startedAt) => {
       if (startedAt < lastWriteAt.current) return;
       setExpired(false);
+      const held = [...pendingRef.current, ...queuedRef.current];
       setData((current) => ({
         ...fresh,
-        // Rows with a write in flight keep what the person just tapped.
+        // Rows with a tap not yet at the server keep what the person just tapped.
         participants: fresh.participants.map((p) =>
-          pendingRef.current.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
+          held.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
         ),
         visitors: [
-          ...fresh.visitors.filter((v) => !pendingRef.current.includes(v.id)),
-          ...current.visitors.filter((v) => pendingRef.current.includes(v.id)),
+          ...fresh.visitors.filter((v) => !held.includes(v.id)),
+          ...current.visitors.filter((v) => held.includes(v.id)),
         ],
       }));
     },
@@ -101,83 +107,52 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
     setPending(ids);
   }
 
-  // The one place a mark leaves the device; the offline queue (S-06) goes behind it.
+  const queue = useWriteQueue({ userId, onFlushed: () => void refresh() });
+  const queued = queue.pending.map((item) => item.payload.participantId);
+  useEffect(() => {
+    queuedRef.current = queued;
+  });
+
+  // The one place a mark leaves the screen: it goes into the offline queue, which sends it.
   async function send(participant: WorkshopParticipant, status: AttendanceStatus | null) {
-    const previous = participant.mark;
-    let needsRefresh = false;
     setError(null);
     setPendingIds([...pendingRef.current, participant.id]);
-    setMark(participant.id, status ? { status, markedAt: new Date().toISOString() } : null);
     try {
-      const response = await fetch("/api/attendance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participantId: participant.id, roomId: initial.room.id, status }),
+      const item = await queue.enqueue({
+        name: `${participant.firstName} ${participant.lastName}`,
+        summary: status === "present" ? "Obecny" : status === "absent" ? "Nieobecny" : "Oznaczenie usunięte",
+        payload: { kind: "mark", participantId: participant.id, roomId: initial.room.id, status },
       });
-      if (response.status === 401) {
-        setExpired(true);
-        setMark(participant.id, previous);
-        return;
-      }
-      const body = (await response.json().catch(() => null)) as { mark?: AttendanceMark | null; error?: string } | null;
-      if (!response.ok) {
-        setMark(participant.id, previous);
-        setError(body?.error ?? "Nie udało się zapisać. Spróbuj ponownie.");
-        needsRefresh = response.status === 409;
-        return;
-      }
-      setMark(participant.id, body?.mark ?? null);
+      setMark(participant.id, status ? { status, markedAt: item.tappedAt } : null);
     } catch {
-      setMark(participant.id, previous);
-      setError(NETWORK_ERROR);
+      setError(SAVE_ON_DEVICE_FAILED);
     } finally {
       lastWriteAt.current = Date.now();
       setPendingIds(pendingRef.current.filter((id) => id !== participant.id));
-      // After lastWriteAt is set, so the guard in onData does not discard this refresh.
-      if (needsRefresh) void refresh();
     }
   }
 
-  // The other place a change leaves the device; the offline queue (S-06) goes behind it too.
-  async function sendMove(person: { id: string }, roomId: string | null) {
-    const previousAway = data.participants.find((p) => p.id === person.id)?.away ?? null;
-    const previousVisitor = data.visitors.find((v) => v.id === person.id) ?? null;
+  // The other thing that leaves the screen through the queue.
+  async function sendMove(person: { id: string; firstName: string; lastName: string }, roomId: string | null) {
     const room = roomId ? data.rooms.find((r) => r.id === roomId) : undefined;
-    const away: AwayInfo | null =
-      room && room.id !== initial.room.id
-        ? { roomId: room.id, roomName: room.name, roomKind: room.kind, movedAt: new Date().toISOString() }
-        : null;
-    let needsRefresh = false;
     setError(null);
     setPendingIds([...pendingRef.current, person.id]);
-    setAway(person.id, away, null);
     try {
-      const response = await fetch("/api/moves", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participantId: person.id, roomId }),
+      const item = await queue.enqueue({
+        name: `${person.firstName} ${person.lastName}`,
+        summary: room ? `Przeniesiono: ${room.name}` : "Wrócił",
+        payload: { kind: "move", participantId: person.id, roomId },
       });
-      if (response.status === 401) {
-        setExpired(true);
-        setAway(person.id, previousAway, previousVisitor);
-        return;
-      }
-      const body = (await response.json().catch(() => null)) as { move?: ParticipantMove; error?: string } | null;
-      if (!response.ok) {
-        setAway(person.id, previousAway, previousVisitor);
-        setError(body?.error ?? "Nie udało się zapisać. Spróbuj ponownie.");
-        needsRefresh = response.status === 404 || response.status === 422;
-        return;
-      }
-      // The server's time replaces the optimistic one.
-      if (away && body?.move) setAway(person.id, { ...away, movedAt: body.move.movedAt }, null);
+      const away: AwayInfo | null =
+        room && room.id !== initial.room.id
+          ? { roomId: room.id, roomName: room.name, roomKind: room.kind, movedAt: item.tappedAt }
+          : null;
+      setAway(person.id, away, null);
     } catch {
-      setAway(person.id, previousAway, previousVisitor);
-      setError(NETWORK_ERROR);
+      setError(SAVE_ON_DEVICE_FAILED);
     } finally {
       lastWriteAt.current = Date.now();
       setPendingIds(pendingRef.current.filter((id) => id !== person.id));
-      if (needsRefresh) void refresh();
     }
   }
 
@@ -249,7 +224,15 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
           Brak połączenia — dane mogą być nieaktualne.
         </p>
       )}
-      {expired && (
+      <QueueStatus
+        pending={queue.pending.length}
+        sending={queue.sending}
+        durable={queue.durable}
+        foreign={queue.foreign.length}
+        rejected={queue.rejected}
+        onDismiss={(id) => void queue.dismiss(id)}
+      />
+      {(expired || queue.paused) && (
         <p
           role="alert"
           className="bg-danger-soft text-danger flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
@@ -309,6 +292,7 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
                   <span className={cn("flex items-center gap-1.5 text-xs", sub.tone)}>
                     <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
                     {sub.text}
+                    {queued.includes(p.id) && <QueuedBadge />}
                   </span>
                 </span>
                 <MoveActions
@@ -365,8 +349,9 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
                   <span className="truncate text-[14.5px] font-semibold">
                     {v.firstName} {v.lastName}
                   </span>
-                  <span className="text-muted-foreground text-xs">
+                  <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
                     W tej pracowni od {time.format(new Date(v.movedAt))}
+                    {queued.includes(v.id) && <QueuedBadge />}
                   </span>
                 </span>
                 <MoveActions

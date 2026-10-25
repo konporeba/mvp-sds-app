@@ -351,25 +351,25 @@ Additive only: new nullable `client_id`, new `tapped_at` with default, new funct
 
 #### Automated
 
-- [x] 3.1 Unit tests pass: `npm test`
-- [x] 3.2 Lint and types pass: `npm run lint`, `npx astro check`
+- [x] 3.1 Unit tests pass: `npm test` — a501e3b
+- [x] 3.2 Lint and types pass: `npm run lint`, `npx astro check` — a501e3b
 
 #### Manual
 
-- [ ] 3.3 Queue persists across a reload in devtools offline
+- [x] 3.3 Queue persists across a reload in devtools offline
 
 ### Phase 4: Wire the screens
 
 #### Automated
 
-- [ ] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
+- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
 
 #### Manual
 
-- [ ] 4.2 Offline marks and moves survive a reload and arrive after reconnect
-- [ ] 4.3 Conflicting offline moves from two devices: the later tap wins
-- [ ] 4.4 A rejected item appears under "Nie zapisano" and can be dismissed
-- [ ] 4.5 Session expiry pauses the queue and it flushes after signing in again
+- [x] 4.2 Offline marks and moves survive a reload and arrive after reconnect
+- [x] 4.3 Conflicting offline moves from two devices: the later tap wins
+- [x] 4.4 A rejected item appears under "Nie zapisano" and can be dismissed
+- [x] 4.5 Session expiry pauses the queue and it flushes after signing in again
 
 ### Phase 5: Service worker
 

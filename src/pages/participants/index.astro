@@ -31,7 +31,9 @@ const audience = Astro.locals.role === "admin" ? "admin" : "staff";
     <div class="flex max-w-3xl flex-col gap-4">
       <Notice error={loadError} />
       {rotation && <WeekReminder rotation={rotation} audience={audience} link={audience === "admin"} />}
-      {locations && <LocationList client:load initial={locations} realtime={getRealtimeConfig()} />}
+      {locations && Astro.locals.user && (
+        <LocationList client:load initial={locations} userId={Astro.locals.user.id} realtime={getRealtimeConfig()} />
+      )}
     </div>
   </AppShell>
 </Layout>

@@ -1,12 +1,16 @@
 import { CircleAlert } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import MoveActions from "@/components/attendance/MoveActions";
+import QueueStatus, { QueuedBadge } from "@/components/attendance/QueueStatus";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
+import { useWriteQueue } from "@/components/hooks/useWriteQueue";
 import { cn } from "@/lib/utils";
-import type { LiveLocations, LocationEntry, ParticipantLocation, ParticipantMove, RealtimeConfig } from "@/types";
+import type { LiveLocations, LocationEntry, ParticipantLocation, RealtimeConfig } from "@/types";
 
 interface Props {
   initial: LiveLocations;
+  /** The signed-in user; the offline queue sends only their taps. */
+  userId: string;
   /** From the page; null falls back to polling. */
   realtime?: RealtimeConfig | null;
 }
@@ -15,7 +19,7 @@ const ALL = "all";
 
 const time = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" });
 
-const NETWORK_ERROR = "Brak połączenia — nie zapisano. Spróbuj ponownie.";
+const SAVE_ON_DEVICE_FAILED = "Nie udało się zapisać zmiany na tym urządzeniu. Spróbuj ponownie.";
 
 function initials(p: LocationEntry) {
   return `${p.firstName.charAt(0)}${p.lastName.charAt(0)}`.toLocaleUpperCase("pl");
@@ -35,7 +39,7 @@ const chipClass =
   "focus-visible:ring-ring flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none";
 
 /** FR-011: everyone active and where they are now, live, with the same move actions as the workshop lists. */
-export default function LocationList({ initial, realtime = null }: Props) {
+export default function LocationList({ initial, userId, realtime = null }: Props) {
   const [data, setData] = useState(initial);
   const [filter, setFilter] = useState(ALL);
   const [pending, setPending] = useState<string[]>([]);
@@ -44,6 +48,8 @@ export default function LocationList({ initial, realtime = null }: Props) {
   // When the last write finished: a refetch that started before it may carry the old state.
   const lastWriteAt = useRef(0);
   const pendingRef = useRef<string[]>([]);
+  // Participants with a tap in the offline queue: a refetch must not undo what was just tapped.
+  const queuedRef = useRef<string[]>([]);
 
   const { refresh, stale } = useLiveSync<LiveLocations>({
     fetchUrl: "/api/locations",
@@ -51,11 +57,12 @@ export default function LocationList({ initial, realtime = null }: Props) {
     onData: (fresh, startedAt) => {
       if (startedAt < lastWriteAt.current) return;
       setExpired(false);
+      const held = [...pendingRef.current, ...queuedRef.current];
       setData((current) => ({
         ...fresh,
-        // Rows with a write in flight keep what the person just tapped.
+        // Rows with a tap not yet at the server keep what the person just tapped.
         participants: fresh.participants.map((p) =>
-          pendingRef.current.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
+          held.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
         ),
       }));
     },
@@ -76,49 +83,36 @@ export default function LocationList({ initial, realtime = null }: Props) {
     setPending(ids);
   }
 
-  // The place a move leaves the device; the offline queue (S-06) goes behind it.
+  const queue = useWriteQueue({ userId, onFlushed: () => void refresh() });
+  const queued = queue.pending.map((item) => item.payload.participantId);
+  useEffect(() => {
+    queuedRef.current = queued;
+  });
+
+  // The place a move leaves the screen: it goes into the offline queue, which sends it.
   async function sendMove(person: LocationEntry, roomId: string | null) {
-    const previous = person.location;
     const target = roomId ? data.rooms.find((r) => r.id === roomId) : person.home;
     const moved = roomId !== null && roomId !== person.home?.id;
-    const optimistic: ParticipantLocation = {
-      roomId: target?.id ?? null,
-      roomName: target?.name ?? null,
-      roomKind: target?.kind ?? null,
-      moved,
-      movedAt: moved ? new Date().toISOString() : null,
-    };
-    let needsRefresh = false;
     setError(null);
     setPendingIds([...pendingRef.current, person.id]);
-    setLocation(person.id, optimistic);
     try {
-      const response = await fetch("/api/moves", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participantId: person.id, roomId }),
+      const item = await queue.enqueue({
+        name: `${person.firstName} ${person.lastName}`,
+        summary: roomId ? `Przeniesiono: ${target?.name ?? "—"}` : "Wrócił",
+        payload: { kind: "move", participantId: person.id, roomId },
       });
-      if (response.status === 401) {
-        setExpired(true);
-        setLocation(person.id, previous);
-        return;
-      }
-      const body = (await response.json().catch(() => null)) as { move?: ParticipantMove; error?: string } | null;
-      if (!response.ok) {
-        setLocation(person.id, previous);
-        setError(body?.error ?? "Nie udało się zapisać. Spróbuj ponownie.");
-        needsRefresh = response.status === 404 || response.status === 422;
-        return;
-      }
-      // The server's time replaces the optimistic one.
-      if (moved && body?.move) setLocation(person.id, { ...optimistic, movedAt: body.move.movedAt });
+      setLocation(person.id, {
+        roomId: target?.id ?? null,
+        roomName: target?.name ?? null,
+        roomKind: target?.kind ?? null,
+        moved,
+        movedAt: moved ? item.tappedAt : null,
+      });
     } catch {
-      setLocation(person.id, previous);
-      setError(NETWORK_ERROR);
+      setError(SAVE_ON_DEVICE_FAILED);
     } finally {
       lastWriteAt.current = Date.now();
       setPendingIds(pendingRef.current.filter((id) => id !== person.id));
-      if (needsRefresh) void refresh();
     }
   }
 
@@ -146,7 +140,15 @@ export default function LocationList({ initial, realtime = null }: Props) {
           Brak połączenia — dane mogą być nieaktualne.
         </p>
       )}
-      {expired && (
+      <QueueStatus
+        pending={queue.pending.length}
+        sending={queue.sending}
+        durable={queue.durable}
+        foreign={queue.foreign.length}
+        rejected={queue.rejected}
+        onDismiss={(id) => void queue.dismiss(id)}
+      />
+      {(expired || queue.paused) && (
         <p
           role="alert"
           className="bg-danger-soft text-danger flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
@@ -227,8 +229,9 @@ export default function LocationList({ initial, realtime = null }: Props) {
                     <span className="truncate text-[14.5px] font-semibold">
                       {p.firstName} {p.lastName}
                     </span>
-                    <span className="text-muted-foreground text-xs">
+                    <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
                       {p.groupName ? `Grupa ${p.groupName}` : "Bez grupy"}
+                      {queued.includes(p.id) && <QueuedBadge />}
                     </span>
                   </span>
                   <span className="flex flex-col items-end text-right">
