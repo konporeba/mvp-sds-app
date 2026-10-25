@@ -46,6 +46,24 @@ export interface ParticipantDeadlines {
   planEvaluationDue: string | null;
 }
 
+/** A calendar event (S-08). Dates are YYYY-MM-DD, times HH:MM in the facility's wall-clock time. */
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  startsOn: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  note: string | null;
+  /** Set by the database when the event was (re)announced; null for an event dated in the past. */
+  announcedAt: string | null;
+  announcedBy: string | null;
+  announceKind: "new" | "changed" | null;
+  /** When every recipient's email was sent; null until then. */
+  notifiedAt: string | null;
+  /** How many recipients the last send missed. */
+  emailFailed: number;
+}
+
 export type ReminderKind = "decision" | "plan_evaluation";
 export type ReminderStage = "month" | "week";
 
