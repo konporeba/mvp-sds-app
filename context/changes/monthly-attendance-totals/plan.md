@@ -163,17 +163,17 @@ Additive function only; safe to deploy before the code.
 
 #### Automated
 
-- [x] 2.1 Lint passes: `npm run lint`
-- [x] 2.2 Type check passes: `npx astro check`
-- [x] 2.3 Unit tests pass: `npm test`
-- [x] 2.4 Build passes: `npm run build`
-- [x] 2.5 Database tests pass: `npx supabase test db`
-- [x] 2.6 Smoke passes: `npm run smoke`
+- [x] 2.1 Lint passes: `npm run lint` — 5a93b30
+- [x] 2.2 Type check passes: `npx astro check` — 5a93b30
+- [x] 2.3 Unit tests pass: `npm test` — 5a93b30
+- [x] 2.4 Build passes: `npm run build` — 5a93b30
+- [x] 2.5 Database tests pass: `npx supabase test db` — 5a93b30
+- [x] 2.6 Smoke passes: `npm run smoke` — 5a93b30
 
 #### Manual
 
-- [x] 2.7 Totals for a real month match the paper record for a few participants
-- [x] 2.8 Table readable and month links easy to tap on a tablet
+- [x] 2.7 Totals for a real month match the paper record for a few participants — 5a93b30
+- [x] 2.8 Table readable and month links easy to tap on a tablet — 5a93b30
 
 > Addendum (2.6): all monthly-totals smoke steps pass; the Realtime move-latency step fails on the local stack, as it did before this change.
 > Addendum (2.1): the service types the `rpc()` response by hand (`unknown` data cast to rows), as `participants.ts` does, because `overrideTypes` does not accept an array for rpc.
