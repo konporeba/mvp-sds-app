@@ -519,33 +519,33 @@ Other changes:
 
 #### Automated
 
-- [x] 2.1 Lint passes
-- [x] 2.2 Type check passes
-- [x] 2.3 Build passes
-- [x] 2.4 Database tests still pass
+- [x] 2.1 Lint passes — 344ba0c
+- [x] 2.2 Type check passes — 344ba0c
+- [x] 2.3 Build passes — 344ba0c
+- [x] 2.4 Database tests still pass — 344ba0c
 
 #### Manual
 
-- [x] 2.5 Caregiver GET/POST round-trip on /api/attendance works
-- [x] 2.6 Signed-out calls return 401 JSON
+- [x] 2.5 Caregiver GET/POST round-trip on /api/attendance works — 344ba0c
+- [x] 2.6 Signed-out calls return 401 JSON — 344ba0c
 
 ### Phase 3: Attendance screen
 
 #### Automated
 
-- [ ] 3.1 Lint passes
-- [ ] 3.2 Type check passes
-- [ ] 3.3 Build passes
+- [x] 3.1 Lint passes
+- [x] 3.2 Type check passes
+- [x] 3.3 Build passes
 
 #### Manual
 
-- [ ] 3.4 Caregiver marks present/absent/clear in one tap on a phone; ring and chips follow
-- [ ] 3.5 A second browser sees marks within ~10 s; hidden tab stops polling
-- [ ] 3.6 Offline tap reverts with an error; retry saves
-- [ ] 3.7 Switcher opens another workshop and marks persist
-- [ ] 3.8 Stale and unset week warnings and empty state show
-- [ ] 3.9 Admin reaches attendance via picker and sees the no-workshop warning
-- [ ] 3.10 Light and dark mode match the canvas board
+- [x] 3.4 Caregiver marks present/absent/clear in one tap on a phone; ring and chips follow
+- [x] 3.5 A second browser sees marks within ~10 s; hidden tab stops polling
+- [x] 3.6 Offline tap reverts with an error; retry saves
+- [x] 3.7 Switcher opens another workshop and marks persist
+- [x] 3.8 Stale and unset week warnings and empty state show
+- [x] 3.9 Admin reaches attendance via picker and sees the no-workshop warning
+- [x] 3.10 Light and dark mode match the canvas board
 
 ### Phase 4: Smoke and docs
 

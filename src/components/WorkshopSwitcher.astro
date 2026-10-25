@@ -1,0 +1,37 @@
+---
+// The workshop name with a chevron; opens the list of every active workshop. A plain
+// <details>, so it works before (and without) the island hydrating.
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { Room } from "@/types";
+
+interface Props {
+  current: string;
+  workshops: Room[];
+}
+
+const { current, workshops } = Astro.props;
+---
+
+<details class="group relative self-start">
+  <summary class="flex h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm border border-white/30 bg-white/15 px-3 text-sm font-semibold backdrop-blur-md focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+    {workshops.find((w) => w.id === current)?.name}
+    <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+  </summary>
+  <ul class="bg-popover text-popover-foreground absolute z-20 mt-2 flex min-w-56 flex-col rounded-xl border p-1 shadow-lg">
+    {workshops.map((w) => (
+      <li>
+        <a
+          href={`/workshop/${w.id}`}
+          aria-current={w.id === current ? "page" : undefined}
+          class:list={cn(
+            "hover:bg-nav-active flex min-h-11 items-center rounded-sm px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            w.id === current && "bg-nav-active font-semibold",
+          )}
+        >
+          {w.name}
+        </a>
+      </li>
+    ))}
+  </ul>
+</details>

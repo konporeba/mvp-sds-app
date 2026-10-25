@@ -84,18 +84,18 @@ export async function getCaregiver(
   return success(data ? toAccount(data) : null);
 }
 
-/** The signed-in caregiver's workshop name (RLS shows them only their own profile); null when unassigned. */
-export async function getOwnWorkshopName(
+/** The signed-in caregiver's workshop (RLS shows them only their own profile); null when unassigned. */
+export async function getOwnWorkshop(
   supabase: SupabaseClient,
   userId: string,
-): Promise<ServiceResult<string | null>> {
+): Promise<ServiceResult<{ id: string; name: string } | null>> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("workshop:rooms(name)")
+    .select("workshop:rooms(id, name)")
     .eq("id", userId)
-    .maybeSingle<{ workshop: { name: string } | null }>();
+    .maybeSingle<{ workshop: { id: string; name: string } | null }>();
   if (error) return failure("workshop_lookup_failed", error);
-  return success(data?.workshop?.name ?? null);
+  return success(data?.workshop ?? null);
 }
 
 export async function updateCaregiver(

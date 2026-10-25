@@ -12,3 +12,16 @@ export function formatDate(isoDate: string) {
   const [year, month, day] = isoDate.split("-").map(Number);
   return formatter.format(new Date(Date.UTC(year, month - 1, day)));
 }
+
+const longDay = new Intl.DateTimeFormat("pl-PL", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "Europe/Warsaw",
+});
+
+/** An instant as the facility's long day, e.g. "Piątek, 23 października". */
+export function formatLongDay(instant = new Date()) {
+  const text = longDay.format(instant);
+  return text.charAt(0).toLocaleUpperCase("pl") + text.slice(1).replace(" ", ", ");
+}
