@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(32);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -25,7 +25,8 @@ insert into public.rooms (id, name, kind, archived_at) values
 
 insert into public.participants (id, first_name, last_name, group_id, archived_at) values
   ('52000000-0000-0000-0000-000000000001', 'Move', 'Pierwszy', null, null),
-  ('52000000-0000-0000-0000-000000000002', 'Move', 'Archiwum', null, now());
+  ('52000000-0000-0000-0000-000000000002', 'Move', 'Archiwum', null, now()),
+  ('52000000-0000-0000-0000-000000000003', 'Move', 'Spóźniony', null, null);
 
 select ok((select relrowsecurity from pg_class where oid = 'public.participant_moves'::regclass), 'RLS is enabled on participant_moves');
 
@@ -85,11 +86,17 @@ select throws_ok(
   '23514', 'move_room_archived', 'an archived room is refused'
 );
 
-select throws_ok(
+select lives_ok(
   format($$ insert into public.participant_moves (participant_id, room_id, day)
-    values ('52000000-0000-0000-0000-000000000001', '32000000-0000-0000-0000-000000000002', %L) $$,
+    values ('52000000-0000-0000-0000-000000000003', '32000000-0000-0000-0000-000000000002', %L) $$,
     public.facility_today() - 1),
-  '42501', null, 'an insert for yesterday is refused'
+  'an insert that names another day is accepted'
+);
+
+select is(
+  (select day from public.participant_moves where participant_id = '52000000-0000-0000-0000-000000000003'),
+  public.facility_today(),
+  'the day follows the tap time, not the day the caller names'
 );
 
 select throws_ok(
@@ -123,7 +130,7 @@ select lives_ok(
 -- Caregiver 2 reads everything and moves again: both rows stay, the newest wins.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c2","role":"authenticated"}', true);
 
-select is((select count(*) from public.participant_moves), 4::bigint, 'caregivers read all moves');
+select is((select count(*) from public.participant_moves), 5::bigint, 'caregivers read all moves');
 
 select lives_ok(
   $$ insert into public.participant_moves (participant_id, room_id)
@@ -136,6 +143,58 @@ select is(
     where participant_id = '52000000-0000-0000-0000-000000000001' order by id desc limit 1),
   '00000000-0000-0000-0000-0000000000c2',
   'the newest move belongs to the last writer and the earlier rows are kept'
+);
+
+-- A queued move arrives late: it is recorded for the day it was tapped.
+select lives_ok(
+  $$ insert into public.participant_moves (participant_id, room_id, tapped_at)
+     values ('52000000-0000-0000-0000-000000000003', '32000000-0000-0000-0000-000000000002', now() - interval '1 day') $$,
+  'a move tapped yesterday is accepted'
+);
+
+select is(
+  (select day from public.participant_moves
+    where participant_id = '52000000-0000-0000-0000-000000000003' and tapped_at = now() - interval '1 day'),
+  public.facility_today() - 1,
+  'a late move is recorded for the day it was tapped'
+);
+
+select throws_ok(
+  $$ insert into public.participant_moves (participant_id, room_id, tapped_at)
+     values ('52000000-0000-0000-0000-000000000003', '32000000-0000-0000-0000-000000000002', now() - interval '5 days') $$,
+  '23514', 'move_too_old', 'a move tapped more than 3 days ago is refused'
+);
+
+select lives_ok(
+  $$ insert into public.participant_moves (participant_id, room_id, tapped_at)
+     values ('52000000-0000-0000-0000-000000000003', null, now() + interval '1 hour') $$,
+  'a tap time in the future is accepted'
+);
+
+select is(
+  (select max(tapped_at) from public.participant_moves where participant_id = '52000000-0000-0000-0000-000000000003'),
+  now(),
+  'a tap time later than the server clock is set to the server clock'
+);
+
+select lives_ok(
+  $$ insert into public.participant_moves (participant_id, room_id, client_id)
+     values ('52000000-0000-0000-0000-000000000001', null, '62000000-0000-0000-0000-000000000001')
+     on conflict (client_id) do nothing $$,
+  'a move with a client id is inserted'
+);
+
+select lives_ok(
+  $$ insert into public.participant_moves (participant_id, room_id, client_id)
+     values ('52000000-0000-0000-0000-000000000001', null, '62000000-0000-0000-0000-000000000001')
+     on conflict (client_id) do nothing $$,
+  'the same move retried is ignored'
+);
+
+select is(
+  (select count(*) from public.participant_moves where client_id = '62000000-0000-0000-0000-000000000001'),
+  1::bigint,
+  'a retried move is stored once'
 );
 
 -- As anon.

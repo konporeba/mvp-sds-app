@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(36);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -24,7 +24,8 @@ delete from public.rotation_workshops where true;
 
 insert into public.rooms (id, name, kind) values
   ('31000000-0000-0000-0000-000000000001', 'Attendance Plastyczna', 'workshop'),
-  ('31000000-0000-0000-0000-000000000002', 'Attendance Kulinarna', 'workshop');
+  ('31000000-0000-0000-0000-000000000002', 'Attendance Kulinarna', 'workshop'),
+  ('31000000-0000-0000-0000-000000000003', 'Attendance Poza planem', 'workshop');
 
 insert into public.participant_groups (id, name) values
   ('41000000-0000-0000-0000-000000000001', 'Att I A');
@@ -40,7 +41,8 @@ update public.rotation_state set current_week = 1, set_at = now();
 insert into public.participants (id, first_name, last_name, group_id, archived_at) values
   ('51000000-0000-0000-0000-000000000001', 'Att', 'Grupa', '41000000-0000-0000-0000-000000000001', null),
   ('51000000-0000-0000-0000-000000000002', 'Att', 'Bez grupy', null, null),
-  ('51000000-0000-0000-0000-000000000003', 'Att', 'Archiwum', '41000000-0000-0000-0000-000000000001', now());
+  ('51000000-0000-0000-0000-000000000003', 'Att', 'Archiwum', '41000000-0000-0000-0000-000000000001', now()),
+  ('51000000-0000-0000-0000-000000000004', 'Att', 'Spóźniony', '41000000-0000-0000-0000-000000000001', null);
 
 select ok((select relrowsecurity from pg_class where oid = 'public.attendance_marks'::regclass), 'RLS is enabled on attendance_marks');
 
@@ -100,8 +102,8 @@ select throws_ok(
 select throws_ok(
   format($$ insert into public.attendance_marks (participant_id, day, status, room_id)
     values ('51000000-0000-0000-0000-000000000001', %L, 'present', '31000000-0000-0000-0000-000000000001') $$,
-    public.facility_today() - 1),
-  '42501', null, 'a direct insert for yesterday is refused'
+    public.facility_today() - 5),
+  '42501', null, 'a direct insert for 5 days ago is refused'
 );
 
 select throws_ok(
@@ -134,30 +136,106 @@ select is(
 
 select is((select count(*) from public.attendance_marks), 1::bigint, 'caregivers read all marks');
 
--- Yesterday's mark (seeded as postgres) cannot be changed or removed.
+-- A mark from before the 3-day window (seeded as postgres) cannot be changed or removed.
 reset role;
 insert into public.attendance_marks (participant_id, day, status, room_id)
-values ('51000000-0000-0000-0000-000000000001', public.facility_today() - 1, 'present',
+values ('51000000-0000-0000-0000-000000000001', public.facility_today() - 5, 'present',
         '31000000-0000-0000-0000-000000000001');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
 
-update public.attendance_marks set status = 'absent' where day = public.facility_today() - 1;
+update public.attendance_marks set status = 'absent' where day = public.facility_today() - 5;
 select is(
-  (select status::text from public.attendance_marks where day = public.facility_today() - 1),
+  (select status::text from public.attendance_marks where day = public.facility_today() - 5),
   'present',
-  'yesterday''s mark cannot be updated'
+  'a mark older than the window cannot be updated'
 );
 
-delete from public.attendance_marks where day = public.facility_today() - 1;
+delete from public.attendance_marks where day = public.facility_today() - 5;
 select is(
-  (select count(*) from public.attendance_marks where day = public.facility_today() - 1),
+  (select count(*) from public.attendance_marks where day = public.facility_today() - 5),
   1::bigint,
-  'yesterday''s mark cannot be deleted'
+  'a mark older than the window cannot be deleted'
 );
 
 select throws_ok($$ truncate public.attendance_marks $$, '42501', null, 'caregiver cannot truncate attendance_marks');
+
+-- Queued taps: set_attendance_at records a mark for the day it was tapped; the later tap wins.
+select is(
+  public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000001', 'present', now() - interval '2 hours'),
+  now() - interval '2 hours',
+  'a queued mark is stamped with its tap time'
+);
+
+select is(
+  public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000001', 'absent', now() - interval '3 hours'),
+  now() - interval '2 hours',
+  'an older tap does not replace a newer mark and returns the stored time'
+);
+
+select is(
+  (select status::text from public.attendance_marks where participant_id = '51000000-0000-0000-0000-000000000004'),
+  'present',
+  'the newer mark is kept'
+);
+
+select is(
+  public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000001', 'absent', now() - interval '1 hour'),
+  now() - interval '1 hour',
+  'a newer tap replaces the mark'
+);
+
+select is(
+  public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000001', null, now() - interval '2 hours'),
+  now() - interval '1 hour',
+  'an older clear does not delete a newer mark'
+);
+
+select is(
+  public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000001', null, now()),
+  null::timestamptz,
+  'a newer clear deletes the mark'
+);
+
+select is(
+  public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000001', 'present', now() + interval '1 hour'),
+  now(),
+  'a tap time later than the server clock is set to the server clock'
+);
+
+select isnt(
+  public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000002', 'present', now() - interval '2 days'),
+  null::timestamptz,
+  'a mark tapped 2 days ago is accepted in a workshop the group has in another week'
+);
+
+select is(
+  (select day from public.attendance_marks
+    where participant_id = '51000000-0000-0000-0000-000000000004' and room_id = '31000000-0000-0000-0000-000000000002'),
+  public.facility_today() - 2,
+  'a late mark is recorded for the day it was tapped'
+);
+
+select throws_ok(
+  $$ select public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000003', 'present', now() - interval '2 days') $$,
+  '23514', 'attendance_room_not_current', 'a late mark in a room outside the group''s plan is refused'
+);
+
+select throws_ok(
+  $$ select public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000002', 'present', now()) $$,
+  '23514', 'attendance_room_not_current', 'today''s mark still needs the current week''s workshop'
+);
+
+select throws_ok(
+  $$ select public.set_attendance_at('51000000-0000-0000-0000-000000000004', '31000000-0000-0000-0000-000000000001', 'present', now() - interval '5 days') $$,
+  '23514', 'attendance_too_old', 'a tap older than 3 days is refused'
+);
+
+select throws_ok(
+  $$ select public.set_attendance_at('51000000-0000-0000-0000-000000000003', '31000000-0000-0000-0000-000000000001', 'present', now()) $$,
+  '23514', 'attendance_participant_archived', 'a queued mark for an archived participant is refused'
+);
 
 -- No current week: nobody has a workshop.
 reset role;
@@ -177,6 +255,10 @@ select throws_ok($$ select count(*) from public.attendance_marks $$, '42501', nu
 select throws_ok(
   $$ select public.set_attendance('51000000-0000-0000-0000-000000000001', '31000000-0000-0000-0000-000000000001', 'present') $$,
   '42501', null, 'anon cannot call set_attendance'
+);
+select throws_ok(
+  $$ select public.set_attendance_at('51000000-0000-0000-0000-000000000001', '31000000-0000-0000-0000-000000000001', 'present', now()) $$,
+  '42501', null, 'anon cannot call set_attendance_at'
 );
 
 -- Marks keep their participant and room.
