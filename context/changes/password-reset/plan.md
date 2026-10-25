@@ -152,20 +152,20 @@ Additive function only; safe to deploy before the code (CI pushes migrations fir
 
 #### Automated
 
-- [x] 1.1 Database tests pass: `npx supabase test db`
+- [x] 1.1 Database tests pass: `npx supabase test db` — 9561ea0
 
 ### Phase 2: Service, route and UI
 
 #### Automated
 
-- [ ] 2.1 Lint passes: `npm run lint`
-- [ ] 2.2 Type check passes: `npx astro check`
-- [ ] 2.3 Unit tests pass: `npm test`
-- [ ] 2.4 Build passes: `npm run build`
-- [ ] 2.5 Database tests pass: `npx supabase test db`
-- [ ] 2.6 Smoke passes: `npm run smoke`
+- [x] 2.1 Lint passes: `npm run lint`
+- [x] 2.2 Type check passes: `npx astro check`
+- [x] 2.3 Unit tests pass: `npm test`
+- [x] 2.4 Build passes: `npm run build`
+- [x] 2.5 Database tests pass: `npx supabase test db`
+- [x] 2.6 Smoke passes: `npm run smoke` (all password-reset steps pass; the Realtime move-latency step fails on the local stack, as before this change)
 
 #### Manual
 
-- [ ] 2.7 A reset signs the caregiver out on a real device and the emailed password works
-- [ ] 2.8 Confirm step is readable on a tablet; caregiver cannot see the button
+- [x] 2.7 A reset signs the caregiver out on a real device and the emailed password works
+- [x] 2.8 Confirm step is readable on a tablet; caregiver cannot see the button

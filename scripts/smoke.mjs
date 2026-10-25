@@ -144,11 +144,11 @@ async function createUser(label) {
   return { ...result, email, id: result.data?.id };
 }
 
-// The account email for `to`, once it reaches Mailpit: its id and the password in it. Null if it never arrives.
-async function readAccountEmail(to) {
+// The account email for `to` (with `subject`, when given), once it reaches Mailpit: its id and the password in it. Null if it never arrives.
+async function readAccountEmail(to, subject) {
   for (let attempt = 0; attempt < 20; attempt++) {
     try {
-      const query = encodeURIComponent(`to:"${to}"`);
+      const query = encodeURIComponent(subject ? `to:"${to}" subject:"${subject}"` : `to:"${to}"`);
       const search = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`)).json();
       const id = search.messages?.[0]?.ID;
       if (id) {
@@ -510,6 +510,47 @@ async function accountSteps(admin) {
     check: (r) => r.data?.[0]?.first_name === "Zmieniony",
     label: "200 with the new first name",
   });
+
+  // Password reset: the old password and the old session stop working, the emailed one signs in.
+  await step(
+    "caregiver cannot reset a password",
+    () => caregiver(`/api/admin/accounts/${id}/reset-password`, { method: "POST" }),
+    { status: 403 },
+  );
+  await step(
+    "malformed account id is not found on reset",
+    () => admin("/api/admin/accounts/not-a-uuid/reset-password", { method: "POST" }),
+    { status: 404 },
+  );
+  await step(
+    "admin resets the caregiver's password",
+    () => admin(`/api/admin/accounts/${id}/reset-password`, { method: "POST" }),
+    noticed(`/admin/accounts/${id}`),
+  );
+  const reset = await step(
+    "reset email with a new password arrives",
+    async () => {
+      const found = await readAccountEmail(email, "Nowe hasło do SDS");
+      if (found) createdMailIds.push(found.id);
+      return { status: found?.password ? 200 : 404, location: "", password: found?.password };
+    },
+    { status: 200, check: (r) => r.password !== mail.password, label: "200 with a different password" },
+  );
+  if (!reset.password) return;
+  await step("the caregiver's old session is ended", () => caregiver("/workshop"), {
+    status: 302,
+    location: "/auth/signin",
+  });
+  await step(
+    "the old password no longer signs in",
+    () => session()("/api/auth/signin", { method: "POST", form: { email, password: mail.password } }),
+    { status: 302, location: "/auth/signin" },
+  );
+  await step(
+    "the new password signs in",
+    () => session()("/api/auth/signin", { method: "POST", form: { email, password: reset.password } }),
+    { status: 302, location: "/workshop" },
+  );
 }
 
 // How long a move takes to reach a subscribed caregiver over Realtime. `ms` is null when no event arrives in time;

@@ -1,4 +1,4 @@
-import { isAuthSessionMissingError } from "@supabase/supabase-js";
+import { isAuthApiError, isAuthSessionMissingError } from "@supabase/supabase-js";
 import { defineMiddleware } from "astro:middleware";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
@@ -11,11 +11,18 @@ const ADMIN_ROUTES = ["/admin", "/api/admin"];
 const STAFF_API_ROUTES = ["/api/attendance", "/api/moves", "/api/locations"];
 const SIGNIN_PATH = "/auth/signin";
 
+// What getUser() answers for a session the admin ended (password reset) or that expired: a normal sign-out.
+const ENDED_SESSION_CODES = new Set(["session_not_found", "refresh_token_not_found"]);
+
 const NO_ACCESS = "Twoje konto nie ma dostępu. Skontaktuj się z administratorem.";
 const ACCESS_CHECK_FAILED = "Nie udało się sprawdzić uprawnień. Spróbuj ponownie.";
 
 function matches(pathname: string, routes: string[]) {
   return routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+}
+
+function isEndedSession(error: unknown) {
+  return isAuthApiError(error) && error.status < 500 && ENDED_SESSION_CODES.has(error.code ?? "");
 }
 
 function signinWithError(message: string) {
@@ -34,7 +41,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser();
-    if (userError && !isAuthSessionMissingError(userError)) {
+    if (userError && !isAuthSessionMissingError(userError) && !isEndedSession(userError)) {
       logError("get_user_failed", { code: userError.code, status: userError.status, message: userError.message });
     }
     context.locals.user = user ?? null;
