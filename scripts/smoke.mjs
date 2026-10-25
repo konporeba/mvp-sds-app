@@ -343,6 +343,67 @@ async function participantSteps(admin, caregiverUser) {
     { status: 200, check: (r) => Array.isArray(r.data) && r.data.length === 0, label: "200 with no rows" },
   );
 
+  // Deadline reminders: a decision ending in 20 days is reminded at once; a new date restarts them.
+  // The job itself runs in the Worker's cron; here its SQL functions run with the service key.
+  const inDays = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const setDecisionEnd = (days) =>
+    admin(`/api/admin/participants/${id}`, {
+      method: "POST",
+      form: { ...form, decisionKind: "one_year", decisionStart: inDays(days - 300), decisionEnd: inDays(days) },
+    });
+  const remindersOf = (token) =>
+    supabaseRequest(`/rest/v1/open_deadline_reminders?participant_id=eq.${id}&select=stage,due_date`, {
+      ...(token ? { key: SUPABASE_KEY, token } : {}),
+    });
+  await step("admin enters a decision ending in 20 days", () => setDecisionEnd(20), noticed("/admin/participants"));
+  await step(
+    "the reminder job creates the month reminder",
+    () => supabaseRequest("/rest/v1/rpc/run_deadline_reminders", { method: "POST", body: {} }),
+    { status: 200, check: (r) => Number(r.data) >= 1, label: "200 with at least one reminder created" },
+  );
+  await step("the reminder is open for the participant", () => remindersOf(), {
+    status: 200,
+    check: (r) => r.data?.length === 1 && r.data[0].stage === "month" && r.data[0].due_date === inDays(20),
+    label: "200 with one month reminder",
+  });
+  await step("running the job again creates nothing for them", () => remindersOf(), {
+    status: 200,
+    check: (r) => r.data?.length === 1,
+    label: "200 with still one reminder",
+  });
+  await step("the admin's dashboard names the participant", () => admin("/dashboard"), {
+    status: 200,
+    check: (r) => r.body.includes(lastName),
+    label: `200 naming ${lastName}`,
+  });
+  await step("a caregiver reads no reminders", () => remindersOf(token), {
+    status: 200,
+    check: (r) => Array.isArray(r.data) && r.data.length === 0,
+    label: "200 with no rows",
+  });
+  await step(
+    "the pending email carries the participant",
+    () => supabaseRequest("/rest/v1/rpc/pending_reminder_emails", { method: "POST", body: {} }),
+    {
+      status: 200,
+      check: (r) => r.data?.some((row) => row.participant_id === id),
+      label: "200 listing the participant",
+    },
+  );
+  await step("admin renews the decision", () => setDecisionEnd(400), noticed("/admin/participants"));
+  await step("the old reminder is closed", () => remindersOf(), {
+    status: 200,
+    check: (r) => Array.isArray(r.data) && r.data.length === 0,
+    label: "200 with no open reminder",
+  });
+  await step("the dashboard no longer names the participant", () => admin("/dashboard"), {
+    status: 200,
+    check: (r) => !r.body.includes(lastName),
+    label: `200 without ${lastName}`,
+  });
+  // Reminders keep their participant (on delete restrict): clear them before the delete step below.
+  await supabaseRequest(`/rest/v1/deadline_reminders?participant_id=eq.${id}`, { method: "DELETE" });
+
   for (const action of ["archive", "restore", "delete"]) {
     await step(
       `admin can ${action} a participant`,
@@ -982,8 +1043,8 @@ try {
     await signedInSteps();
   }
 } finally {
-  // Marks and moves first: they reference participants and rooms with on delete restrict.
-  for (const table of ["attendance_marks", "participant_moves"]) {
+  // Marks, moves and reminders first: they reference participants and rooms with on delete restrict.
+  for (const table of ["attendance_marks", "participant_moves", "deadline_reminders"]) {
     for (const id of createdParticipantIds) {
       const result = await supabaseRequest(`/rest/v1/${table}?participant_id=eq.${id}`, { method: "DELETE" });
       if (result.status >= 400)

@@ -271,6 +271,23 @@ Device checklist (iOS and Android tablets, production):
 2. Switch airplane mode off: the banner reads "Wszystko zapisane" and a second device shows the changes.
 3. Set the tablet clock one hour off, move a participant: ordering against another device stays sensible. Set it a day ahead: the tap is stored with the server's time, not the future.
 
+## Reminders
+
+The admin is reminded about decisions and plan evaluations on the dashboard and by email: one month before a participant's `decision_end` / `plan_evaluation_due`, and again one week before if the date has not been changed. Entering a new date restarts the reminders. A date entered when a stage is already past gets only the latest stage (a past date reads "wygasła").
+
+A Cloudflare cron (`triggers.crons` in `wrangler.jsonc`, every 6 hours) runs `scheduled()` in `src/worker.ts`, which calls `runReminderJob()`: `run_deadline_reminders()` creates the due reminders, one digest email goes to the admin's profile address, and `record_reminder_run()` writes the heartbeat. Unsent emails are retried on every run. The dashboard shows "e-mail nie wysłany" and, when no run finished for 36 h, "Sprawdzanie przypomnień nie działa".
+
+Run it by hand against the local stack (needs the built Worker and your `.dev.vars` next to it):
+
+```bash
+npm run build
+cp .dev.vars dist/server/.dev.vars
+npx wrangler dev -c dist/server/wrangler.json --test-scheduled
+curl "http://localhost:8787/cdn-cgi/handler/scheduled"   # use the port wrangler prints
+```
+
+Check production with `select * from reminder_runs order by id desc limit 5` (Supabase SQL editor) and the Cloudflare dashboard (Workers → sds → Settings → Triggers). The first run after a deploy reminds about every date already inside a window, in one email.
+
 ## Smoke test
 
 `scripts/smoke.mjs` is a dependency-free Node script that checks over HTTP that sign-up is gone (app routes and Supabase itself), sign-in validates input, caregivers land on `/workshop` and are kept out of `/admin`, the admin manages rooms, participants, caregiver accounts and the rotation plan, a caregiver sees each participant's workshop for the week, and an account without a profile is signed out. The schedule steps append their own workshops to an existing plan and remove them again, restoring the current week. The account steps create a caregiver through the app, read the emailed password from Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) and sign in with it, so the server must send its email there (`EMAIL_TRANSPORT=mailpit` in `.dev.vars`). Run it against the dev server or the production preview:

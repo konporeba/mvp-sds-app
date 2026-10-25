@@ -317,22 +317,22 @@ Additive only. Existing dates inside a window will produce reminders on the firs
 
 #### Automated
 
-- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
+- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build` — 6b56bee
 
 #### Manual
 
-- [x] 4.2 The card shows a date inside the window; changing the date or archiving clears it
-- [x] 4.3 A broken email setting shows "e-mail nie wysłany" and clears after the fix
-- [x] 4.4 Caregivers see no card
+- [x] 4.2 The card shows a date inside the window; changing the date or archiving clears it — 6b56bee
+- [x] 4.3 A broken email setting shows "e-mail nie wysłany" and clears after the fix — 6b56bee
+- [x] 4.4 Caregivers see no card — 6b56bee
 
 ### Phase 5: Smoke, docs and production check
 
 #### Automated
 
-- [ ] 5.1 All CI checks pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db`
-- [ ] 5.2 Smoke passes: `npm run smoke`
+- [x] 5.1 All CI checks pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db`
+- [x] 5.2 Smoke passes: `npm run smoke`
 
 #### Manual
 
-- [ ] 5.3 In production the cron runs within 6 h, `reminder_runs` has a new row and a digest arrives
-- [ ] 5.4 Switching off the Resend key shows "e-mail nie wysłany" on the dashboard
+- [x] 5.3 In production the cron runs within 6 h, `reminder_runs` has a new row and a digest arrives
+- [x] 5.4 Switching off the Resend key shows "e-mail nie wysłany" on the dashboard

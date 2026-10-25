@@ -28,6 +28,7 @@ Pre-commit hooks (husky + lint-staged) are inactive in a fresh clone; run `npx h
 
 Astro 7 SSR (`output: "server"`) + React 19 islands, Tailwind 4, Supabase, shadcn/ui on Cloudflare Workers.
 
+- `src/worker.ts` is the Worker entrypoint (`wrangler.jsonc` `main`): the Astro `fetch` plus the cron that runs the deadline reminder job.
 - `src/pages/` routes and `api/` endpoints; `src/lib/` clients and helpers (business logic in `src/lib/services/`); shared types in `src/types.ts`.
 - Server code logs unexpected failures with `logError(event, details)` from `@/lib/log` (JSON lines for Cloudflare Workers Logs); never log emails, passwords or tokens.
 - shadcn components ("new-york") in `src/components/ui/`, added with `npx shadcn@latest add <name>`. Use Astro components unless the UI needs interactivity, then React.
