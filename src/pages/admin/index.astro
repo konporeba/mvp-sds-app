@@ -12,6 +12,7 @@ import {
 import AppShell from "@/components/AppShell.astro";
 import Layout from "@/layouts/Layout.astro";
 import { logError } from "@/lib/log";
+import { currentMonth, monthLabel } from "@/lib/attendance-months";
 import { facilityToday, romanWeek } from "@/lib/rotation";
 import { listGroups } from "@/lib/services/groups";
 import { getRotation } from "@/lib/services/rotation";
@@ -68,6 +69,8 @@ const [rooms, participants, caregivers, rotationResult, groupsResult, events] = 
 ]);
 const currentWeek = rotationResult?.ok ? rotationResult.data.currentWeek : null;
 
+// The attendance tile names the running month, e.g. "Październik".
+const [monthName] = monthLabel(currentMonth(facilityToday())).split(" ");
 const sections = [
   { href: "/admin/rooms", label: "Pokoje", note: "Pracownie i specjaliści", count: rooms, Icon: DoorOpen },
   {
@@ -102,7 +105,7 @@ const sections = [
     href: "/admin/attendance",
     label: "Frekwencja",
     note: "Dni obecności w miesiącu",
-    count: "—",
+    count: monthName.charAt(0).toLocaleUpperCase("pl") + monthName.slice(1),
     Icon: ClipboardCheck,
   },
   { href: "/admin/accounts", label: "Konta", note: "Pracownicy i ich pracownie", count: caregivers, Icon: UserCog },

@@ -1,7 +1,7 @@
 ---
 change_id: monthly-attendance-totals
 title: Monthly attendance totals
-status: implemented
+status: impl_reviewed
 created: 2026-10-25
 updated: 2026-10-25
 archived_at: null
