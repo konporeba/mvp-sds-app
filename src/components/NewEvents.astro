@@ -1,0 +1,61 @@
+---
+// The dashboard's calendar card: how many events are new since the user last opened the calendar,
+// and the next few events. Shown to everyone; a failed query passes empty lists and the card
+// still links to the calendar.
+import { BellRing, CalendarDays } from "lucide-react";
+import { eventWhen } from "@/lib/calendar";
+import { plural } from "@/lib/plural";
+import type { CalendarEvent } from "@/types";
+
+interface Props {
+  newEvents: CalendarEvent[];
+  upcoming: CalendarEvent[];
+}
+
+const { newEvents, upcoming } = Astro.props;
+const count = newEvents.length;
+---
+
+<section class="glass flex flex-col gap-3 rounded-3xl p-5" aria-labelledby="calendar-card-title">
+  <h2 id="calendar-card-title" class="flex items-center gap-2 text-lg font-bold">
+    <CalendarDays className="size-5 shrink-0" aria-hidden="true" />
+    Kalendarz
+  </h2>
+
+  {count > 0 && (
+    <p
+      role="status"
+      class="bg-accent text-accent-foreground flex items-start gap-2 rounded-md px-3.5 py-3 text-sm font-medium"
+    >
+      <BellRing className="mt-px size-4 shrink-0" aria-hidden="true" />
+      <span class="flex-1">
+        {count} {plural(count, "nowe wydarzenie", "nowe wydarzenia", "nowych wydarzeń")}:{" "}
+        {newEvents
+          .slice(0, 3)
+          .map((event) => event.title)
+          .join(", ")}
+        {count > 3 && "…"}
+      </span>
+    </p>
+  )}
+
+  {upcoming.length === 0 ? (
+    <p class="text-muted-foreground text-sm">Brak nadchodzących wydarzeń.</p>
+  ) : (
+    <ul class="flex flex-col gap-1.5">
+      {upcoming.map((event) => (
+        <li class="flex flex-col text-sm">
+          <span class="font-semibold">{event.title}</span>
+          <span class="text-muted-foreground text-xs">{eventWhen(event)}</span>
+        </li>
+      ))}
+    </ul>
+  )}
+
+  <a
+    href="/calendar"
+    class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+  >
+    Otwórz kalendarz
+  </a>
+</section>

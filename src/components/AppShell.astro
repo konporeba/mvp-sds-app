@@ -3,6 +3,7 @@
 // a glass bottom bar on phones and tablets. Only pages that exist get an item.
 import {
   CalendarRange,
+  CalendarDays,
   ClipboardCheck,
   Crown,
   DoorOpen,
@@ -12,6 +13,8 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
+import { listNewEvents } from "@/lib/services/calendar";
+import { createClient } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { ROLE_LABELS } from "@/types";
 
@@ -24,6 +27,12 @@ const { title, subtitle } = Astro.props;
 const { user, role } = Astro.locals;
 const { pathname } = Astro.url;
 
+// A dot on the calendar item while events announced since the user last opened it are waiting.
+// The admin wrote them, so there is nothing new for the admin; a failed query just hides the dot.
+const supabase = role === "caregiver" ? createClient(Astro.request.headers, Astro.cookies) : null;
+const newEvents = supabase ? await listNewEvents(supabase) : null;
+const hasNewEvents = newEvents?.ok === true && newEvents.data.length > 0;
+
 const items = [
   ...(role === "caregiver"
     ? [
@@ -32,6 +41,7 @@ const items = [
       ]
     : []),
   { href: "/dashboard", label: "Pulpit", Icon: LayoutDashboard },
+  ...(role === "caregiver" ? [{ href: "/calendar", label: "Kalendarz", Icon: CalendarDays, dot: hasNewEvents }] : []),
   ...(role === "admin"
     ? [
         { href: "/workshop", label: "Obecność", Icon: ClipboardCheck },
@@ -41,7 +51,7 @@ const items = [
         { href: "/admin/accounts", label: "Konta", Icon: UserCog },
       ]
     : []),
-].map((item) => ({ ...item, active: pathname === item.href || pathname.startsWith(`${item.href}/`) }));
+].map((item) => ({ dot: false, ...item, active: pathname === item.href || pathname.startsWith(`${item.href}/`) }));
 
 const sideLink =
   "flex min-h-11 items-center gap-2.5 rounded-sm px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
@@ -67,10 +77,12 @@ const barActive = "bg-grad font-semibold";
       <span class="text-muted-foreground px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase">
         Menu
       </span>
-      {items.map(({ href, label, Icon, active }) => (
+      {items.map(({ href, label, Icon, active, dot }) => (
         <a href={href} aria-current={active ? "page" : undefined} class:list={cn(sideLink, active && sideActive)}>
           <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
           {label}
+          {dot && <span class="bg-primary ml-auto size-2 rounded-full" aria-hidden="true" />}
+          {dot && <span class="sr-only">nowe wydarzenia</span>}
         </a>
       ))}
     </nav>
@@ -123,10 +135,16 @@ const barActive = "bg-grad font-semibold";
     aria-label="Menu główne"
     class="bg-glass-strong fixed inset-x-4 bottom-4 z-10 flex gap-1 rounded-[22px] border border-[var(--glass-border)] p-1.5 shadow-lg backdrop-blur-xl lg:hidden"
   >
-    {items.map(({ href, label, Icon, active }) => (
-      <a href={href} aria-current={active ? "page" : undefined} class:list={cn(barLink, active && barActive)}>
+    {items.map(({ href, label, Icon, active, dot }) => (
+      <a
+        href={href}
+        aria-current={active ? "page" : undefined}
+        class:list={cn(barLink, "relative", active && barActive)}
+      >
         <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
         {label}
+        {dot && <span class="bg-primary absolute top-1.5 right-3 size-2 rounded-full" aria-hidden="true" />}
+        {dot && <span class="sr-only">nowe wydarzenia</span>}
       </a>
     ))}
     <form method="POST" action="/api/auth/signout" class="flex flex-1">

@@ -2,10 +2,12 @@
 import { ArrowRight, CircleAlert, Settings } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import DeadlineReminders from "@/components/DeadlineReminders.astro";
+import NewEvents from "@/components/NewEvents.astro";
 import WeekReminder from "@/components/WeekReminder.astro";
 import Layout from "@/layouts/Layout.astro";
 import { plural } from "@/lib/plural";
-import { participantsWithoutWorkshop } from "@/lib/rotation";
+import { facilityToday, participantsWithoutWorkshop } from "@/lib/rotation";
+import { listNewEvents, listUpcoming } from "@/lib/services/calendar";
 import { listParticipants } from "@/lib/services/participants";
 import { getReminderHealth, listOpenReminders } from "@/lib/services/reminders";
 import { getRotation } from "@/lib/services/rotation";
@@ -28,6 +30,14 @@ const reminders = remindersResult?.ok ? remindersResult.data : [];
 const health = healthResult?.ok ? healthResult.data : null;
 const rotation = rotationResult?.ok ? rotationResult.data : null;
 
+// The calendar card is for everyone: what is new for this user and the next events.
+const calendarClient = createClient(Astro.request.headers, Astro.cookies);
+const [upcomingResult, newEventsResult] = calendarClient
+  ? await Promise.all([listUpcoming(calendarClient, facilityToday()), listNewEvents(calendarClient)])
+  : [null, null];
+const upcomingEvents = upcomingResult?.ok ? upcomingResult.data.slice(0, 3) : [];
+const newEvents = newEventsResult?.ok ? newEventsResult.data : [];
+
 // Participants no workshop list shows (so nobody can mark them) while the week is set.
 const week = rotation?.currentWeek ?? null;
 const withoutWorkshop =
@@ -48,6 +58,8 @@ const withoutWorkshop =
       </section>
 
       {role === "admin" && <DeadlineReminders reminders={reminders} health={health} />}
+
+      <NewEvents newEvents={newEvents} upcoming={upcomingEvents} />
 
       {rotation && <WeekReminder rotation={rotation} link />}
 

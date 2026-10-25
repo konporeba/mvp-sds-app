@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase";
 import { isUserRole } from "@/types";
 
 const WORKSHOP_PATH = "/workshop";
-const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/admin"];
+const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/calendar", "/admin"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
 // JSON endpoints for any signed-in user: they answer 401/403 as JSON instead of redirecting.
 const STAFF_API_ROUTES = ["/api/attendance", "/api/moves", "/api/locations"];

@@ -323,26 +323,26 @@ Additive only. Existing accounts have no `calendar_seen` row; their baseline is 
 
 #### Automated
 
-- [x] 3.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
+- [x] 3.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build` — 90c3537
 
 #### Manual
 
-- [x] 3.2 Creating an event emails other accounts and not the admin
-- [x] 3.3 A time change emails "zmieniono termin"; a title-only edit does not
-- [x] 3.4 A past date saves without notification; delete removes the event
-- [x] 3.5 With email broken the event saves, shows "e-mail nie wysłany", and resend works after the fix
+- [x] 3.2 Creating an event emails other accounts and not the admin — 90c3537
+- [x] 3.3 A time change emails "zmieniono termin"; a title-only edit does not — 90c3537
+- [x] 3.4 A past date saves without notification; delete removes the event — 90c3537
+- [x] 3.5 With email broken the event saves, shows "e-mail nie wysłany", and resend works after the fix — 90c3537
 
 ### Phase 4: User calendar, indicators and navigation
 
 #### Automated
 
-- [ ] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
+- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
 
 #### Manual
 
-- [ ] 4.2 A caregiver sees the dot and dashboard card; opening the calendar shows "Nowe" once and clears the dot
-- [ ] 4.3 The author never sees their own event as new; a new account starts with none marked new
-- [ ] 4.4 The calendar reads well on a phone and a tablet
+- [x] 4.2 A caregiver sees the dot and dashboard card; opening the calendar shows "Nowe" once and clears the dot
+- [x] 4.3 The author never sees their own event as new; a new account starts with none marked new
+- [x] 4.4 The calendar reads well on a phone and a tablet
 
 ### Phase 5: Smoke, docs and device check
 
