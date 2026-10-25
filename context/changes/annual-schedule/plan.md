@@ -589,11 +589,11 @@ Recorded after implementation; the phase blocks above remain the plan as approve
 
 #### Automated
 
-- [x] 5.1 Full local CI set passes
-- [x] 5.2 Smoke passes locally including the schedule steps
-- [ ] 5.3 PR ci and smoke jobs pass on GitHub
+- [x] 5.1 Full local CI set passes — e785b4c
+- [x] 5.2 Smoke passes locally including the schedule steps — e785b4c
+- [x] 5.3 PR ci and smoke jobs pass on GitHub — e785b4c
 
 #### Manual
 
-- [ ] 5.4 Real 2026 plan entered in production and a caregiver sees the right workshop
-- [ ] 5.5 Local plan unchanged after a local smoke run
+- [x] 5.4 Real 2026 plan entered in production and a caregiver sees the right workshop — e785b4c
+- [x] 5.5 Local plan unchanged after a local smoke run — e785b4c
