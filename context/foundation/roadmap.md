@@ -37,10 +37,10 @@ Natalia manages a day-support facility where participants move between workshops
 | S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | done        |
 | S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | done        |
 | S-06 | offline-safe-marks-and-moves | caregiver keeps marking and moving while offline; nothing is lost when the connection returns         | S-05          | FR-009, FR-010, NFR (offline)         | done        |
-| S-07 | deadline-reminders           | admin is reminded in the app and by email before decisions and plan evaluations fall due              | S-01, S-02    | FR-012, FR-013                        | proposed    |
-| S-08 | shared-calendar              | admin creates events; every user sees the calendar and is notified of new events                      | S-07          | FR-014, FR-015                        | proposed    |
-| S-09 | password-reset               | admin can reset a user's password and the new one is emailed                                          | S-02          | FR-002                                | proposed    |
-| S-10 | monthly-attendance-totals    | admin sees each participant's attended days per month                                                 | S-04          | FR-016                                | blocked     |
+| S-07 | deadline-reminders           | admin is reminded in the app and by email before decisions and plan evaluations fall due              | S-01, S-02    | FR-012, FR-013                        | done        |
+| S-08 | shared-calendar              | admin creates events; every user sees the calendar and is notified of new events                      | S-07          | FR-014, FR-015                        | done        |
+| S-09 | password-reset               | admin can reset a user's password and the new one is emailed                                          | S-02          | FR-002                                | done        |
+| S-10 | monthly-attendance-totals    | admin sees each participant's attended days per month                                                 | S-04          | FR-016                                | done        |
 
 ## Streams
 
@@ -189,7 +189,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - If a decision or evaluation date is entered less than a month before it falls due, is the one-month reminder sent immediately or skipped? — Owner: user (with Natalia). Block: no.
 - **Risk:** Introduces scheduled background work and in-app notifications; "zero renewals missed" means a reminder that silently fails to send is a product failure, so sends must be checkable.
-- **Status:** proposed
+- **Status:** done
 
 ### S-08: Shared calendar
 
@@ -202,7 +202,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Can the admin edit or delete events after creating them, and are users notified of those changes? — Owner: user. Block: no.
 - **Risk:** Sequenced after S-07 so it reuses the in-app and email notifications rather than inventing a second mechanism; it supports the secondary success criterion only.
-- **Status:** proposed
+- **Status:** done
 
 ### S-09: Password reset
 
@@ -214,7 +214,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Also the PRD's only answer to a lost phone or a departing caregiver, so a reset must end the user's existing sessions, not only change the password. Ended sessions come back from `getUser()` as 4xx `AuthApiError`s (`session_not_found`, `refresh_token_not_found`), which `src/middleware.ts` currently logs as `get_user_failed`; treat them as expected sign-outs and stop logging them (F-02 impl-review F5).
-- **Status:** proposed
+- **Status:** done
 
 ### S-10: Monthly attendance totals
 
@@ -227,7 +227,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - What is a participant's "own workshop"? See Open Roadmap Question 1. — Owner: user (with Natalia). Block: yes. **Answered (S-03):** the group's workshop in that week of the rotation. S-10 is unblocked once S-04 records the room each attendance mark is made in.
 - **Risk:** The total feeds reports checked against paper records, so the counting rule has to be defined before it is built; marks delivered late by S-06 must still count on the day they were recorded.
-- **Status:** blocked
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -274,3 +274,7 @@ The PRD has no open questions (all resolved during shaping on 2026-10-23).
 - **S-04: caregiver opens their workshop, sees the participants currently there with a count, and marks attendance for them.** — Archived 2026-10-25 → `context/archive/2026-10-25-workshop-attendance/`. Lesson: —.
 - **S-05: caregiver moves a participant to another room (e.g. "Psychologist"); the participant leaves the workshop list and appears in the new room for every user, including the all-participants overview, within 5 seconds.** — Archived 2026-10-25 → `context/archive/2026-10-25-live-participant-moves/`. Lesson: —.
 - **S-06: caregiver keeps marking attendance and moving participants while the connection drops; nothing is lost, and other users see the changes once the connection returns.** — Archived 2026-10-25 → `context/archive/2026-10-25-offline-safe-marks-and-moves/`. Lesson: —.
+- **S-07: admin is notified in the app and by email one month before a participant's decision expires or six-monthly plan evaluation is due, and again one week before if the date has not been renewed or updated; entering a new date restarts the reminders.** — Archived 2026-10-25 → `context/archive/2026-10-25-deadline-reminders/`. Lesson: —.
+- **S-08: admin can create calendar events; every user can view the shared calendar and is notified in the app and by email when a new event is added.** — Archived 2026-10-25 → `context/archive/2026-10-25-shared-calendar/`. Lesson: —.
+- **S-09: admin can reset any user's password, and the new password is sent to that user's chosen email.** — Archived 2026-10-25 → `context/archive/2026-10-25-password-reset/`. Lesson: —.
+- **S-10: admin sees the number of attended days per participant for each month, where a day counts only when the participant was marked present in their own workshop.** — Archived 2026-10-25 → `context/archive/2026-10-25-monthly-attendance-totals/`. Lesson: —.
