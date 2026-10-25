@@ -19,7 +19,7 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 
 ## Commands
 
-Scripts: @package.json. Before pushing, run the CI checks: `npm run lint`, `npx astro check`, `npm run build`, `npx supabase test db`. `npm run smoke` needs a running server (`BASE_URL`) plus `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase, and the server sending email to that stack's Mailpit (it reads the emailed password back). `npm run create-admin -- <email>` creates the single admin account.
+Scripts: @package.json. Before pushing, run the CI checks: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db`. `npm run smoke` needs a running server (`BASE_URL`) plus `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the same Supabase, and the server sending email to that stack's Mailpit (it reads the emailed password back). `npm run create-admin -- <email>` creates the single admin account.
 
 Pre-commit hooks (husky + lint-staged) are inactive in a fresh clone; run `npx husky` once.
 
@@ -36,7 +36,7 @@ Astro 7 SSR (`output: "server"`) + React 19 islands, Tailwind 4, Supabase, shadc
 
 ## Testing
 
-No unit test runner yet. RLS policies are tested with pgTAP in `supabase/tests/database/` (`npx supabase test db`); attendance rules are in `attendance_rls.test.sql`, move rules in `moves_rls.test.sql`. `npm run smoke` covers sign-in, the sign-up lock-down, the role guard, the attendance flow (`/api/attendance`) and the move flow (`/api/moves`, `/api/locations`) over HTTP, and asserts that a move reaches a Realtime subscriber in under 5 s, so the Supabase stack must run Realtime (CI does). The live screens use Realtime only as a signal to refetch.
+Pure logic is unit-tested with Vitest (`npm test`, files `src/**/*.test.ts`; `src/lib/location.test.ts` covers the location rule). RLS policies are tested with pgTAP in `supabase/tests/database/` (`npx supabase test db`); attendance rules are in `attendance_rls.test.sql`, move rules in `moves_rls.test.sql`. `npm run smoke` covers sign-in, the sign-up lock-down, the role guard, the attendance flow (`/api/attendance`) and the move flow (`/api/moves`, `/api/locations`) over HTTP, and asserts that a move reaches a Realtime subscriber in under 5 s, so the Supabase stack must run Realtime (CI does). The live screens use Realtime only as a signal to refetch.
 
 ## Commits & pull requests
 

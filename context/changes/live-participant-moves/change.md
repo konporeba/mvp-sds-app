@@ -1,7 +1,7 @@
 ---
 change_id: live-participant-moves
 title: Live participant moves
-status: implemented
+status: impl_reviewed
 created: 2026-10-25
 updated: 2026-10-25
 archived_at: null

@@ -515,6 +515,16 @@ Other changes:
 - `participants` and `rooms` gain restrict references, so deleting a participant or room with moves fails. The existing `23503` messages already explain that (archive instead).
 - Hosted Supabase has Realtime on by default; production needs no setting beyond the migration. The first production deploy should be checked on the facility tablets (F-02).
 
+## Implementation Addendum
+
+Deviations found in the implementation review, kept here so the plan matches the code:
+
+- **Browser client session.** The Realtime client keeps `persistSession` on (turning it off makes supabase-js ignore the cookie session) and sets only `autoRefreshToken: false`. The server still does all refreshing; the client reads the cookie's access token and passes it to the socket after each refetch.
+- **`LocationEntry.home`.** The overview entries carry the participant's own workshop, so "Wrócił" updates the row at once instead of waiting for the server.
+- **Phone width.** "Przenieś" and "Wrócił" are icon-only below the `sm` breakpoint (accessible label kept) so the row fits.
+- **Hidden tabs.** Realtime events do not trigger a refetch while the tab is hidden; the tab refetches when it becomes visible.
+- **Unit tests.** Vitest was added (`npm test`, run in CI) with `src/lib/location.test.ts` covering the location rule, replacing the plan's "no runner" assumption.
+
 ## References
 
 - Roadmap item: `context/foundation/roadmap.md` (S-05, S-06 notes)

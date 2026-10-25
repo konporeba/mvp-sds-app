@@ -80,6 +80,8 @@ export function useLiveSync<T>({ fetchUrl, realtime, onData, onUnauthorized }: O
     client.current = supabase;
     let debounce: ReturnType<typeof setTimeout> | undefined;
     const signal = () => {
+      // A hidden tab refetches when it becomes visible again; no need to spend data on it now.
+      if (document.hidden) return;
       clearTimeout(debounce);
       debounce = setTimeout(() => void refresh(), DEBOUNCE_MS);
     };
