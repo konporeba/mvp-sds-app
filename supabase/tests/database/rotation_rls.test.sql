@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(48);
+select plan(60);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -25,6 +25,8 @@ delete from public.rotation_weeks where number > 6;
 insert into public.rotation_weeks (number) select generate_series(1, 6) on conflict do nothing;
 alter table public.rotation_weeks enable trigger rotation_weeks_check;
 update public.rotation_state set current_week = null, set_at = null;
+-- …and from a known plan: one column with one cell (the local plan's are removed in this transaction).
+delete from public.rotation_workshops where true;
 
 insert into public.rooms (id, name, kind, archived_at) values
   ('30000000-0000-0000-0000-000000000001', 'Rotation Plastyczna', 'workshop', null),
@@ -36,6 +38,10 @@ insert into public.rooms (id, name, kind, archived_at) values
 insert into public.participant_groups (id, name) values
   ('40000000-0000-0000-0000-000000000001', 'Rot I A'),
   ('40000000-0000-0000-0000-000000000002', 'Rot I B');
+
+insert into public.rotation_workshops (room_id, position) values ('30000000-0000-0000-0000-000000000001', 1);
+insert into public.rotation_slots (week, room_id, group_id) values
+  (1, '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001');
 
 select ok((select relrowsecurity from pg_class where oid = 'public.participant_groups'::regclass), 'RLS is enabled on participant_groups');
 select ok((select relrowsecurity from pg_class where oid = 'public.rotation_weeks'::regclass), 'RLS is enabled on rotation_weeks');
@@ -60,6 +66,28 @@ select is(
 );
 
 select is((select count(*) from public.rotation_state), 1::bigint, 'caregiver reads the rotation state');
+select is((select count(*) from public.rotation_workshops), 1::bigint, 'caregiver reads the plan''s columns');
+select is((select count(*) from public.rotation_slots), 1::bigint, 'caregiver reads the plan''s cells');
+
+-- Granted operations without a caregiver policy match no rows.
+delete from public.rotation_weeks where number = 6;
+select is((select count(*) from public.rotation_weeks where number = 6), 1::bigint, 'caregiver cannot remove a week');
+
+update public.rotation_workshops set position = 7 where room_id = '30000000-0000-0000-0000-000000000001';
+select is(
+  (select position from public.rotation_workshops where room_id = '30000000-0000-0000-0000-000000000001'),
+  1::smallint,
+  'caregiver cannot reorder a column'
+);
+
+delete from public.rotation_workshops where room_id = '30000000-0000-0000-0000-000000000001';
+select is((select count(*) from public.rotation_workshops), 1::bigint, 'caregiver cannot remove a column');
+
+delete from public.rotation_slots where week = 1;
+select is((select count(*) from public.rotation_slots), 1::bigint, 'caregiver cannot remove a cell');
+
+update public.rotation_state set current_week = 1, set_at = now() where id;
+select is((select current_week from public.rotation_state), null::smallint, 'caregiver cannot update the state directly');
 
 select throws_ok(
   $$ insert into public.participant_groups (name) values ('Rot II A') $$,
@@ -121,6 +149,20 @@ select throws_ok($$ truncate public.rotation_weeks $$, '42501', null, 'caregiver
 select throws_ok($$ truncate public.rotation_workshops $$, '42501', null, 'caregiver cannot truncate rotation_workshops');
 select throws_ok($$ truncate public.rotation_slots $$, '42501', null, 'caregiver cannot truncate rotation_slots');
 select throws_ok($$ truncate public.rotation_state $$, '42501', null, 'caregiver cannot truncate rotation_state');
+
+-- As anon.
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+
+select throws_ok($$ select * from public.participant_groups $$, '42501', null, 'anon cannot read participant_groups');
+select throws_ok($$ select * from public.rotation_weeks $$, '42501', null, 'anon cannot read rotation_weeks');
+select throws_ok($$ select * from public.rotation_workshops $$, '42501', null, 'anon cannot read rotation_workshops');
+select throws_ok($$ select * from public.rotation_slots $$, '42501', null, 'anon cannot read rotation_slots');
+select throws_ok($$ select * from public.rotation_state $$, '42501', null, 'anon cannot read rotation_state');
+
+reset role;
+set local role authenticated;
 
 -- As the admin.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);

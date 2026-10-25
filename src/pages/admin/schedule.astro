@@ -60,7 +60,12 @@ const hint = "text-muted-foreground mb-4 text-sm";
             <p class:list={hint}>Ustaw w każdy poniedziałek, który tydzień rotacji właśnie trwa.</p>
             <div class="flex flex-col gap-3">
               <WeekReminder rotation={rotation} />
-              <form method="POST" action="/api/admin/schedule/week" class="flex flex-wrap items-end gap-2">
+              <form
+                method="POST"
+                action="/api/admin/schedule/week"
+                class="flex flex-wrap items-end gap-2"
+                data-submit-once
+              >
                 <label class="flex flex-col gap-1.5">
                   <span class="text-label text-[13px] font-semibold">Tydzień</span>
                   <select
@@ -109,7 +114,7 @@ const hint = "text-muted-foreground mb-4 text-sm";
               currentWeek={rotation.currentWeek}
             />
             <div class="border-border mt-4 flex flex-wrap gap-2 border-t pt-4">
-              <form method="POST" action="/api/admin/schedule/weeks-add">
+              <form method="POST" action="/api/admin/schedule/weeks-add" data-submit-once>
                 <button type="submit" class:list={secondaryButton} disabled={rotation.weeks.length >= 12}>
                   <CalendarPlus className="size-4" aria-hidden="true" />
                   Dodaj tydzień
@@ -119,6 +124,7 @@ const hint = "text-muted-foreground mb-4 text-sm";
                 <form
                   method="POST"
                   action="/api/admin/schedule/weeks-remove"
+                  data-submit-once
                   onsubmit={
                     lastWeekInUse
                       ? `return confirm('Usunąć tydzień ${romanWeek(lastWeek)}? Jego komórki w planie zostaną wyczyszczone${rotation.currentWeek === lastWeek ? ", a bieżący tydzień trzeba będzie ustawić ponownie" : ""}.')`
@@ -149,3 +155,23 @@ const hint = "text-muted-foreground mb-4 text-sm";
     </div>
   </AppShell>
 </Layout>
+
+<script>
+  // The plain forms here post once, like the React forms (useSubmitting): a second click on a
+  // slow connection would otherwise add two weeks. A submit the confirm dialog cancelled doesn't
+  // count, and the page coming back from the back/forward cache resets the guard.
+  const forms = document.querySelectorAll<HTMLFormElement>("form[data-submit-once]");
+  for (const form of forms) {
+    form.addEventListener("submit", (event) => {
+      if (event.defaultPrevented) return;
+      if (form.dataset.sent) {
+        event.preventDefault();
+        return;
+      }
+      form.dataset.sent = "1";
+    });
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) for (const form of forms) delete form.dataset.sent;
+  });
+</script>

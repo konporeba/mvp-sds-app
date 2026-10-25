@@ -7,6 +7,7 @@ import Layout from "@/layouts/Layout.astro";
 import { takeFlash } from "@/lib/flash";
 import { countGroupMembers, listGroups } from "@/lib/services/groups";
 import { createClient } from "@/lib/supabase";
+import type { GroupMembers } from "@/lib/services/groups";
 import type { ParticipantGroup } from "@/types";
 
 const flash = takeFlash(Astro.cookies);
@@ -19,16 +20,24 @@ const [groupsResult, countsResult] = supabase
   ? await Promise.all([listGroups(supabase), countGroupMembers(supabase)])
   : [null, null];
 const groups: ParticipantGroup[] = groupsResult?.ok ? groupsResult.data : [];
-const counts = countsResult?.ok ? countsResult.data : new Map<string, number>();
+const counts = countsResult?.ok ? countsResult.data : new Map<string, GroupMembers>();
 const loadError =
   (groupsResult && !groupsResult.ok ? groupsResult.message : null) ??
   (countsResult && !countsResult.ok ? countsResult.message : null) ??
   (supabase ? null : "Baza danych jest chwilowo niedostępna.");
 
 // A masculine personal noun: "1 uczestnik", otherwise "2 uczestników" (dwóch uczestników), "5 uczestników".
-function members(count: number) {
-  if (count === 0) return "brak uczestników";
-  return count === 1 ? "1 uczestnik" : `${count} uczestników`;
+// Archived members are shown too: they still keep the group from being deleted.
+function members({ active, archived }: GroupMembers) {
+  const current =
+    active === 0
+      ? archived
+        ? "brak aktywnych"
+        : "brak uczestników"
+      : active === 1
+        ? "1 uczestnik"
+        : `${active} uczestników`;
+  return archived ? `${current} · ${archived} w archiwum` : current;
 }
 
 const iconButton =
@@ -94,7 +103,9 @@ const iconButton =
                     <Check className="size-4" aria-hidden="true" />
                   </button>
                 </form>
-                <span class="text-muted-foreground w-28 text-xs">{members(counts.get(group.id) ?? 0)}</span>
+                <span class="text-muted-foreground w-28 text-xs">
+                  {members(counts.get(group.id) ?? { active: 0, archived: 0 })}
+                </span>
                 <form
                   method="POST"
                   action={`/api/admin/groups/${group.id}/delete`}

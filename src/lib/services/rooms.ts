@@ -7,7 +7,8 @@ const NOT_FOUND = "Nie znaleziono pokoju.";
 
 const ROOM_ERRORS = {
   "23505": "Pokój o tej nazwie już istnieje.",
-  "23503": "Nie można usunąć — pokój jest w użyciu. Zarchiwizuj go zamiast tego.",
+  "23503":
+    "Nie można usunąć — pokój jest w użyciu (w planie zajęć, u pracowników albo w historii). Zarchiwizuj go albo najpierw usuń z planu.",
   room_archive_in_rotation: "Ta pracownia jest w planie zajęć. Najpierw usuń ją z planu.",
   room_kind_in_rotation: "Ta pracownia jest w planie zajęć, więc nie może zostać pokojem specjalisty.",
   room_kind_assigned: "Ta pracownia jest przypisana pracownikom. Najpierw zmień ich pracownię.",

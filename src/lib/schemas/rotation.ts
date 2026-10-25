@@ -30,6 +30,8 @@ export const gridSchema = z.array(cellSchema);
 
 export const workshopsSchema = z
   .array(z.uuid("Wybierz pracownię z listy"))
+  // Empty would delete every column and, with them, every cell of the plan.
+  .min(1, "Wybierz co najmniej jedną pracownię")
   .refine((ids) => new Set(ids).size === ids.length, "Każda pracownia może być w planie tylko raz");
 
 /** Name of the plan form's cell field for a week and a workshop. */
