@@ -348,9 +348,9 @@ Additive only. Existing accounts have no `calendar_seen` row; their baseline is 
 
 #### Automated
 
-- [x] 5.1 All CI checks pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db`
-- [x] 5.2 Smoke passes: `npm run smoke`
+- [x] 5.1 All CI checks pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db` — d2edf91
+- [x] 5.2 Smoke passes: `npm run smoke` — d2edf91
 
 #### Manual
 
-- [x] 5.3 In production an event reaches a real caregiver inbox and the dot clears after opening the calendar
+- [x] 5.3 In production an event reaches a real caregiver inbox and the dot clears after opening the calendar — d2edf91
