@@ -294,6 +294,7 @@ Additive only. Existing accounts have no `calendar_seen` row; their baseline is 
 ## Addendum (implementation)
 
 - Phase 1 adds an `announce_kind` column (`'new'` or `'changed'`) set by the trigger together with `announced_at`. The resend route reads it instead of comparing `updated_at` with `created_at`, because recording the email outcome would otherwise make every event look edited.
+- The admin navigation does not get a "Kalendarz" item: the mobile bar already holds seven entries for the admin, so the calendar is reached from a tile on `/admin` (like Grupy). The staff navigation item is added in Phase 4.
 - `updated_at` moves only when title, date, times or note change, not when `notified_at` / `email_failed` are written.
 
 ## Progress
@@ -315,21 +316,21 @@ Additive only. Existing accounts have no `calendar_seen` row; their baseline is 
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Lint and types pass: `npm run lint`, `npx astro check`
+- [x] 2.1 Unit tests pass: `npm test` — 55bae14
+- [x] 2.2 Lint and types pass: `npm run lint`, `npx astro check` — 55bae14
 
 ### Phase 3: Admin screens
 
 #### Automated
 
-- [ ] 3.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
+- [x] 3.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
 
 #### Manual
 
-- [ ] 3.2 Creating an event emails other accounts and not the admin
-- [ ] 3.3 A time change emails "zmieniono termin"; a title-only edit does not
-- [ ] 3.4 A past date saves without notification; delete removes the event
-- [ ] 3.5 With email broken the event saves, shows "e-mail nie wysłany", and resend works after the fix
+- [x] 3.2 Creating an event emails other accounts and not the admin
+- [x] 3.3 A time change emails "zmieniono termin"; a title-only edit does not
+- [x] 3.4 A past date saves without notification; delete removes the event
+- [x] 3.5 With email broken the event saves, shows "e-mail nie wysłany", and resend works after the fix
 
 ### Phase 4: User calendar, indicators and navigation
 
