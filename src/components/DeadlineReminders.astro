@@ -1,0 +1,76 @@
+---
+// The admin's deadline reminders (S-07): decisions and plan evaluations that are close or past,
+// with a warning when an email did not go out or the checker has stopped running. A reminder
+// goes away by itself when the date is changed (or the participant is archived), so there is
+// nothing to dismiss.
+import { BellRing, CircleAlert } from "lucide-react";
+import { daysUntil, reminderLabel } from "@/lib/reminders";
+import { facilityToday } from "@/lib/rotation";
+import { cn } from "@/lib/utils";
+import type { OpenReminder, ReminderHealth } from "@/types";
+
+interface Props {
+  reminders: OpenReminder[];
+  health: ReminderHealth | null;
+}
+
+const { reminders, health } = Astro.props;
+const today = facilityToday();
+const warning =
+  "bg-warning-soft text-warning flex flex-wrap items-start gap-x-2 gap-y-1 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium";
+const unsent = reminders.filter((reminder) => reminder.emailedAt === null);
+const rows = reminders.map((reminder) => ({
+  reminder,
+  expired: daysUntil(reminder.dueDate, today) < 1,
+  label: reminderLabel(reminder.kind, reminder.dueDate, today),
+}));
+---
+
+{health?.stale && (
+  <p role="status" class:list={warning}>
+    <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
+    <span class="flex-1">
+      Sprawdzanie przypomnień nie działa{health.lastRunAt ? ` od ${health.lastRunAt.slice(0, 10)}` : ""}. Terminy
+      poniżej mogą być niepełne.
+    </span>
+  </p>
+)}
+
+{reminders.length > 0 && (
+  <section class="glass flex flex-col gap-3 rounded-3xl p-5" aria-labelledby="deadline-reminders-title">
+    <h2 id="deadline-reminders-title" class="flex items-center gap-2 text-lg font-bold">
+      <BellRing className="size-5 shrink-0" aria-hidden="true" />
+      Terminy do odnowienia
+    </h2>
+    {unsent.length > 0 && (
+      <p role="status" class:list={warning}>
+        <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
+        <span class="flex-1">
+          E-mail nie wysłany ({unsent.length}). Spróbujemy ponownie przy następnym sprawdzeniu.
+        </span>
+      </p>
+    )}
+    <ul class="flex flex-col gap-2">
+      {rows.map(({ reminder, expired, label }) => (
+        <li class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <a
+            href={`/admin/participants/${reminder.participantId}`}
+            class="focus-visible:ring-ring min-h-11 flex-1 content-center text-sm focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <span class="font-semibold underline-offset-2 hover:underline">
+              {reminder.firstName} {reminder.lastName}
+            </span>
+            <span class:list={cn("block", expired ? "text-warning font-medium" : "text-muted-foreground")}>
+              {label}
+            </span>
+          </a>
+          {reminder.emailedAt === null && (
+            <span class="text-warning text-xs font-medium">
+              e-mail nie wysłany{reminder.emailAttempts > 0 ? ` (próby: ${reminder.emailAttempts})` : ""}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

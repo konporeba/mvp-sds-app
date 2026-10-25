@@ -1,11 +1,13 @@
 ---
 import { ArrowRight, CircleAlert, Settings } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
+import DeadlineReminders from "@/components/DeadlineReminders.astro";
 import WeekReminder from "@/components/WeekReminder.astro";
 import Layout from "@/layouts/Layout.astro";
 import { plural } from "@/lib/plural";
 import { participantsWithoutWorkshop } from "@/lib/rotation";
 import { listParticipants } from "@/lib/services/participants";
+import { getReminderHealth, listOpenReminders } from "@/lib/services/reminders";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient } from "@/lib/supabase";
 import { ROLE_LABELS } from "@/types";
@@ -14,9 +16,16 @@ const { user, role } = Astro.locals;
 
 // Only the admin sets the rotation week, so only the admin is reminded.
 const supabase = role === "admin" ? createClient(Astro.request.headers, Astro.cookies) : null;
-const [rotationResult, participantsResult] = supabase
-  ? await Promise.all([getRotation(supabase), listParticipants(supabase, { archived: false })])
-  : [null, null];
+const [rotationResult, participantsResult, remindersResult, healthResult] = supabase
+  ? await Promise.all([
+      getRotation(supabase),
+      listParticipants(supabase, { archived: false }),
+      listOpenReminders(supabase),
+      getReminderHealth(supabase),
+    ])
+  : [null, null, null, null];
+const reminders = remindersResult?.ok ? remindersResult.data : [];
+const health = healthResult?.ok ? healthResult.data : null;
 const rotation = rotationResult?.ok ? rotationResult.data : null;
 
 // Participants no workshop list shows (so nobody can mark them) while the week is set.
@@ -37,6 +46,8 @@ const withoutWorkshop =
           {role && <span> · {ROLE_LABELS[role]}</span>}
         </p>
       </section>
+
+      {role === "admin" && <DeadlineReminders reminders={reminders} health={health} />}
 
       {rotation && <WeekReminder rotation={rotation} link />}
 

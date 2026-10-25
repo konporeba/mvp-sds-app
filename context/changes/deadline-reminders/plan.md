@@ -306,24 +306,24 @@ Additive only. Existing dates inside a window will produce reminders on the firs
 
 #### Automated
 
-- [x] 3.1 Build, lint, types and tests pass: `npm run build`, `npm run lint`, `npx astro check`, `npm test`
+- [x] 3.1 Build, lint, types and tests pass: `npm run build`, `npm run lint`, `npx astro check`, `npm test` — d0e1ce3
 
 #### Manual
 
-- [x] 3.2 `npm run preview` still serves pages and API routes
-- [x] 3.3 A scheduled invocation runs the job locally and a digest lands in Mailpit
+- [x] 3.2 `npm run preview` still serves pages and API routes — d0e1ce3
+- [x] 3.3 A scheduled invocation runs the job locally and a digest lands in Mailpit — d0e1ce3
 
 ### Phase 4: Dashboard card
 
 #### Automated
 
-- [ ] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
+- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
 
 #### Manual
 
-- [ ] 4.2 The card shows a date inside the window; changing the date or archiving clears it
-- [ ] 4.3 A broken email setting shows "e-mail nie wysłany" and clears after the fix
-- [ ] 4.4 Caregivers see no card
+- [x] 4.2 The card shows a date inside the window; changing the date or archiving clears it
+- [x] 4.3 A broken email setting shows "e-mail nie wysłany" and clears after the fix
+- [x] 4.4 Caregivers see no card
 
 ### Phase 5: Smoke, docs and production check
 
