@@ -543,31 +543,31 @@ Other changes:
 
 #### Automated
 
-- [x] 2.1 Lint passes
-- [x] 2.2 Type check passes
-- [x] 2.3 Build passes
-- [x] 2.4 Database tests still pass
+- [x] 2.1 Lint passes — 924f217
+- [x] 2.2 Type check passes — 924f217
+- [x] 2.3 Build passes — 924f217
+- [x] 2.4 Database tests still pass — 924f217
 
 #### Manual
 
-- [x] 2.5 Caregiver POST /api/moves and the attendance and locations GETs show and restore the move
-- [x] 2.6 Signed-out calls return 401 JSON
+- [x] 2.5 Caregiver POST /api/moves and the attendance and locations GETs show and restore the move — 924f217
+- [x] 2.6 Signed-out calls return 401 JSON — 924f217
 
 ### Phase 3: Live sync
 
 #### Automated
 
-- [ ] 3.1 Lint passes
-- [ ] 3.2 Type check passes
-- [ ] 3.3 Build passes
-- [ ] 3.4 Existing smoke still passes
+- [x] 3.1 Lint passes
+- [x] 3.2 Type check passes
+- [x] 3.3 Build passes
+- [x] 3.4 Existing smoke still passes
 
 #### Manual
 
-- [ ] 3.5 A mark shows in a second browser within 5 s over a WebSocket with no 10 s polling
-- [ ] 3.6 Blocking the socket falls back to the 30 s poll and the stale banner appears after 60 s
-- [ ] 3.7 Events keep arriving after the first JWT expires and the user stays signed in
-- [ ] 3.8 A hidden tab stops requests and returning refetches at once
+- [x] 3.5 A mark shows in a second browser within 5 s over a WebSocket with no 10 s polling
+- [x] 3.6 Blocking the socket falls back to the 30 s poll and the stale banner appears after 60 s
+- [x] 3.7 Events keep arriving after the first JWT expires and the user stays signed in
+- [x] 3.8 A hidden tab stops requests and returning refetches at once
 
 ### Phase 4: Moving from the workshop list
 

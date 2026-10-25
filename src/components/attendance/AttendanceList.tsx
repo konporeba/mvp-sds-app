@@ -1,12 +1,20 @@
 import { Check, CircleAlert, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { useAttendancePolling } from "@/components/hooks/useAttendancePolling";
+import { useLiveSync } from "@/components/hooks/useLiveSync";
 import { plural } from "@/lib/plural";
 import { cn } from "@/lib/utils";
-import type { AttendanceMark, AttendanceStatus, WorkshopAttendance, WorkshopParticipant } from "@/types";
+import type {
+  AttendanceMark,
+  AttendanceStatus,
+  RealtimeConfig,
+  WorkshopAttendance,
+  WorkshopParticipant,
+} from "@/types";
 
 interface Props {
   initial: WorkshopAttendance;
+  /** From the page; null falls back to polling. */
+  realtime?: RealtimeConfig | null;
   /** The workshop switcher (server-rendered), shown inside the hero. */
   switcher?: ReactNode;
 }
@@ -32,7 +40,7 @@ function subtitle(mark: AttendanceMark | null) {
 const toggleBase =
   "flex h-11 w-11 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60";
 
-export default function AttendanceList({ initial, switcher }: Props) {
+export default function AttendanceList({ initial, realtime = null, switcher }: Props) {
   const [data, setData] = useState(initial);
   const [pending, setPending] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -41,8 +49,9 @@ export default function AttendanceList({ initial, switcher }: Props) {
   const lastWriteAt = useRef(0);
   const pendingRef = useRef<string[]>([]);
 
-  const refresh = useAttendancePolling({
-    roomId: initial.room.id,
+  const { refresh, stale } = useLiveSync<WorkshopAttendance>({
+    fetchUrl: `/api/attendance?roomId=${encodeURIComponent(initial.room.id)}`,
+    realtime,
     onData: (fresh, startedAt) => {
       if (startedAt < lastWriteAt.current) return;
       setExpired(false);
@@ -155,6 +164,14 @@ export default function AttendanceList({ initial, switcher }: Props) {
         </div>
       </section>
 
+      {stale && (
+        <p
+          role="status"
+          className="bg-warning-soft text-warning rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
+        >
+          Brak połączenia — dane mogą być nieaktualne.
+        </p>
+      )}
       {expired && (
         <p
           role="alert"

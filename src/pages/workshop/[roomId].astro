@@ -9,7 +9,7 @@ import { formatLongDay } from "@/lib/dates";
 import { idSchema } from "@/lib/schemas/id";
 import { getWorkshopAttendance, listWorkshops } from "@/lib/services/attendance";
 import { getRotation } from "@/lib/services/rotation";
-import { createClient } from "@/lib/supabase";
+import { createClient, getRealtimeConfig } from "@/lib/supabase";
 
 // The attendance screen for one workshop: who is here this rotation week, and today's marks.
 const parsed = idSchema.safeParse(Astro.params.roomId);
@@ -45,7 +45,7 @@ const rooms = workshops?.ok ? workshops.data : [];
     {data && (
       <div class="flex max-w-2xl flex-col gap-4">
         {rotation?.ok && <WeekReminder rotation={rotation.data} audience="staff" />}
-        <AttendanceList client:load initial={data}>
+        <AttendanceList client:load initial={data} realtime={getRealtimeConfig()}>
           <WorkshopSwitcher slot="switcher" current={roomId} workshops={rooms} />
         </AttendanceList>
       </div>

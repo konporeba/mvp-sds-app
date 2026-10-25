@@ -180,3 +180,9 @@ export interface LiveLocations {
   rooms: PickerRoom[];
   participants: LocationEntry[];
 }
+
+/** Handed from a page to a live island so it can open a Realtime socket. */
+export interface RealtimeConfig {
+  url: string;
+  key: string;
+}
