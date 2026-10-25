@@ -569,6 +569,67 @@ async function moveSteps(admin, caregiver, caregiverUser, { roomA, roomB, partic
     label: "200 with away cleared",
   });
 
+  // Taps replayed from the offline queue: retried, late and out of order.
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const clientId = randomUUID();
+  const replayed = () =>
+    caregiver("/api/moves", {
+      method: "POST",
+      json: { participantId, roomId: specialist.id, clientId, tappedAt: ago(0) },
+    });
+  const first = await step("a queued move is accepted", replayed, { status: 200, check: (r) => Boolean(r.data?.move) });
+  await step("the same queued move sent again returns the stored move", replayed, {
+    status: 200,
+    check: (r) => r.data?.move?.movedAt === first.data?.move?.movedAt,
+    label: "200 with the original movedAt",
+  });
+  await step(
+    "the retried move is stored once",
+    () => supabaseRequest(`/rest/v1/participant_moves?client_id=eq.${clientId}&select=id`),
+    { status: 200, check: (r) => r.data?.length === 1, label: "200 with one row" },
+  );
+  await step(
+    "a move tapped earlier than the newest one does not override it",
+    () => caregiver("/api/moves", { method: "POST", json: { participantId, roomId: roomB.id, tappedAt: ago(30) } }),
+    { status: 200 },
+  );
+  await step("the participant is still at the specialist", () => caregiver("/api/locations"), {
+    status: 200,
+    check: (r) => entryIn(r)?.location.roomId === specialist.id,
+    label: "200 still at the specialist",
+  });
+  await step("caregiver brings the participant back again", () => move(caregiver, null), { status: 200 });
+  const markAt = (status, minutes) =>
+    caregiver("/api/attendance", {
+      method: "POST",
+      json: { participantId, roomId: roomA.id, status, tappedAt: ago(minutes) },
+    });
+  await step("a queued mark is accepted", () => markAt("present", 5), { status: 200 });
+  await step("a mark tapped earlier is ignored", () => markAt("absent", 20), {
+    status: 200,
+    check: (r) => r.data?.mark?.status !== "absent" || r.data?.mark === null,
+    label: "200 without overwriting",
+  });
+  await step("the newer mark stands", () => attendanceOf(roomA.id), {
+    status: 200,
+    check: (r) => rowIn(r)?.mark?.status === "present",
+    label: "200 with a present mark",
+  });
+  await step("a clear tapped earlier does not delete the newer mark", () => markAt(null, 20), { status: 200 });
+  await step("the mark survives the older clear", () => attendanceOf(roomA.id), {
+    status: 200,
+    check: (r) => rowIn(r)?.mark?.status === "present",
+    label: "200 with a present mark",
+  });
+  await step("a later clear removes the mark", () => markAt(null, 1), { status: 200 });
+  await step(
+    "a move tapped beyond the window is refused",
+    () =>
+      caregiver("/api/moves", { method: "POST", json: { participantId, roomId: null, tappedAt: ago(5 * 24 * 60) } }),
+    { status: 422 },
+  );
+  await step("a mark tapped beyond the window is refused", () => markAt("present", 5 * 24 * 60), { status: 422 });
+
   await step(
     "an archived specialist room is refused",
     async () => {

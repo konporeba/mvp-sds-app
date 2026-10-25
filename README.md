@@ -261,6 +261,16 @@ CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler rollback
 
 This rolls back **code only**. Migrations already applied stay in place; fix a bad migration forward with a new one.
 
+## Offline use
+
+A caregiver can keep marking attendance and moving participants without a connection. Each tap is stored on the device (IndexedDB) with its tap time and sent in order when the connection returns; the screen shows how many changes are waiting and lists the ones the server refused ("Nie zapisano"). A service worker (`public/sw.js`) opens `/workshop/<id>` and `/participants` offline after one online visit and is only registered in production builds (`npm run build && npm run preview`). Signing out clears the cached pages and lists but keeps the queue. Taps older than 3 days are refused; the newest tap time wins when devices disagree. Changes only send while the app is open (iOS has no background sync).
+
+Device checklist (iOS and Android tablets, production):
+
+1. Open a workshop and `/participants` online, switch on airplane mode, mark and move a few participants, close the browser, reopen it: the changes are still marked as waiting.
+2. Switch airplane mode off: the banner reads "Wszystko zapisane" and a second device shows the changes.
+3. Set the tablet clock one hour off, move a participant: ordering against another device stays sensible. Set it a day ahead: the tap is stored with the server's time, not the future.
+
 ## Smoke test
 
 `scripts/smoke.mjs` is a dependency-free Node script that checks over HTTP that sign-up is gone (app routes and Supabase itself), sign-in validates input, caregivers land on `/workshop` and are kept out of `/admin`, the admin manages rooms, participants, caregiver accounts and the rotation plan, a caregiver sees each participant's workshop for the week, and an account without a profile is signed out. The schedule steps append their own workshops to an existing plan and remove them again, restoring the current week. The account steps create a caregiver through the app, read the emailed password from Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) and sign in with it, so the server must send its email there (`EMAIL_TRANSPORT=mailpit` in `.dev.vars`). Run it against the dev server or the production preview:
