@@ -564,10 +564,17 @@ async function realtimeMoveLatency(email, trigger) {
     // Events from earlier moves can still be in flight; only the one caused by `trigger` counts.
     let armed = false;
     const event = new Promise((resolve) => (resolveEvent = resolve));
+    // Realtime reports "Subscribed to PostgreSQL" once the change stream itself is active, which on a
+    // cold service takes seconds; "SUBSCRIBED" only says the channel joined.
+    let streamReady;
+    const ready = new Promise((resolve) => (streamReady = resolve));
     const channel = client
       .channel(`smoke-${runId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "participant_moves" }, () => {
         if (armed) resolveEvent(Date.now());
+      })
+      .on("system", {}, (payload) => {
+        if (payload.extension === "postgres_changes" && payload.status === "ok") streamReady(true);
       });
     const opened = new Promise((resolve) => {
       channel.subscribe((status) => {
@@ -576,8 +583,9 @@ async function realtimeMoveLatency(email, trigger) {
     });
     const subscribed = await Promise.race([opened, sleep(10_000, false, { ref: false })]);
     if (!subscribed) return { subscribed: false, ms: null };
-    // The change stream becomes active a moment after the channel reports subscribed.
-    await sleep(500);
+    // If the message never comes, stop waiting after 15 s and let the latency check below report the failure.
+    await Promise.race([ready, sleep(15_000, false, { ref: false })]);
+    await sleep(200);
     armed = true;
     const startedAt = Date.now();
     await trigger();
