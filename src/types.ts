@@ -46,6 +46,30 @@ export interface ParticipantDeadlines {
   planEvaluationDue: string | null;
 }
 
+export type ReminderKind = "decision" | "plan_evaluation";
+export type ReminderStage = "month" | "week";
+
+/** A reminder about a participant's current decision end or plan evaluation date (admin only). */
+export interface OpenReminder {
+  id: number;
+  participantId: string;
+  firstName: string;
+  lastName: string;
+  kind: ReminderKind;
+  stage: ReminderStage;
+  /** The deadline the reminder is about, YYYY-MM-DD. */
+  dueDate: string;
+  emailedAt: string | null;
+  emailAttempts: number;
+  lastError: string | null;
+}
+
+/** The latest run of the reminder job; `stale` when none finished recently. */
+export interface ReminderHealth {
+  lastRunAt: string | null;
+  stale: boolean;
+}
+
 export interface Participant {
   id: string;
   firstName: string;

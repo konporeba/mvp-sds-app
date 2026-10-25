@@ -288,19 +288,19 @@ Additive only. Existing dates inside a window will produce reminders on the firs
 
 #### Automated
 
-- [x] 1.1 Migration applies on a fresh reset: `npx supabase db reset`
-- [x] 1.2 Database tests pass: `npx supabase test db`
+- [x] 1.1 Migration applies on a fresh reset: `npx supabase db reset` — 109b370
+- [x] 1.2 Database tests pass: `npx supabase test db` — 109b370
 
 #### Manual
 
-- [x] 1.3 Migration only adds (no drop/rename or changed existing policy)
+- [x] 1.3 Migration only adds (no drop/rename or changed existing policy) — 109b370
 
 ### Phase 2: Reminder logic and job module
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npm test`
-- [ ] 2.2 Lint and types pass: `npm run lint`, `npx astro check`
+- [x] 2.1 Unit tests pass: `npm test`
+- [x] 2.2 Lint and types pass: `npm run lint`, `npx astro check`
 
 ### Phase 3: Worker cron wiring
 
