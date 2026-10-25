@@ -557,33 +557,33 @@ Other changes:
 
 #### Automated
 
-- [x] 3.1 Lint passes
-- [x] 3.2 Type check passes
-- [x] 3.3 Build passes
-- [x] 3.4 Existing smoke still passes
+- [x] 3.1 Lint passes — 4e2e763
+- [x] 3.2 Type check passes — 4e2e763
+- [x] 3.3 Build passes — 4e2e763
+- [x] 3.4 Existing smoke still passes — 4e2e763
 
 #### Manual
 
-- [x] 3.5 A mark shows in a second browser within 5 s over a WebSocket with no 10 s polling
-- [x] 3.6 Blocking the socket falls back to the 30 s poll and the stale banner appears after 60 s
-- [x] 3.7 Events keep arriving after the first JWT expires and the user stays signed in
-- [x] 3.8 A hidden tab stops requests and returning refetches at once
+- [x] 3.5 A mark shows in a second browser within 5 s over a WebSocket with no 10 s polling — 4e2e763
+- [x] 3.6 Blocking the socket falls back to the 30 s poll and the stale banner appears after 60 s — 4e2e763
+- [x] 3.7 Events keep arriving after the first JWT expires and the user stays signed in — 4e2e763
+- [x] 3.8 A hidden tab stops requests and returning refetches at once — 4e2e763
 
 ### Phase 4: Moving from the workshop list
 
 #### Automated
 
-- [ ] 4.1 Lint passes
-- [ ] 4.2 Type check passes
-- [ ] 4.3 Build passes
+- [x] 4.1 Lint passes
+- [x] 4.2 Type check passes
+- [x] 4.3 Build passes
 
 #### Manual
 
-- [ ] 4.4 A move takes two taps, the row greys with the chip and the counts follow; Wrócił restores it in one tap
-- [ ] 4.5 A second browser sees the move within 5 s
-- [ ] 4.6 An absent participant has no Przenieś
-- [ ] 4.7 Moving into another workshop shows a read-only visitor there and own-workshop marking still works
-- [ ] 4.8 Light and dark mode match the canvas board with 44 px targets
+- [x] 4.4 A move takes two taps, the row greys with the chip and the counts follow; Wrócił restores it in one tap
+- [x] 4.5 A second browser sees the move within 5 s
+- [x] 4.6 An absent participant has no Przenieś
+- [x] 4.7 Moving into another workshop shows a read-only visitor there and own-workshop marking still works
+- [x] 4.8 Light and dark mode match the canvas board with 44 px targets
 
 ### Phase 5: Live overview
 

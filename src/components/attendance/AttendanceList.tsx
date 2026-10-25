@@ -1,14 +1,18 @@
 import { Check, CircleAlert, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
+import MoveActions from "@/components/attendance/MoveActions";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
 import { plural } from "@/lib/plural";
 import { cn } from "@/lib/utils";
 import type {
   AttendanceMark,
   AttendanceStatus,
+  AwayInfo,
+  ParticipantMove,
   RealtimeConfig,
   WorkshopAttendance,
   WorkshopParticipant,
+  WorkshopVisitor,
 } from "@/types";
 
 interface Props {
@@ -26,15 +30,28 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 const NETWORK_ERROR = "Brak połączenia — nie zapisano. Spróbuj ponownie.";
 
-function initials(p: WorkshopParticipant) {
+/** Absent beats away beats present beats unmarked (see src/lib/location.ts). */
+function stateOf(p: WorkshopParticipant) {
+  if (p.mark?.status === "absent") return "absent";
+  if (p.away) return "away";
+  return p.mark?.status === "present" ? "present" : "unmarked";
+}
+
+function initials(p: { firstName: string; lastName: string }) {
   return `${p.firstName.charAt(0)}${p.lastName.charAt(0)}`.toLocaleUpperCase("pl");
 }
 
-function subtitle(mark: AttendanceMark | null) {
-  if (!mark) return { text: "Do sprawdzenia", tone: "text-warning" };
-  if (mark.status === "present")
-    return { text: `Obecny · od ${time.format(new Date(mark.markedAt))}`, tone: "text-success" };
-  return { text: "Nieobecny dziś", tone: "text-muted-foreground" };
+function awayText(away: AwayInfo) {
+  return away.roomKind === "specialist" ? `u specjalisty · ${away.roomName}` : `w: ${away.roomName}`;
+}
+
+function subtitle(p: WorkshopParticipant) {
+  const state = stateOf(p);
+  if (state === "away" && p.away) return { text: awayText(p.away), tone: "text-muted-foreground" };
+  if (state === "absent") return { text: "Nieobecny dziś", tone: "text-muted-foreground" };
+  if (state === "present" && p.mark)
+    return { text: `Obecny · od ${time.format(new Date(p.mark.markedAt))}`, tone: "text-success" };
+  return { text: "Do sprawdzenia", tone: "text-warning" };
 }
 
 const toggleBase =
@@ -61,6 +78,10 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
         participants: fresh.participants.map((p) =>
           pendingRef.current.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
         ),
+        visitors: [
+          ...fresh.visitors.filter((v) => !pendingRef.current.includes(v.id)),
+          ...current.visitors.filter((v) => pendingRef.current.includes(v.id)),
+        ],
       }));
     },
     onUnauthorized: () => {
@@ -83,7 +104,7 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
   // The one place a mark leaves the device; the offline queue (S-06) goes behind it.
   async function send(participant: WorkshopParticipant, status: AttendanceStatus | null) {
     const previous = participant.mark;
-    let stale = false;
+    let needsRefresh = false;
     setError(null);
     setPendingIds([...pendingRef.current, participant.id]);
     setMark(participant.id, status ? { status, markedAt: new Date().toISOString() } : null);
@@ -102,7 +123,7 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
       if (!response.ok) {
         setMark(participant.id, previous);
         setError(body?.error ?? "Nie udało się zapisać. Spróbuj ponownie.");
-        stale = response.status === 409;
+        needsRefresh = response.status === 409;
         return;
       }
       setMark(participant.id, body?.mark ?? null);
@@ -113,15 +134,70 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
       lastWriteAt.current = Date.now();
       setPendingIds(pendingRef.current.filter((id) => id !== participant.id));
       // After lastWriteAt is set, so the guard in onData does not discard this refresh.
-      if (stale) void refresh();
+      if (needsRefresh) void refresh();
     }
   }
 
+  // The other place a change leaves the device; the offline queue (S-06) goes behind it too.
+  async function sendMove(person: { id: string }, roomId: string | null) {
+    const previousAway = data.participants.find((p) => p.id === person.id)?.away ?? null;
+    const previousVisitor = data.visitors.find((v) => v.id === person.id) ?? null;
+    const room = roomId ? data.rooms.find((r) => r.id === roomId) : undefined;
+    const away: AwayInfo | null =
+      room && room.id !== initial.room.id
+        ? { roomId: room.id, roomName: room.name, roomKind: room.kind, movedAt: new Date().toISOString() }
+        : null;
+    let needsRefresh = false;
+    setError(null);
+    setPendingIds([...pendingRef.current, person.id]);
+    setAway(person.id, away, null);
+    try {
+      const response = await fetch("/api/moves", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participantId: person.id, roomId }),
+      });
+      if (response.status === 401) {
+        setExpired(true);
+        setAway(person.id, previousAway, previousVisitor);
+        return;
+      }
+      const body = (await response.json().catch(() => null)) as { move?: ParticipantMove; error?: string } | null;
+      if (!response.ok) {
+        setAway(person.id, previousAway, previousVisitor);
+        setError(body?.error ?? "Nie udało się zapisać. Spróbuj ponownie.");
+        needsRefresh = response.status === 404 || response.status === 422;
+        return;
+      }
+      // The server's time replaces the optimistic one.
+      if (away && body?.move) setAway(person.id, { ...away, movedAt: body.move.movedAt }, null);
+    } catch {
+      setAway(person.id, previousAway, previousVisitor);
+      setError(NETWORK_ERROR);
+    } finally {
+      lastWriteAt.current = Date.now();
+      setPendingIds(pendingRef.current.filter((id) => id !== person.id));
+      if (needsRefresh) void refresh();
+    }
+  }
+
+  function setAway(participantId: string, away: AwayInfo | null, visitor: WorkshopVisitor | null) {
+    setData((current) => ({
+      ...current,
+      participants: current.participants.map((p) => (p.id === participantId ? { ...p, away } : p)),
+      visitors: [...current.visitors.filter((v) => v.id !== participantId), ...(visitor ? [visitor] : [])],
+    }));
+  }
+
   const listed = data.participants.length;
-  const present = data.participants.filter((p) => p.mark?.status === "present").length;
-  const absent = data.participants.filter((p) => p.mark?.status === "absent").length;
-  const unmarked = listed - present - absent;
-  const filled = listed === 0 ? 0 : (CIRCUMFERENCE * present) / listed;
+  const states = data.participants.map(stateOf);
+  const count = (state: string) => states.filter((s) => s === state).length;
+  const present = count("present");
+  const absent = count("absent");
+  const awayCount = count("away");
+  const unmarked = count("unmarked");
+  const here = listed - awayCount;
+  const filled = here === 0 ? 0 : (CIRCUMFERENCE * present) / here;
 
   const emptyText =
     data.week === null
@@ -148,7 +224,7 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
             </svg>
             <div className="font-display absolute inset-0 flex items-center justify-center text-[22px] leading-none font-bold tabular-nums">
               {present}
-              <span className="text-[13px] font-semibold opacity-70">/{listed}</span>
+              <span className="text-[13px] font-semibold opacity-70">/{here}</span>
             </div>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -158,6 +234,7 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
               <span className="rounded-full bg-white/15 px-2 py-0.5">
                 {absent} {plural(absent, "nieobecny", "nieobecnych", "nieobecnych")}
               </span>
+              <span className="rounded-full bg-white/15 px-2 py-0.5">{awayCount} u specjalisty</span>
               <span className="rounded-full bg-amber-200/30 px-2 py-0.5">{unmarked} do sprawdzenia</span>
             </div>
           </div>
@@ -208,16 +285,18 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
       ) : (
         <ul className="flex flex-col gap-2">
           {data.participants.map((p) => {
-            const sub = subtitle(p.mark);
+            const sub = subtitle(p);
             const busy = pending.includes(p.id);
+            const state = stateOf(p);
             const isPresent = p.mark?.status === "present";
             const isAbsent = p.mark?.status === "absent";
+            const isAway = state === "away";
             return (
               <li key={p.id} className="glass flex items-center gap-3 rounded-xl py-2 pr-2 pl-2.5">
                 <span
                   className={cn(
                     "bg-grad flex size-[38px] shrink-0 items-center justify-center rounded-[12px] text-[13px] font-semibold",
-                    isAbsent && "opacity-50",
+                    (isAbsent || isAway) && "opacity-50",
                   )}
                   aria-hidden="true"
                 >
@@ -232,12 +311,20 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
                     {sub.text}
                   </span>
                 </span>
+                <MoveActions
+                  name={`${p.firstName} ${p.lastName}`}
+                  mode={state === "absent" ? "none" : isAway ? "return" : "move"}
+                  rooms={data.rooms}
+                  currentRoomId={p.away?.roomId ?? initial.room.id}
+                  disabled={busy}
+                  onMove={(roomId) => void sendMove(p, roomId)}
+                />
                 <div className="bg-muted flex gap-0.5 rounded-[14px] p-[3px]">
                   <button
                     type="button"
                     aria-label={`Obecny: ${p.firstName} ${p.lastName}`}
                     aria-pressed={isPresent}
-                    disabled={busy}
+                    disabled={busy || isAway}
                     onClick={() => void send(p, isPresent ? null : "present")}
                     className={cn(toggleBase, isPresent ? "bg-grad" : "text-muted-foreground")}
                   >
@@ -247,7 +334,7 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
                     type="button"
                     aria-label={`Nieobecny: ${p.firstName} ${p.lastName}`}
                     aria-pressed={isAbsent}
-                    disabled={busy}
+                    disabled={busy || isAway}
                     onClick={() => void send(p, isAbsent ? null : "absent")}
                     className={cn(toggleBase, isAbsent ? "bg-foreground text-background" : "text-muted-foreground")}
                   >
@@ -258,6 +345,42 @@ export default function AttendanceList({ initial, realtime = null, switcher }: P
             );
           })}
         </ul>
+      )}
+
+      {data.visitors.length > 0 && (
+        <>
+          <h2 className="text-muted-foreground px-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            Goście · {data.visitors.length}
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {data.visitors.map((v) => (
+              <li key={v.id} className="glass flex items-center gap-3 rounded-xl py-2 pr-2 pl-2.5">
+                <span
+                  className="bg-grad flex size-[38px] shrink-0 items-center justify-center rounded-[12px] text-[13px] font-semibold"
+                  aria-hidden="true"
+                >
+                  {initials(v)}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-[14.5px] font-semibold">
+                    {v.firstName} {v.lastName}
+                  </span>
+                  <span className="text-muted-foreground text-xs">
+                    W tej pracowni od {time.format(new Date(v.movedAt))}
+                  </span>
+                </span>
+                <MoveActions
+                  name={`${v.firstName} ${v.lastName}`}
+                  mode="return"
+                  rooms={data.rooms}
+                  currentRoomId={initial.room.id}
+                  disabled={pending.includes(v.id)}
+                  onMove={(roomId) => void sendMove(v, roomId)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
