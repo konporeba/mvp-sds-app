@@ -36,7 +36,7 @@ Natalia manages a day-support facility where participants move between workshops
 | S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | done        |
 | S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | done        |
 | S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | done        |
-| S-06 | offline-safe-marks-and-moves | caregiver keeps marking and moving while offline; nothing is lost when the connection returns         | S-05          | FR-009, FR-010, NFR (offline)         | proposed    |
+| S-06 | offline-safe-marks-and-moves | caregiver keeps marking and moving while offline; nothing is lost when the connection returns         | S-05          | FR-009, FR-010, NFR (offline)         | done        |
 | S-07 | deadline-reminders           | admin is reminded in the app and by email before decisions and plan evaluations fall due              | S-01, S-02    | FR-012, FR-013                        | proposed    |
 | S-08 | shared-calendar              | admin creates events; every user sees the calendar and is notified of new events                      | S-07          | FR-014, FR-015                        | proposed    |
 | S-09 | password-reset               | admin can reset a user's password and the new one is emailed                                          | S-02          | FR-002                                | proposed    |
@@ -176,7 +176,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - When two caregivers record conflicting moves for the same participant while offline, which counts as "the latest move" — the time it was recorded on the device or the time it reached the server? — Owner: user. Block: no.
 - **Risk:** The hardest technical promise in the PRD and a hard product rule; placed straight after the north star because `quality` is the goal and the facility's mobile connection is known to be unstable.
-- **Status:** proposed
+- **Status:** done
 
 ### S-07: Decision and plan-evaluation reminders
 
@@ -273,3 +273,4 @@ The PRD has no open questions (all resolved during shaping on 2026-10-23).
 - **S-03: admin can build each participant's annual schedule (which activity and room at which time of day), and any user can open a participant and see their individual schedule.** — Archived 2026-10-25 → `context/archive/2026-10-24-annual-schedule/`. Lesson: —.
 - **S-04: caregiver opens their workshop, sees the participants currently there with a count, and marks attendance for them.** — Archived 2026-10-25 → `context/archive/2026-10-25-workshop-attendance/`. Lesson: —.
 - **S-05: caregiver moves a participant to another room (e.g. "Psychologist"); the participant leaves the workshop list and appears in the new room for every user, including the all-participants overview, within 5 seconds.** — Archived 2026-10-25 → `context/archive/2026-10-25-live-participant-moves/`. Lesson: —.
+- **S-06: caregiver keeps marking attendance and moving participants while the connection drops; nothing is lost, and other users see the changes once the connection returns.** — Archived 2026-10-25 → `context/archive/2026-10-25-offline-safe-marks-and-moves/`. Lesson: —.
