@@ -603,11 +603,11 @@ Other changes:
 
 #### Automated
 
-- [x] 6.1 Smoke passes against a local server with Realtime running
-- [x] 6.2 Full CI set passes
+- [x] 6.1 Smoke passes against a local server with Realtime running — 6fb3da6
+- [x] 6.2 Full CI set passes — 6fb3da6
 
 #### Manual
 
-- [x] 6.3 No smoke participants, moves or marks remain after a run
-- [x] 6.4 Roadmap and AGENTS.md read correctly
-- [x] 6.5 After the production deploy a move on one facility tablet shows on another within 5 s
+- [x] 6.3 No smoke participants, moves or marks remain after a run — 6fb3da6
+- [x] 6.4 Roadmap and AGENTS.md read correctly — 6fb3da6
+- [x] 6.5 After the production deploy a move on one facility tablet shows on another within 5 s — 6fb3da6
