@@ -126,7 +126,8 @@ begin
      and new.starts_on >= public.facility_today() then
     new.announced_at := now();
     new.announced_by := auth.uid();
-    new.announce_kind := 'changed';
+    -- An event that was never announced (dated in the past) is news to everyone, not a change.
+    new.announce_kind := case when old.announced_at is null then 'new' else 'changed' end;
     new.notified_at := null;
     new.email_failed := 0;
   end if;

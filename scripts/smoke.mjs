@@ -1004,6 +1004,23 @@ async function calendarSteps(admin, adminUser, caregiverUser) {
     );
   }
 
+  if (eventId) {
+    const mailCount = async (title) => (await mailsFor(caregiverUser.email, title)).length;
+    const before = await mailCount(titleB);
+    await step(
+      "admin resends the announcement",
+      () => admin(`/api/admin/calendar/${eventId}/resend`, { method: "POST" }),
+      noticed("/admin/calendar"),
+    );
+    await step(
+      "the resend reaches the caregiver again",
+      async () => {
+        const subjects = await waitForMail(caregiverUser.email, titleB, "zmieniono termin");
+        return { status: subjects.length > before ? 200 : 404, location: "", data: subjects };
+      },
+      { status: 200 },
+    );
+  }
   await step(
     "admin enters an event with a past date",
     () => admin("/api/admin/calendar", { method: "POST", form: eventForm(titlePast, day(-3), "09:00", "10:00") }),
@@ -1014,6 +1031,14 @@ async function calendarSteps(admin, adminUser, caregiverUser) {
     check: (r) => r.data?.length === 1 && r.data[0].announced_at === null,
     label: "200 with no announcement",
   });
+  const pastId = (await lookup(titlePast)).data?.[0]?.id;
+  if (pastId) {
+    await step(
+      "resending a past event is refused",
+      () => admin(`/api/admin/calendar/${pastId}/resend`, { method: "POST" }),
+      refused("/admin/calendar"),
+    );
+  }
   await step(
     "a past event sends no email",
     async () => ({ status: 200, location: "", data: await mailsFor(caregiverUser.email, titlePast) }),

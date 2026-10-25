@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(40);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -190,6 +190,22 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000ca
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000ca","role":"authenticated"}', true);
 select is((select count(*) from public.new_calendar_events), 0::bigint, 'a new account starts with nothing marked new');
+
+-- A past event that was never announced is "new" when its date is moved to the future, not "changed".
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a8","role":"authenticated"}', true);
+select lives_ok(
+  $$ insert into public.calendar_events (title, starts_on) values ('Stare', public.facility_today() - 5) $$,
+  'the admin enters a past event'
+);
+select lives_ok(
+  $$ update public.calendar_events set starts_on = public.facility_today() + 5 where title = 'Stare' $$,
+  'the admin moves the past event to the future'
+);
+select is(
+  (select announce_kind from public.calendar_events where title = 'Stare'),
+  'new',
+  'an event never announced before is announced as new, not changed'
+);
 
 select throws_ok($$ truncate public.calendar_events $$, '42501', null, 'truncating calendar_events is refused');
 select throws_ok($$ truncate public.calendar_seen $$, '42501', null, 'truncating calendar_seen is refused');
