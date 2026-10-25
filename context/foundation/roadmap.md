@@ -34,7 +34,7 @@ Natalia manages a day-support facility where participants move between workshops
 | S-01 | rooms-and-participant-roster | admin can manage rooms and add/edit participants with their decision and plan dates                   | F-01          | FR-005, FR-006                        | done        |
 | S-02 | caregiver-accounts           | admin can create a caregiver account and assign a workshop; the caregiver logs in straight into it    | F-01, S-01    | FR-001, FR-003, FR-004                | done        |
 | S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | done        |
-| S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | in-progress |
+| S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | done        |
 | S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | proposed    |
 | S-06 | offline-safe-marks-and-moves | caregiver keeps marking and moving while offline; nothing is lost when the connection returns         | S-05          | FR-009, FR-010, NFR (offline)         | proposed    |
 | S-07 | deadline-reminders           | admin is reminded in the app and by email before decisions and plan evaluations fall due              | S-01, S-02    | FR-012, FR-013                        | proposed    |
@@ -149,7 +149,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
   - Two caregivers (Karolina Stróżak, Beata Banasiak) each run two workshops (Zajęcia praktyczne and Pracownia kulinarna), but S-02 gives a caregiver one workshop: which one does `/workshop` open for them, or should a caregiver have several? — Owner: user (with Natalia). Block: no. **Resolved (S-04):** `/workshop` opens their assigned workshop, and a switcher opens any active workshop.
 - **Notes for later slices:** S-05 replaces the 10 s polling with Realtime and adds the "u specjalisty" chip and "Wrócił". S-06 relaxes the today-only rule for queued marks and keeps `send(mark)` in `AttendanceList` as the queue seam. S-10 is unblocked: count `status = 'present'` rows per participant per month; every stored `room_id` is the own workshop by construction.
 - **Risk:** First implementation of the location rule (schedule, overridden by the latest move); it must be correct before moves are layered on top of it.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-05: Live participant moves (north star)
 
@@ -270,3 +270,4 @@ The PRD has no open questions (all resolved during shaping on 2026-10-23).
 - **S-01: admin can manage the list of rooms (workshops and specialists such as the psychologist) and add and edit participants with first and last name, decision dates and plan evaluation dates.** — Archived 2026-10-24 → `context/archive/2026-10-24-rooms-and-participant-roster/`. Lesson: —.
 - **S-02: admin can create a caregiver account with the password sent to the caregiver's chosen email and assign them to a workshop; the caregiver logs in and opens straight into that workshop.** — Archived 2026-10-24 → `context/archive/2026-10-24-caregiver-accounts/`. Lesson: —.
 - **S-03: admin can build each participant's annual schedule (which activity and room at which time of day), and any user can open a participant and see their individual schedule.** — Archived 2026-10-25 → `context/archive/2026-10-24-annual-schedule/`. Lesson: —.
+- **S-04: caregiver opens their workshop, sees the participants currently there with a count, and marks attendance for them.** — Archived 2026-10-25 → `context/archive/2026-10-25-workshop-attendance/`. Lesson: —.

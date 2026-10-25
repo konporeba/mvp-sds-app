@@ -1,10 +1,10 @@
 ---
 change_id: workshop-attendance
 title: Workshop attendance
-status: impl_reviewed
+status: archived
 created: 2026-10-25
 updated: 2026-10-25
-archived_at: null
+archived_at: 2026-10-25T09:53:29Z
 ---
 
 ## Notes
