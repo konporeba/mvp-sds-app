@@ -158,14 +158,14 @@ Additive function only; safe to deploy before the code (CI pushes migrations fir
 
 #### Automated
 
-- [x] 2.1 Lint passes: `npm run lint`
-- [x] 2.2 Type check passes: `npx astro check`
-- [x] 2.3 Unit tests pass: `npm test`
-- [x] 2.4 Build passes: `npm run build`
-- [x] 2.5 Database tests pass: `npx supabase test db`
-- [x] 2.6 Smoke passes: `npm run smoke` (all password-reset steps pass; the Realtime move-latency step fails on the local stack, as before this change)
+- [x] 2.1 Lint passes: `npm run lint` — fe89591
+- [x] 2.2 Type check passes: `npx astro check` — fe89591
+- [x] 2.3 Unit tests pass: `npm test` — fe89591
+- [x] 2.4 Build passes: `npm run build` — fe89591
+- [x] 2.5 Database tests pass: `npx supabase test db` — fe89591
+- [x] 2.6 Smoke passes: `npm run smoke` (all password-reset steps pass; the Realtime move-latency step fails on the local stack, as before this change) — fe89591
 
 #### Manual
 
-- [x] 2.7 A reset signs the caregiver out on a real device and the emailed password works
-- [x] 2.8 Confirm step is readable on a tablet; caregiver cannot see the button
+- [x] 2.7 A reset signs the caregiver out on a real device and the emailed password works — fe89591
+- [x] 2.8 Confirm step is readable on a tablet; caregiver cannot see the button — fe89591
