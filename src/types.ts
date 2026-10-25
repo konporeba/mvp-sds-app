@@ -230,3 +230,19 @@ export interface RealtimeConfig {
   url: string;
   key: string;
 }
+
+/** One participant's attended and absent days in a month (the monthly attendance report). */
+export interface MonthlyTotal {
+  participantId: string;
+  firstName: string;
+  lastName: string;
+  presentDays: number;
+  absentDays: number;
+}
+
+/** A group's participants in the monthly report; `groupName` is null for those without a group. */
+export interface MonthlyTotalsGroup {
+  groupId: string | null;
+  groupName: string | null;
+  participants: MonthlyTotal[];
+}

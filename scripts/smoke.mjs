@@ -876,6 +876,26 @@ async function scheduleSteps(admin, caregiverUser) {
     check: (r) => markOf(r)?.status === "present",
     label: "200 with a present mark",
   });
+  // Monthly totals: the admin report counts the mark just made, and a caregiver cannot open it.
+  const presentDaysOf = (days) => new RegExp(`${lastName}[^<]*</th>\\s*<td[^>]*>${days}</td>`);
+  await step("monthly totals count the present mark", () => admin("/admin/attendance"), {
+    status: 200,
+    check: (r) => presentDaysOf(1).test(r.body),
+    label: "200 with 1 present day",
+  });
+  await step(
+    "monthly totals accept a malformed month by showing the current one",
+    () => admin("/admin/attendance?month=nope"),
+    {
+      status: 200,
+      check: (r) => presentDaysOf(1).test(r.body),
+      label: "200 with 1 present day",
+    },
+  );
+  await step("monthly totals page redirects a caregiver", () => caregiver("/admin/attendance"), {
+    status: 302,
+    location: "/dashboard",
+  });
   await step(
     "caregiver clears the mark",
     () => caregiver("/api/attendance", { method: "POST", json: { participantId, roomId: roomA.id, status: null } }),
@@ -885,6 +905,11 @@ async function scheduleSteps(admin, caregiverUser) {
     status: 200,
     check: (r) => listsParticipant(r) && markOf(r) === null,
     label: "200 with no mark",
+  });
+  await step("monthly totals no longer count the cleared mark", () => admin("/admin/attendance"), {
+    status: 200,
+    check: (r) => presentDaysOf(0).test(r.body),
+    label: "200 with 0 present days",
   });
   await step(
     "a mark in another plan workshop is refused",

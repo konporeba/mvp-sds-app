@@ -263,6 +263,10 @@ CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler rollback
 
 This rolls back **code only**. Migrations already applied stay in place; fix a bad migration forward with a new one.
 
+## Monthly attendance totals
+
+**Frekwencja** (`/admin/attendance?month=YYYY-MM`, admin only) lists each participant's days marked present and absent in a calendar month (Warsaw days), grouped by the participant's current group; the default is the current month, shown up to today. A day counts as attended when its mark is "present": the room stored on the mark is the participant's own workshop by construction, so marks synced late count on the day they were tapped. Active participants are always listed (with zeros); archived ones only in months where they have marks. The counting is done by `public.monthly_attendance_totals(date)`, which refuses everyone but the admin and runs with the caller's rights.
+
 ## Offline use
 
 A caregiver can keep marking attendance and moving participants without a connection. Each tap is stored on the device (IndexedDB) with its tap time and sent in order when the connection returns; the screen shows how many changes are waiting and lists the ones the server refused ("Nie zapisano"). A service worker (`public/sw.js`) opens `/workshop/<id>` and `/participants` offline after one online visit and is only registered in production builds (`npm run build && npm run preview`). Signing out clears the cached pages and lists but keeps the queue. Taps older than 3 days are refused; the newest tap time wins when devices disagree. Changes only send while the app is open (iOS has no background sync).

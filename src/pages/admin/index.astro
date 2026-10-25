@@ -1,5 +1,14 @@
 ---
-import { ArrowRight, CalendarDays, CalendarRange, DoorOpen, UserCog, Users, UsersRound } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  CalendarRange,
+  ClipboardCheck,
+  DoorOpen,
+  UserCog,
+  Users,
+  UsersRound,
+} from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import Layout from "@/layouts/Layout.astro";
 import { logError } from "@/lib/log";
@@ -88,6 +97,13 @@ const sections = [
     note: "Wydarzenia dla pracowników",
     count: events,
     Icon: CalendarDays,
+  },
+  {
+    href: "/admin/attendance",
+    label: "Frekwencja",
+    note: "Dni obecności w miesiącu",
+    count: "—",
+    Icon: ClipboardCheck,
   },
   { href: "/admin/accounts", label: "Konta", note: "Pracownicy i ich pracownie", count: caregivers, Icon: UserCog },
 ];
