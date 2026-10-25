@@ -881,6 +881,156 @@ async function scheduleSteps(admin, caregiverUser) {
 }
 
 // Steps that need throwaway users, created with the service-role key.
+// Calendar events: the admin creates one, an email reaches the caregiver and not the author, a changed
+// time announces again, a title-only edit and a past date announce nothing, and the caregiver sees
+// the event as new until opening the calendar.
+async function calendarSteps(admin, adminUser, caregiverUser) {
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const titleA = `Smoke ${runId} A`;
+  const titleB = `Smoke ${runId} B`;
+  const titlePast = `Smoke ${runId} P`;
+
+  // Mailpit subjects for `to` that mention `title`; the server sends before it redirects, so no waiting is needed
+  // for absence, and a short poll covers presence.
+  async function mailsFor(to, title) {
+    const query = encodeURIComponent(`to:"${to}" subject:"${title}"`);
+    const search = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`)).json();
+    for (const message of search.messages ?? []) {
+      if (!createdMailIds.includes(message.ID)) createdMailIds.push(message.ID);
+    }
+    return (search.messages ?? []).map((message) => message.Subject);
+  }
+  async function waitForMail(to, title, prefix) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const subjects = await mailsFor(to, title).catch(() => []);
+      if (subjects.some((subject) => subject.includes(prefix))) return subjects;
+      await sleep(250);
+    }
+    return [];
+  }
+  const eventForm = (title, date, startTime, endTime) => ({ title, date, startTime, endTime, note: "Smoke" });
+  const lookup = (title) =>
+    supabaseRequest(
+      `/rest/v1/calendar_events?title=eq.${encodeURIComponent(title)}&select=id,announce_kind,announced_at,notified_at`,
+    );
+
+  const caregiver = session();
+  await step(
+    "caregiver signs in for the calendar steps",
+    () => caregiver("/api/auth/signin", { method: "POST", form: { email: caregiverUser.email, password } }),
+    { status: 302, location: "/workshop" },
+  );
+  await step("calendar admin page renders for admin", () => admin("/admin/calendar"), { status: 200 });
+  await step(
+    "calendar admin API forbids caregiver",
+    () =>
+      caregiver("/api/admin/calendar", {
+        method: "POST",
+        form: eventForm(`Smoke ${runId} X`, day(1), "09:00", "10:00"),
+      }),
+    { status: 403 },
+  );
+  await step(
+    "admin creates an event for tomorrow",
+    () => admin("/api/admin/calendar", { method: "POST", form: eventForm(titleA, day(1), "09:00", "10:00") }),
+    noticed("/admin/calendar"),
+  );
+  const created = await step("the event is announced as new", () => lookup(titleA), {
+    status: 200,
+    check: (r) =>
+      r.data?.[0]?.announce_kind === "new" && Boolean(r.data[0].announced_at) && Boolean(r.data[0].notified_at),
+    label: "200 announced and notified",
+  });
+  const eventId = created.data?.[0]?.id;
+  await step(
+    "the caregiver gets the announcement email",
+    async () => {
+      const subjects = await waitForMail(caregiverUser.email, titleA, "nowe wydarzenie");
+      return { status: subjects.length > 0 ? 200 : 404, location: "", data: subjects };
+    },
+    { status: 200 },
+  );
+  await step(
+    "the author gets no email about their own event",
+    async () => ({ status: 200, location: "", data: await mailsFor(adminUser.email, titleA) }),
+    { status: 200, check: (r) => r.data.length === 0, label: "200 with no email" },
+  );
+  await step("the dashboard tells the caregiver about the new event", () => caregiver("/dashboard"), {
+    status: 200,
+    check: (r) => r.body.includes(titleA) && r.body.includes("nowe wydarzenie"),
+    label: "200 naming the new event",
+  });
+  await step("the calendar shows the event as new", () => caregiver("/calendar"), {
+    status: 200,
+    check: (r) => r.body.includes(titleA) && />\s*Nowe\s*</.test(r.body),
+    label: "200 with a Nowe badge",
+  });
+  await step("opening the calendar cleared the badge", () => caregiver("/calendar"), {
+    status: 200,
+    check: (r) => r.body.includes(titleA) && !/>\s*Nowe\s*</.test(r.body),
+    label: "200 without the badge",
+  });
+  await step("the author does not see their event as new", () => admin("/dashboard"), {
+    status: 200,
+    check: (r) => !r.body.includes("nowe wydarzenie"),
+    label: "200 without a new-events line",
+  });
+
+  if (eventId) {
+    await step(
+      "admin changes the event's time",
+      () =>
+        admin(`/api/admin/calendar/${eventId}`, { method: "POST", form: eventForm(titleA, day(1), "10:00", "11:00") }),
+      noticed("/admin/calendar"),
+    );
+    await step(
+      "the caregiver gets a changed-time email",
+      async () => {
+        const subjects = await waitForMail(caregiverUser.email, titleA, "zmieniono termin");
+        return { status: subjects.length > 0 ? 200 : 404, location: "", data: subjects };
+      },
+      { status: 200 },
+    );
+    await step(
+      "admin edits only the title",
+      () =>
+        admin(`/api/admin/calendar/${eventId}`, { method: "POST", form: eventForm(titleB, day(1), "10:00", "11:00") }),
+      noticed("/admin/calendar"),
+    );
+    await step(
+      "a title-only edit sends no email",
+      async () => ({ status: 200, location: "", data: await mailsFor(caregiverUser.email, titleB) }),
+      { status: 200, check: (r) => r.data.length === 0, label: "200 with no email" },
+    );
+  }
+
+  await step(
+    "admin enters an event with a past date",
+    () => admin("/api/admin/calendar", { method: "POST", form: eventForm(titlePast, day(-3), "09:00", "10:00") }),
+    noticed("/admin/calendar"),
+  );
+  await step("a past event is not announced", () => lookup(titlePast), {
+    status: 200,
+    check: (r) => r.data?.length === 1 && r.data[0].announced_at === null,
+    label: "200 with no announcement",
+  });
+  await step(
+    "a past event sends no email",
+    async () => ({ status: 200, location: "", data: await mailsFor(caregiverUser.email, titlePast) }),
+    { status: 200, check: (r) => r.data.length === 0, label: "200 with no email" },
+  );
+  await step(
+    "an event with an end before its start is rejected",
+    () =>
+      admin("/api/admin/calendar", { method: "POST", form: eventForm(`Smoke ${runId} Z`, day(2), "12:00", "11:00") }),
+    refused("/admin/calendar"),
+  );
+  await step("the caregiver signs out", () => caregiver("/api/auth/signout", { method: "POST" }), {
+    status: 302,
+    location: "/auth/signin",
+  });
+}
+
 async function signedInSteps() {
   // Caregiver: allowed on the dashboard, kept out of admin routes.
   const caregiverUser = await step("create caregiver via Admin API", () => createUser("caregiver"), { status: 200 });
@@ -964,6 +1114,7 @@ async function signedInSteps() {
     await participantSteps(admin, caregiverUser);
     await accountSteps(admin);
     await scheduleSteps(admin, caregiverUser);
+    await calendarSteps(admin, adminUser, caregiverUser);
     await step("admin signs out", () => admin("/api/auth/signout", { method: "POST" }), {
       status: 302,
       location: "/auth/signin",
@@ -1050,6 +1201,16 @@ try {
       if (result.status >= 400)
         console.log(`WARN  could not delete ${table} of smoke participant ${id} -> ${result.status}`);
     }
+  }
+  // Calendar events the smoke created (their titles carry the run id).
+  {
+    const result = await supabaseRequest(
+      `/rest/v1/calendar_events?title=ilike.${encodeURIComponent(`Smoke ${runId} *`)}`,
+      {
+        method: "DELETE",
+      },
+    );
+    if (result.status >= 400) console.log(`WARN  could not delete smoke calendar events -> ${result.status}`);
   }
   // Participants and users (their profiles) next: rooms and groups they reference cannot be deleted (on delete restrict).
   for (const id of createdParticipantIds) {

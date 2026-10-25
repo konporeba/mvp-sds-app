@@ -271,6 +271,12 @@ Device checklist (iOS and Android tablets, production):
 2. Switch airplane mode off: the banner reads "Wszystko zapisane" and a second device shows the changes.
 3. Set the tablet clock one hour off, move a participant: ordering against another device stays sensible. Set it a day ahead: the tap is stored with the server's time, not the future.
 
+## Calendar
+
+The admin adds events at `/admin/calendar` (title, date, optional start and end time, optional note); every signed-in user sees them at `/calendar`: upcoming events grouped by day, plus the last 30 days under "Starsze". Caregivers get a dot on the "Kalendarz" item and a card on the dashboard while events announced since they last opened the calendar are waiting.
+
+What is announced is decided by a database trigger on `calendar_events`: an event created for today or later, and a change of date or time to today or later (shown as "zmieniono termin"). Editing only the title or note, deleting, and dating an event in the past announce nothing. The request that saves an announced event emails every account except the author, one message each, and records the result on the event; the admin's list shows "e-mail wysłany" or "e-mail nie wysłany (K)" with a "Wyślij ponownie" button (a resend emails everyone again). There is no automatic retry and the calendar is online-only.
+
 ## Reminders
 
 The admin is reminded about decisions and plan evaluations on the dashboard and by email: one month before a participant's `decision_end` / `plan_evaluation_due`, and again one week before if the date has not been changed. Entering a new date restarts the reminders. A date entered when a stage is already past gets only the latest stage (a past date reads "wygasła").

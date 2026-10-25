@@ -336,21 +336,21 @@ Additive only. Existing accounts have no `calendar_seen` row; their baseline is 
 
 #### Automated
 
-- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
+- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build` — 01abd08
 
 #### Manual
 
-- [x] 4.2 A caregiver sees the dot and dashboard card; opening the calendar shows "Nowe" once and clears the dot
-- [x] 4.3 The author never sees their own event as new; a new account starts with none marked new
-- [x] 4.4 The calendar reads well on a phone and a tablet
+- [x] 4.2 A caregiver sees the dot and dashboard card; opening the calendar shows "Nowe" once and clears the dot — 01abd08
+- [x] 4.3 The author never sees their own event as new; a new account starts with none marked new — 01abd08
+- [x] 4.4 The calendar reads well on a phone and a tablet — 01abd08
 
 ### Phase 5: Smoke, docs and device check
 
 #### Automated
 
-- [ ] 5.1 All CI checks pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db`
-- [ ] 5.2 Smoke passes: `npm run smoke`
+- [x] 5.1 All CI checks pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`, `npx supabase test db`
+- [x] 5.2 Smoke passes: `npm run smoke`
 
 #### Manual
 
-- [ ] 5.3 In production an event reaches a real caregiver inbox and the dot clears after opening the calendar
+- [x] 5.3 In production an event reaches a real caregiver inbox and the dot clears after opening the calendar
