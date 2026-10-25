@@ -343,16 +343,16 @@ Additive only: new nullable `client_id`, new `tapped_at` with default, new funct
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Types pass: `npx astro check`
-- [x] 2.3 Lint passes: `npm run lint`
+- [x] 2.1 Unit tests pass: `npm test` — d4b65fe
+- [x] 2.2 Types pass: `npx astro check` — d4b65fe
+- [x] 2.3 Lint passes: `npm run lint` — d4b65fe
 
 ### Phase 3: Queue engine and hook
 
 #### Automated
 
-- [ ] 3.1 Unit tests pass: `npm test`
-- [ ] 3.2 Lint and types pass: `npm run lint`, `npx astro check`
+- [x] 3.1 Unit tests pass: `npm test`
+- [x] 3.2 Lint and types pass: `npm run lint`, `npx astro check`
 
 #### Manual
 
