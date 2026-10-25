@@ -74,6 +74,7 @@ export default function AttendanceList({ initial, switcher }: Props) {
   // The one place a mark leaves the device; the offline queue (S-06) goes behind it.
   async function send(participant: WorkshopParticipant, status: AttendanceStatus | null) {
     const previous = participant.mark;
+    let stale = false;
     setError(null);
     setPendingIds([...pendingRef.current, participant.id]);
     setMark(participant.id, status ? { status, markedAt: new Date().toISOString() } : null);
@@ -92,7 +93,7 @@ export default function AttendanceList({ initial, switcher }: Props) {
       if (!response.ok) {
         setMark(participant.id, previous);
         setError(body?.error ?? "Nie udało się zapisać. Spróbuj ponownie.");
-        if (response.status === 409) void refresh();
+        stale = response.status === 409;
         return;
       }
       setMark(participant.id, body?.mark ?? null);
@@ -102,6 +103,8 @@ export default function AttendanceList({ initial, switcher }: Props) {
     } finally {
       lastWriteAt.current = Date.now();
       setPendingIds(pendingRef.current.filter((id) => id !== participant.id));
+      // After lastWriteAt is set, so the guard in onData does not discard this refresh.
+      if (stale) void refresh();
     }
   }
 

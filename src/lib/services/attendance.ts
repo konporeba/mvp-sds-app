@@ -14,11 +14,24 @@ import type { AttendanceMark, AttendanceStatus, Room, WorkshopAttendance } from 
 export const ROOM_CHANGED = "Plan zajęć się zmienił — odśwież listę.";
 export const PARTICIPANT_ARCHIVED = "Ten uczestnik jest zarchiwizowany.";
 
+export const MARK_TARGET_MISSING = "Nie znaleziono uczestnika albo pracowni.";
+
 const MARK_ERRORS = {
   attendance_room_not_current: ROOM_CHANGED,
   attendance_participant_archived: PARTICIPANT_ARCHIVED,
-  "23503": "Nie znaleziono uczestnika albo pracowni.",
+  "23503": MARK_TARGET_MISSING,
 };
+
+/** The HTTP status for a message setAttendance can return; anything else is a server failure. */
+const MARK_ERROR_STATUS: Record<string, number> = {
+  [ROOM_CHANGED]: 409,
+  [PARTICIPANT_ARCHIVED]: 422,
+  [MARK_TARGET_MISSING]: 404,
+};
+
+export function markErrorStatus(message: string) {
+  return MARK_ERROR_STATUS[message] ?? 500;
+}
 
 interface MarkRow {
   participant_id: string;

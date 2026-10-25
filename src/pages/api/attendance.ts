@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { markSchema } from "@/lib/schemas/attendance";
 import { idSchema } from "@/lib/schemas/id";
-import { getWorkshopAttendance, PARTICIPANT_ARCHIVED, ROOM_CHANGED, setAttendance } from "@/lib/services/attendance";
+import { getWorkshopAttendance, markErrorStatus, setAttendance } from "@/lib/services/attendance";
 import { createClient } from "@/lib/supabase";
 
 // JSON for the attendance island. The middleware has already answered 401/403 for a missing
@@ -44,8 +44,7 @@ export const POST: APIRoute = async (context) => {
 
   const result = await setAttendance(supabase, parsed.data);
   if (!result.ok) {
-    const status = result.message === ROOM_CHANGED ? 409 : result.message === PARTICIPANT_ARCHIVED ? 422 : 500;
-    return Response.json({ error: result.message }, { status });
+    return Response.json({ error: result.message }, { status: markErrorStatus(result.message) });
   }
   return Response.json({ mark: result.data });
 };
