@@ -12,10 +12,23 @@ function move(id: number, roomId: string | null, participantId = "p1"): MoveRow 
 }
 
 describe("newestMoves", () => {
-  it("keeps the highest id per participant, whatever the order", () => {
+  it("keeps the latest tap per participant, whatever the order", () => {
     const newest = newestMoves([move(3, "s1"), move(1, null), move(2, "w2"), move(4, "s1", "p2")]);
     expect(newest.get("p1")?.id).toBe(3);
     expect(newest.get("p2")?.id).toBe(4);
+  });
+
+  it("lets a later tap win over a higher id (the earlier tap synced last)", () => {
+    const early = { ...move(9, "s1"), movedAt: "2026-10-25T08:00:00Z" };
+    const late = { ...move(5, "w2"), movedAt: "2026-10-25T09:00:00Z" };
+    expect(newestMoves([late, early]).get("p1")?.id).toBe(5);
+    expect(newestMoves([early, late]).get("p1")?.id).toBe(5);
+  });
+
+  it("falls back to the higher id when two moves were tapped at the same time", () => {
+    const a = { ...move(2, "s1"), movedAt: "2026-10-25T08:00:00Z" };
+    const b = { ...move(3, null), movedAt: "2026-10-25T08:00:00Z" };
+    expect(newestMoves([b, a]).get("p1")?.id).toBe(3);
   });
 });
 

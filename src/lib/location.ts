@@ -7,7 +7,12 @@ import type { AttendanceStatus, AwayInfo, ParticipantLocation, PickerRoom } from
 
 const collator = new Intl.Collator("pl");
 
-/** One row of today's participant_moves. `id` grows with every insert, so the highest is newest. */
+/**
+ * One row of today's participant_moves. `movedAt` is when the move was tapped (the device clock,
+ * never later than the server's), not when it reached the server. A move's order is
+ * (movedAt, id): of two conflicting moves the later tap wins whoever syncs first, and `id`,
+ * which grows with every insert, breaks a tie.
+ */
 export interface MoveRow {
   id: number;
   participantId: string;
@@ -25,12 +30,17 @@ export interface ResolvedLocation {
   state: LocationState;
 }
 
+function isNewer(move: MoveRow, than: MoveRow) {
+  const diff = Date.parse(move.movedAt) - Date.parse(than.movedAt);
+  return diff > 0 || (diff === 0 && move.id > than.id);
+}
+
 /** The newest move per participant. */
 export function newestMoves(moves: MoveRow[]) {
   const newest = new Map<string, MoveRow>();
   for (const move of moves) {
     const current = newest.get(move.participantId);
-    if (!current || move.id > current.id) newest.set(move.participantId, move);
+    if (!current || isNewer(move, current)) newest.set(move.participantId, move);
   }
   return newest;
 }

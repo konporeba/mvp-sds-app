@@ -24,10 +24,12 @@ export const ROOM_CHANGED = "Plan zajęć się zmienił — odśwież listę.";
 export const PARTICIPANT_ARCHIVED = "Ten uczestnik jest zarchiwizowany.";
 
 export const MARK_TARGET_MISSING = "Nie znaleziono uczestnika albo pracowni.";
+export const MARK_TOO_OLD = "Ta zmiana jest za stara, żeby ją zapisać.";
 
 const MARK_ERRORS = {
   attendance_room_not_current: ROOM_CHANGED,
   attendance_participant_archived: PARTICIPANT_ARCHIVED,
+  attendance_too_old: MARK_TOO_OLD,
   "23503": MARK_TARGET_MISSING,
 };
 
@@ -35,6 +37,7 @@ const MARK_ERRORS = {
 const MARK_ERROR_STATUS: Record<string, number> = {
   [ROOM_CHANGED]: 409,
   [PARTICIPANT_ARCHIVED]: 422,
+  [MARK_TOO_OLD]: 422,
   [MARK_TARGET_MISSING]: 404,
 };
 
@@ -130,11 +133,34 @@ export async function getWorkshopAttendance(
   });
 }
 
-/** Marks today's attendance; a null status clears it. Returns the new mark, or null when cleared. */
+/**
+ * Marks attendance; a null status clears it. Returns the mark stored afterwards, or null when
+ * there is none. Without `tappedAt` this is today's mark. With it (a mark from the offline
+ * queue) the mark is for the day it was tapped and an older tap never replaces a newer one,
+ * so the result is read back: it may differ from what was sent.
+ */
 export async function setAttendance(
   supabase: SupabaseClient,
   input: MarkInput,
 ): Promise<ServiceResult<AttendanceMark | null>> {
+  if (input.tappedAt) {
+    const { error } = await supabase.rpc("set_attendance_at", {
+      p_participant_id: input.participantId,
+      p_room_id: input.roomId,
+      p_status: input.status,
+      p_tapped_at: input.tappedAt,
+    });
+    if (error) return failure("attendance_save_failed", error, MARK_ERRORS);
+    const stored = await supabase
+      .from("attendance_marks")
+      .select("status, marked_at")
+      .eq("participant_id", input.participantId)
+      .eq("day", facilityToday(new Date(input.tappedAt)))
+      .maybeSingle<{ status: AttendanceStatus; marked_at: string }>();
+    if (stored.error) return failure("attendance_save_failed", stored.error, MARK_ERRORS);
+    return success(stored.data ? { status: stored.data.status, markedAt: stored.data.marked_at } : null);
+  }
+
   // The client is untyped, so the function's timestamptz result arrives as unknown.
   const response: { data: unknown; error: PostgrestError | null } = await supabase.rpc("set_attendance", {
     p_participant_id: input.participantId,

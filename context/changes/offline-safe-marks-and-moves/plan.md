@@ -332,20 +332,20 @@ Additive only: new nullable `client_id`, new `tapped_at` with default, new funct
 
 #### Automated
 
-- [x] 1.1 Migration applies on a fresh reset: `npx supabase db reset`
-- [x] 1.2 Database tests pass: `npx supabase test db`
+- [x] 1.1 Migration applies on a fresh reset: `npx supabase db reset` — 1611cd2
+- [x] 1.2 Database tests pass: `npx supabase test db` — 1611cd2
 
 #### Manual
 
-- [x] 1.3 Migration only adds (no drop/rename) so deployed code keeps working
+- [x] 1.3 Migration only adds (no drop/rename) so deployed code keeps working — 1611cd2
 
 ### Phase 2: Ordering and services in app code
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npm test`
-- [ ] 2.2 Types pass: `npx astro check`
-- [ ] 2.3 Lint passes: `npm run lint`
+- [x] 2.1 Unit tests pass: `npm test`
+- [x] 2.2 Types pass: `npx astro check`
+- [x] 2.3 Lint passes: `npm run lint`
 
 ### Phase 3: Queue engine and hook
 
