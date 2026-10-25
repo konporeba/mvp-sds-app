@@ -9,6 +9,7 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 - **Roles**: one admin; caregivers. Admin-only: create/edit participants, rooms, schedules and calendar events; create accounts; reset passwords. Caregivers: mark attendance, move participants between rooms, view. Enforce in RLS policies, not only the UI.
 - **Offline-safe marks**: attendance marks and moves recorded offline must never be lost; deliver them when the connection returns.
 - **Where a participant belongs**: their group's cell in the current rotation week (`rotation_slots` + `rotation_state`, set by hand by the admin); specialists are moves, not plan entries. `participants.home_room_id` is deprecated: don't read or write it.
+- **Attendance marks**: one row per participant per day in `attendance_marks`, written only through `set_attendance` for today (Warsaw), in the participant's current rotation workshop. The stored `room_id` is the participant's "own workshop" for monthly totals.
 - **Single facility**: do not add facility or tenant scoping to tables or routes.
 - **Tailwind**: merge conditional classes with `cn()` from `@/lib/utils`; never concatenate class strings.
 - **API routes**: use uppercase `GET`, `POST` exports; validate input with zod.
@@ -34,7 +35,7 @@ Astro 7 SSR (`output: "server"`) + React 19 islands, Tailwind 4, Supabase, shadc
 
 ## Testing
 
-No unit test runner yet. RLS policies are tested with pgTAP in `supabase/tests/database/` (`npx supabase test db`); `npm run smoke` covers sign-in, the sign-up lock-down and the role guard over HTTP.
+No unit test runner yet. RLS policies are tested with pgTAP in `supabase/tests/database/` (`npx supabase test db`); attendance rules are in `attendance_rls.test.sql`. `npm run smoke` covers sign-in, the sign-up lock-down, the role guard and the attendance flow (`/api/attendance`) over HTTP.
 
 ## Commits & pull requests
 

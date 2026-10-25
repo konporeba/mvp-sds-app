@@ -53,7 +53,7 @@ function session() {
     }
   }
 
-  return async function request(path, { method = "GET", form } = {}) {
+  return async function request(path, { method = "GET", form, json } = {}) {
     const response = await fetch(BASE_URL + path, {
       method,
       redirect: "manual",
@@ -61,17 +61,28 @@ function session() {
         Cookie: [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; "),
         Origin: BASE_URL,
         ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+        ...(json ? { "Content-Type": "application/json" } : {}),
       },
-      body: form ? new URLSearchParams(form).toString() : undefined,
+      body: json ? JSON.stringify(json) : form ? new URLSearchParams(form).toString() : undefined,
     });
     storeCookies(response);
+    const body = await response.text();
     return {
       status: response.status,
       location: response.headers.get("location") ?? "",
       flash: readFlash(response),
-      body: await response.text(),
+      body,
+      data: parseJson(body),
     };
   };
+}
+
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 // The admin pages' one-shot outcome cookie (src/lib/flash.ts), if this response set one.
@@ -539,6 +550,64 @@ async function scheduleSteps(admin, caregiverUser) {
     () => caregiver(`/participants/${participantId ?? "missing"}`),
     { status: 200, check: (r) => r.body.includes(roomA.name), label: `200 naming ${roomA.name}` },
   );
+  const roomQuery = `/api/attendance?roomId=${roomA.id}`;
+  const listsParticipant = (r) => r.data?.participants?.some((p) => p.id === participantId);
+  const markOf = (r) => r.data?.participants?.find((p) => p.id === participantId)?.mark ?? null;
+  await step("attendance lists the workshop's participant", () => caregiver(roomQuery), {
+    status: 200,
+    check: listsParticipant,
+    label: "200 listing the participant",
+  });
+  await step(
+    "caregiver marks the participant present",
+    () =>
+      caregiver("/api/attendance", {
+        method: "POST",
+        json: { participantId, roomId: roomA.id, status: "present" },
+      }),
+    { status: 200, check: (r) => Boolean(r.data?.mark?.markedAt), label: "200 with markedAt" },
+  );
+  await step("attendance shows the mark", () => caregiver(roomQuery), {
+    status: 200,
+    check: (r) => markOf(r)?.status === "present",
+    label: "200 with a present mark",
+  });
+  await step(
+    "caregiver clears the mark",
+    () => caregiver("/api/attendance", { method: "POST", json: { participantId, roomId: roomA.id, status: null } }),
+    { status: 200, check: (r) => r.data?.mark === null, label: "200 with no mark" },
+  );
+  await step("attendance shows the mark cleared", () => caregiver(roomQuery), {
+    status: 200,
+    check: (r) => listsParticipant(r) && markOf(r) === null,
+    label: "200 with no mark",
+  });
+  await step(
+    "a mark in another plan workshop is refused",
+    () =>
+      caregiver("/api/attendance", {
+        method: "POST",
+        json: { participantId, roomId: roomB.id, status: "present" },
+      }),
+    { status: 409 },
+  );
+  await step(
+    "a malformed attendance body is rejected",
+    () => caregiver("/api/attendance", { method: "POST", json: { participantId: "x", status: "late" } }),
+    { status: 400 },
+  );
+  await step("attendance page names the participant", () => caregiver(`/workshop/${roomA.id}`), {
+    status: 200,
+    check: (r) => r.body.includes(lastName),
+    label: `200 naming ${lastName}`,
+  });
+  await step("attendance API needs a session", () => session()(roomQuery), {
+    status: 401,
+    check: (r) => typeof r.data?.error === "string",
+    label: "401 JSON error",
+  });
+  await step("admin sees the workshop picker", () => admin("/workshop"), { status: 200 });
+
   await step(
     "schedule API forbids caregiver",
     () => caregiver("/api/admin/schedule/grid", { method: "POST", form: { week: "1" } }),
@@ -709,7 +778,13 @@ try {
     await signedInSteps();
   }
 } finally {
-  // Participants and users (their profiles) first: rooms and groups they reference cannot be deleted (on delete restrict).
+  // Marks first: they reference participants and rooms with on delete restrict.
+  for (const id of createdParticipantIds) {
+    const result = await supabaseRequest(`/rest/v1/attendance_marks?participant_id=eq.${id}`, { method: "DELETE" });
+    if (result.status >= 400)
+      console.log(`WARN  could not delete marks of smoke participant ${id} -> ${result.status}`);
+  }
+  // Participants and users (their profiles) next: rooms and groups they reference cannot be deleted (on delete restrict).
   for (const id of createdParticipantIds) {
     const result = await supabaseRequest(`/rest/v1/participants?id=eq.${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke participant ${id} -> ${result.status}`);

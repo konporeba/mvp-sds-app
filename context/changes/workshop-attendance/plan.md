@@ -533,28 +533,28 @@ Other changes:
 
 #### Automated
 
-- [x] 3.1 Lint passes
-- [x] 3.2 Type check passes
-- [x] 3.3 Build passes
+- [x] 3.1 Lint passes — 923ffeb
+- [x] 3.2 Type check passes — 923ffeb
+- [x] 3.3 Build passes — 923ffeb
 
 #### Manual
 
-- [x] 3.4 Caregiver marks present/absent/clear in one tap on a phone; ring and chips follow
-- [x] 3.5 A second browser sees marks within ~10 s; hidden tab stops polling
-- [x] 3.6 Offline tap reverts with an error; retry saves
-- [x] 3.7 Switcher opens another workshop and marks persist
-- [x] 3.8 Stale and unset week warnings and empty state show
-- [x] 3.9 Admin reaches attendance via picker and sees the no-workshop warning
-- [x] 3.10 Light and dark mode match the canvas board
+- [x] 3.4 Caregiver marks present/absent/clear in one tap on a phone; ring and chips follow — 923ffeb
+- [x] 3.5 A second browser sees marks within ~10 s; hidden tab stops polling — 923ffeb
+- [x] 3.6 Offline tap reverts with an error; retry saves — 923ffeb
+- [x] 3.7 Switcher opens another workshop and marks persist — 923ffeb
+- [x] 3.8 Stale and unset week warnings and empty state show — 923ffeb
+- [x] 3.9 Admin reaches attendance via picker and sees the no-workshop warning — 923ffeb
+- [x] 3.10 Light and dark mode match the canvas board — 923ffeb
 
 ### Phase 4: Smoke and docs
 
 #### Automated
 
-- [ ] 4.1 Smoke passes against a local server
-- [ ] 4.2 Full CI set passes
+- [x] 4.1 Smoke passes against a local server
+- [x] 4.2 Full CI set passes
 
 #### Manual
 
-- [ ] 4.3 No smoke participants or marks remain after a run
-- [ ] 4.4 Roadmap and AGENTS.md read correctly
+- [x] 4.3 No smoke participants or marks remain after a run
+- [x] 4.4 Roadmap and AGENTS.md read correctly

@@ -145,8 +145,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-07, S-08, S-09, F-02
 - **Blockers:** —
 - **Unknowns:**
-  - What does a workshop list show for a participant with no schedule entry at the current time (e.g. before opening hours)? — Owner: user. Block: no. Note from S-03: the day's starting location is the participant's group's workshop in the current rotation week; a participant without a group, or a group without a workshop that week, has none.
-  - Two caregivers (Karolina Stróżak, Beata Banasiak) each run two workshops (Zajęcia praktyczne and Pracownia kulinarna), but S-02 gives a caregiver one workshop: which one does `/workshop` open for them, or should a caregiver have several? — Owner: user (with Natalia). Block: no.
+  - What does a workshop list show for a participant with no schedule entry at the current time (e.g. before opening hours)? — Owner: user. Block: no. Note from S-03: the day's starting location is the participant's group's workshop in the current rotation week; a participant without a group, or a group without a workshop that week, has none. **Resolved (S-04):** listed nowhere and cannot be marked; the admin dashboard warns how many participants have no workshop this week.
+  - Two caregivers (Karolina Stróżak, Beata Banasiak) each run two workshops (Zajęcia praktyczne and Pracownia kulinarna), but S-02 gives a caregiver one workshop: which one does `/workshop` open for them, or should a caregiver have several? — Owner: user (with Natalia). Block: no. **Resolved (S-04):** `/workshop` opens their assigned workshop, and a switcher opens any active workshop.
+- **Notes for later slices:** S-05 replaces the 10 s polling with Realtime and adds the "u specjalisty" chip and "Wrócił". S-06 relaxes the today-only rule for queued marks and keeps `send(mark)` in `AttendanceList` as the queue seam. S-10 is unblocked: count `status = 'present'` rows per participant per month; every stored `room_id` is the own workshop by construction.
 - **Risk:** First implementation of the location rule (schedule, overridden by the latest move); it must be correct before moves are layered on top of it.
 - **Status:** in-progress
 
