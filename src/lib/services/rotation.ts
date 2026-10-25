@@ -84,7 +84,13 @@ export async function setWorkshops(supabase: SupabaseClient, roomIds: string[]):
 export async function addWeek(supabase: SupabaseClient, rotation: Rotation): Promise<ServiceResult> {
   const next = (rotation.weeks.at(-1) ?? 0) + 1;
   const { error } = await supabase.from("rotation_weeks").insert({ number: next });
-  if (error) return failure("rotation_week_save_failed", error, ROTATION_ERRORS);
+  // A duplicate here means the week was just added (e.g. a second click), not a group clash.
+  if (error) {
+    return failure("rotation_week_save_failed", error, {
+      ...ROTATION_ERRORS,
+      "23505": "Ten tydzień został już dodany — odśwież stronę.",
+    });
+  }
   return success(undefined);
 }
 

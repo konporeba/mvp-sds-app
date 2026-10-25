@@ -19,3 +19,8 @@ export function createClient(requestHeaders: Headers, cookies: AstroCookies) {
     },
   });
 }
+
+/** What a browser island needs to subscribe to Realtime (the URL and the publishable key); null when unconfigured. */
+export function getRealtimeConfig() {
+  return SUPABASE_URL && SUPABASE_KEY ? { url: SUPABASE_URL, key: SUPABASE_KEY } : null;
+}

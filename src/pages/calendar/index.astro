@@ -1,0 +1,68 @@
+---
+import AppShell from "@/components/AppShell.astro";
+import CalendarAgenda from "@/components/CalendarAgenda.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { groupByDay } from "@/lib/calendar";
+import { logError } from "@/lib/log";
+import { facilityToday } from "@/lib/rotation";
+import { listNewEvents, listRecent, listUpcoming, markSeen, RECENT_DAYS } from "@/lib/services/calendar";
+import { createClient } from "@/lib/supabase";
+
+const { role } = Astro.locals;
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const today = facilityToday();
+
+const [upcomingResult, recentResult, newResult] = supabase
+  ? await Promise.all([listUpcoming(supabase, today), listRecent(supabase, today), listNewEvents(supabase)])
+  : [null, null, null];
+const upcoming = upcomingResult?.ok ? groupByDay(upcomingResult.data, today) : [];
+// Newest first, so the most recent event leads under "Starsze".
+const recent = recentResult?.ok ? groupByDay(recentResult.data, today).reverse() : [];
+const newIds = new Set(newResult?.ok ? newResult.data.map((event) => event.id) : []);
+const loadError = !supabase
+  ? "Baza danych jest chwilowo niedostępna."
+  : upcomingResult && !upcomingResult.ok
+    ? upcomingResult.message
+    : null;
+
+// Only after the list has been read, so the "Nowe" badges show on this visit and are gone on the next.
+if (supabase && upcomingResult?.ok) {
+  const seen = await markSeen(supabase);
+  if (!seen.ok) logError("calendar_mark_seen_failed");
+}
+---
+
+<Layout title="Kalendarz">
+  <AppShell title="Kalendarz" subtitle="Wydarzenia w placówce">
+    <div class="flex max-w-2xl flex-col gap-4">
+      <Notice error={loadError} />
+
+      {role === "admin" && (
+        <a
+          href="/admin/calendar"
+          class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+        >
+          Zarządzaj wydarzeniami
+        </a>
+      )}
+
+      {upcoming.length === 0 && !loadError ? (
+        <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Brak nadchodzących wydarzeń.</p>
+      ) : (
+        <CalendarAgenda groups={upcoming} newIds={newIds} />
+      )}
+
+      {recent.length > 0 && (
+        <details class="glass rounded-3xl p-2">
+          <summary class="text-muted-foreground flex min-h-11 cursor-pointer items-center px-3 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            Starsze · ostatnie {RECENT_DAYS} dni
+          </summary>
+          <div class="p-2">
+            <CalendarAgenda groups={recent} />
+          </div>
+        </details>
+      )}
+    </div>
+  </AppShell>
+</Layout>

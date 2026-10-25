@@ -46,6 +46,48 @@ export interface ParticipantDeadlines {
   planEvaluationDue: string | null;
 }
 
+/** A calendar event (S-08). Dates are YYYY-MM-DD, times HH:MM in the facility's wall-clock time. */
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  startsOn: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  note: string | null;
+  /** Set by the database when the event was (re)announced; null for an event dated in the past. */
+  announcedAt: string | null;
+  announcedBy: string | null;
+  announceKind: "new" | "changed" | null;
+  /** When every recipient's email was sent; null until then. */
+  notifiedAt: string | null;
+  /** How many recipients the last send missed. */
+  emailFailed: number;
+}
+
+export type ReminderKind = "decision" | "plan_evaluation";
+export type ReminderStage = "month" | "week";
+
+/** A reminder about a participant's current decision end or plan evaluation date (admin only). */
+export interface OpenReminder {
+  id: number;
+  participantId: string;
+  firstName: string;
+  lastName: string;
+  kind: ReminderKind;
+  stage: ReminderStage;
+  /** The deadline the reminder is about, YYYY-MM-DD. */
+  dueDate: string;
+  emailedAt: string | null;
+  emailAttempts: number;
+  lastError: string | null;
+}
+
+/** The latest run of the reminder job; `stale` when none finished recently. */
+export interface ReminderHealth {
+  lastRunAt: string | null;
+  stale: boolean;
+}
+
 export interface Participant {
   id: string;
   firstName: string;
@@ -92,4 +134,115 @@ export interface CaregiverAccount {
   email: string | null;
   workshopRoomId: string | null;
   workshopName: string | null;
+}
+
+// Mirrors the public.attendance_status enum.
+export type AttendanceStatus = "present" | "absent";
+
+export const ATTENDANCE_STATUSES = ["present", "absent"] as const satisfies readonly AttendanceStatus[];
+
+/** Today's mark for a participant; `markedAt` is an ISO timestamp. No mark means "not checked yet". */
+export interface AttendanceMark {
+  status: AttendanceStatus;
+  markedAt: string;
+}
+
+/** An active room as the move picker lists it. */
+export interface PickerRoom {
+  id: string;
+  name: string;
+  kind: RoomKind;
+}
+
+/** The newest move today names a room other than the participant's own workshop. */
+export interface AwayInfo {
+  roomId: string;
+  roomName: string;
+  roomKind: RoomKind;
+  movedAt: string;
+}
+
+export interface WorkshopParticipant {
+  id: string;
+  firstName: string;
+  lastName: string;
+  groupName: string | null;
+  mark: AttendanceMark | null;
+  away: AwayInfo | null;
+}
+
+/** Someone moved into this workshop from elsewhere; read-only here (marks stay in their own workshop). */
+export interface WorkshopVisitor {
+  id: string;
+  firstName: string;
+  lastName: string;
+  groupName: string | null;
+  movedAt: string;
+}
+
+/** One workshop's attendance screen: who belongs there this rotation week, with today's marks. */
+export interface WorkshopAttendance {
+  room: { id: string; name: string };
+  week: number | null;
+  weekStale: boolean;
+  participants: WorkshopParticipant[];
+  visitors: WorkshopVisitor[];
+  /** Active rooms for the move picker: specialists first, then workshops, each by Polish name. */
+  rooms: PickerRoom[];
+}
+
+/** A move or return as the API reports it; `roomId` null means back to the plan. */
+export interface ParticipantMove {
+  roomId: string | null;
+  movedAt: string;
+}
+
+/** Where a participant is now. `moved` is true when the newest move today put them in `roomId`. */
+export interface ParticipantLocation {
+  roomId: string | null;
+  roomName: string | null;
+  roomKind: RoomKind | null;
+  moved: boolean;
+  movedAt: string | null;
+}
+
+export interface LocationEntry {
+  id: string;
+  firstName: string;
+  lastName: string;
+  groupName: string | null;
+  status: AttendanceStatus | null;
+  location: ParticipantLocation;
+  /** Their own workshop this week (where "Wrócił" puts them back); null when the plan gives none. */
+  home: PickerRoom | null;
+}
+
+/** The all-participants overview: everyone active and where they are now. */
+export interface LiveLocations {
+  week: number | null;
+  weekStale: boolean;
+  rooms: PickerRoom[];
+  participants: LocationEntry[];
+}
+
+/** Handed from a page to a live island so it can open a Realtime socket. */
+export interface RealtimeConfig {
+  url: string;
+  key: string;
+}
+
+/** One participant's attended and absent days in a month (the monthly attendance report). */
+export interface MonthlyTotal {
+  participantId: string;
+  firstName: string;
+  lastName: string;
+  presentDays: number;
+  absentDays: number;
+}
+
+/** A group's participants in the monthly report; `groupName` is null for those without a group. */
+export interface MonthlyTotalsGroup {
+  groupId: string | null;
+  groupName: string | null;
+  participants: MonthlyTotal[];
 }

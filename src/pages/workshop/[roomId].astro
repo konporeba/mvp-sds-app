@@ -1,0 +1,54 @@
+---
+import AttendanceList from "@/components/attendance/AttendanceList";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import WeekReminder from "@/components/WeekReminder.astro";
+import WorkshopSwitcher from "@/components/WorkshopSwitcher.astro";
+import Layout from "@/layouts/Layout.astro";
+import { formatLongDay } from "@/lib/dates";
+import { idSchema } from "@/lib/schemas/id";
+import { getWorkshopAttendance, listWorkshops } from "@/lib/services/attendance";
+import { getRotation } from "@/lib/services/rotation";
+import { createClient, getRealtimeConfig } from "@/lib/supabase";
+
+// The attendance screen for one workshop: who is here this rotation week, and today's marks.
+const parsed = idSchema.safeParse(Astro.params.roomId);
+const roomId = parsed.success ? parsed.data : "";
+if (!parsed.success) {
+  Astro.response.status = 404;
+}
+
+const supabase = parsed.success ? createClient(Astro.request.headers, Astro.cookies) : null;
+const [attendance, workshops, rotation] = supabase
+  ? await Promise.all([getWorkshopAttendance(supabase, roomId), listWorkshops(supabase), getRotation(supabase)])
+  : [null, null, null];
+
+const failed = [attendance, workshops, rotation].flatMap((r) => (r && !r.ok ? [r.message] : []));
+const loadError = failed[0] ?? (supabase || !parsed.success ? null : "Baza danych jest chwilowo niedostępna.");
+const data = attendance?.ok ? attendance.data : null;
+const rooms = workshops?.ok ? workshops.data : [];
+---
+
+<Layout title="Obecność">
+  <AppShell title="Obecność" subtitle={formatLongDay()}>
+    <Notice error={loadError} />
+
+    {!loadError && !data && (
+      <div class="flex max-w-2xl flex-col gap-3">
+        <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Nie znaleziono pracowni.</p>
+        <a href="/workshop" class="text-link text-sm font-semibold underline underline-offset-2">
+          Wybierz pracownię
+        </a>
+      </div>
+    )}
+
+    {data && Astro.locals.user && (
+      <div class="flex max-w-2xl flex-col gap-4">
+        {rotation?.ok && <WeekReminder rotation={rotation.data} audience="staff" />}
+        <AttendanceList client:load initial={data} userId={Astro.locals.user.id} realtime={getRealtimeConfig()}>
+          <WorkshopSwitcher slot="switcher" current={roomId} workshops={rooms} />
+        </AttendanceList>
+      </div>
+    )}
+  </AppShell>
+</Layout>

@@ -1,9 +1,19 @@
 ---
-import { ArrowRight, CalendarRange, DoorOpen, UserCog, Users, UsersRound } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  CalendarRange,
+  ClipboardCheck,
+  DoorOpen,
+  UserCog,
+  Users,
+  UsersRound,
+} from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import Layout from "@/layouts/Layout.astro";
 import { logError } from "@/lib/log";
-import { romanWeek } from "@/lib/rotation";
+import { currentMonth, monthLabel } from "@/lib/attendance-months";
+import { facilityToday, romanWeek } from "@/lib/rotation";
 import { listGroups } from "@/lib/services/groups";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient } from "@/lib/supabase";
@@ -36,15 +46,31 @@ async function countCaregivers() {
   return count;
 }
 
-const [rooms, participants, caregivers, rotationResult, groupsResult] = await Promise.all([
+async function countUpcomingEvents() {
+  if (!supabase) return null;
+  const { count, error } = await supabase
+    .from("calendar_events")
+    .select("id", { count: "exact", head: true })
+    .gte("starts_on", facilityToday());
+  if (error) {
+    logError("admin_count_failed", { table: "calendar_events", code: error.code, message: error.message });
+    return null;
+  }
+  return count;
+}
+
+const [rooms, participants, caregivers, rotationResult, groupsResult, events] = await Promise.all([
   countActive("rooms"),
   countActive("participants"),
   countCaregivers(),
   supabase ? getRotation(supabase) : null,
   supabase ? listGroups(supabase) : null,
+  countUpcomingEvents(),
 ]);
 const currentWeek = rotationResult?.ok ? rotationResult.data.currentWeek : null;
 
+// The attendance tile names the running month, e.g. "Październik".
+const [monthName] = monthLabel(currentMonth(facilityToday())).split(" ");
 const sections = [
   { href: "/admin/rooms", label: "Pokoje", note: "Pracownie i specjaliści", count: rooms, Icon: DoorOpen },
   {
@@ -68,12 +94,26 @@ const sections = [
     count: groupsResult?.ok ? groupsResult.data.length : null,
     Icon: UsersRound,
   },
+  {
+    href: "/admin/calendar",
+    label: "Kalendarz",
+    note: "Wydarzenia dla pracowników",
+    count: events,
+    Icon: CalendarDays,
+  },
+  {
+    href: "/admin/attendance",
+    label: "Frekwencja",
+    note: "Dni obecności w miesiącu",
+    count: monthName.charAt(0).toLocaleUpperCase("pl") + monthName.slice(1),
+    Icon: ClipboardCheck,
+  },
   { href: "/admin/accounts", label: "Konta", note: "Pracownicy i ich pracownie", count: caregivers, Icon: UserCog },
 ];
 ---
 
 <Layout title="Administracja">
-  <AppShell title="Administracja" subtitle="Pokoje, uczestnicy, plan zajęć i konta placówki">
+  <AppShell title="Administracja" subtitle="Pokoje, uczestnicy, plan zajęć, kalendarz i konta placówki">
     <div class="grid max-w-2xl gap-3 sm:grid-cols-2">
       {sections.map(({ href, label, note, count, Icon }) => (
         <a

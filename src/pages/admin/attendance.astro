@@ -1,0 +1,111 @@
+---
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { currentMonth, monthLabel, nextMonth, parseMonth, previousMonth } from "@/lib/attendance-months";
+import { formatDate } from "@/lib/dates";
+import { facilityToday } from "@/lib/rotation";
+import { getMonthlyTotals } from "@/lib/services/attendance-totals";
+import { createClient } from "@/lib/supabase";
+
+const today = facilityToday();
+const month = parseMonth(Astro.url.searchParams.get("month"), today);
+const previous = previousMonth(month);
+const next = nextMonth(month, today);
+const running = month === currentMonth(today);
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const result = supabase ? await getMonthlyTotals(supabase, month) : null;
+const groups = result?.ok ? result.data : [];
+const loadError = result && !result.ok ? result.message : supabase ? null : "Baza danych jest chwilowo niedostępna.";
+
+const navLink =
+  "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-sm border focus-visible:ring-2 focus-visible:outline-none";
+const navOff = "flex size-11 shrink-0 items-center justify-center rounded-sm border border-transparent opacity-30";
+---
+
+<Layout title="Frekwencja">
+  <AppShell title="Frekwencja" subtitle="Dni obecności uczestników w miesiącu">
+    <div class="flex max-w-2xl flex-col gap-4">
+      <a
+        href="/admin"
+        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Administracja
+      </a>
+
+      <Notice error={loadError} />
+
+      <nav class="flex items-center justify-between gap-3" aria-label="Miesiąc">
+        {previous ? (
+          <a
+            href={`/admin/attendance?month=${previous}`}
+            class:list={navLink}
+            aria-label={`Poprzedni miesiąc: ${monthLabel(previous)}`}
+          >
+            <ChevronLeft className="size-5" aria-hidden="true" />
+          </a>
+        ) : (
+          <span class:list={navOff} aria-hidden="true">
+            <ChevronLeft className="size-5" />
+          </span>
+        )}
+        <div class="flex flex-col items-center text-center">
+          <h2 class="font-display text-title text-xl font-bold capitalize">{monthLabel(month)}</h2>
+          {running && <p class="text-muted-foreground text-xs">Stan na dziś, {formatDate(today)}</p>}
+        </div>
+        {next ? (
+          <a
+            href={`/admin/attendance?month=${next}`}
+            class:list={navLink}
+            aria-label={`Następny miesiąc: ${monthLabel(next)}`}
+          >
+            <ChevronRight className="size-5" aria-hidden="true" />
+          </a>
+        ) : (
+          <span class:list={navOff} aria-hidden="true">
+            <ChevronRight className="size-5" />
+          </span>
+        )}
+      </nav>
+
+      {!loadError && groups.length === 0 && (
+        <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Brak uczestników do pokazania w tym miesiącu.</p>
+      )}
+
+      {groups.map((group) => (
+        <section class="glass rounded-3xl p-5" aria-label={group.groupName ?? "Bez grupy"}>
+          <h3 class="text-label mb-2 text-[13px] font-semibold">{group.groupName ?? "Bez grupy"}</h3>
+          <table class="w-full text-[15px]">
+            <thead>
+              <tr class="text-muted-foreground text-left text-xs">
+                <th scope="col" class="py-1 font-semibold">
+                  Uczestnik
+                </th>
+                <th scope="col" class="w-24 py-1 text-right font-semibold">
+                  Obecny
+                </th>
+                <th scope="col" class="w-24 py-1 text-right font-semibold">
+                  Nieobecny
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {group.participants.map((p) => (
+                <tr class="border-input border-t">
+                  <th scope="row" class="py-2 text-left font-normal">
+                    {p.lastName} {p.firstName}
+                  </th>
+                  <td class="py-2 text-right font-semibold tabular-nums">{p.presentDays}</td>
+                  <td class="text-muted-foreground py-2 text-right tabular-nums">{p.absentDays}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))}
+    </div>
+  </AppShell>
+</Layout>

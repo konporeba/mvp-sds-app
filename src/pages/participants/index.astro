@@ -1,78 +1,38 @@
 ---
-import { ChevronRight } from "lucide-react";
+import LocationList from "@/components/attendance/LocationList";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
+import WeekReminder from "@/components/WeekReminder.astro";
 import Layout from "@/layouts/Layout.astro";
-import { romanWeek, workshopFor } from "@/lib/rotation";
-import { fullName, listParticipants } from "@/lib/services/participants";
+import { romanWeek } from "@/lib/rotation";
+import { getLocations } from "@/lib/services/moves";
 import { getRotation } from "@/lib/services/rotation";
-import { createClient } from "@/lib/supabase";
-import { cn } from "@/lib/utils";
-import type { Participant } from "@/types";
+import { createClient, getRealtimeConfig } from "@/lib/supabase";
 
-// Every signed-in user: active participants with their group and this week's workshop
-// (FR-018). S-05's "who is where" overview grows from this list.
+// Every signed-in user: active participants and where they are now (FR-011), live. The
+// island refetches /api/locations when a move or mark changes anywhere.
 const supabase = createClient(Astro.request.headers, Astro.cookies);
-const [participantsResult, rotationResult] = supabase
-  ? await Promise.all([listParticipants(supabase, { archived: false }), getRotation(supabase)])
+const [locationsResult, rotationResult] = supabase
+  ? await Promise.all([getLocations(supabase), getRotation(supabase)])
   : [null, null];
-const participants: Participant[] = participantsResult?.ok ? participantsResult.data : [];
+const locations = locationsResult?.ok ? locationsResult.data : null;
 const rotation = rotationResult?.ok ? rotationResult.data : null;
-const failed = [participantsResult, rotationResult].flatMap((r) => (r && !r.ok ? [r.message] : []));
+const failed = [locationsResult, rotationResult].flatMap((r) => (r && !r.ok ? [r.message] : []));
 const loadError = failed[0] ?? (supabase ? null : "Baza danych jest chwilowo niedostępna.");
 
-const week = rotation?.currentWeek ?? null;
-const weekLabel = week === null ? "Tydzień rotacji nie jest ustawiony" : `Tydzień ${romanWeek(week)}`;
-
-function workshopName(p: Participant) {
-  if (!rotation || week === null || !p.groupId) return null;
-  return workshopFor(rotation, p.groupId, week)?.name ?? null;
-}
-
-function initials(p: Participant) {
-  return `${p.firstName.charAt(0)}${p.lastName.charAt(0)}`.toLocaleUpperCase("pl");
-}
-
-const muted = "text-muted-foreground";
+const count = locations?.participants.length ?? 0;
+const weekLabel =
+  locations?.week == null ? "Tydzień rotacji nie jest ustawiony" : `Tydzień ${romanWeek(locations.week)}`;
+const audience = Astro.locals.role === "admin" ? "admin" : "staff";
 ---
 
 <Layout title="Uczestnicy">
-  <AppShell
-    title="Uczestnicy"
-    subtitle={`${weekLabel} · ${participants.length === 1 ? "1 uczestnik" : `${participants.length} uczestników`}`}
-  >
+  <AppShell title="Uczestnicy" subtitle={`${weekLabel} · ${count === 1 ? "1 uczestnik" : `${count} uczestników`}`}>
     <div class="flex max-w-3xl flex-col gap-4">
       <Notice error={loadError} />
-
-      {participants.length === 0 ? (
-        <p class:list={cn("glass rounded-3xl p-5 text-sm", muted)}>Nie ma jeszcze uczestników.</p>
-      ) : (
-        <ul class="glass flex flex-col rounded-3xl p-2">
-          {participants.map((p) => (
-            <li class="border-border border-t first:border-t-0">
-              <a
-                href={`/participants/${p.id}`}
-                class="hover:bg-nav-active focus-visible:ring-ring flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-              >
-                <span
-                  class="bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm text-xs font-bold"
-                  aria-hidden="true"
-                >
-                  {initials(p)}
-                </span>
-                <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate text-[14.5px] font-semibold">{fullName(p)}</span>
-                  <span class:list={cn("text-xs", muted)}>{p.groupName ? `Grupa ${p.groupName}` : "Bez grupy"}</span>
-                </span>
-                <span class="flex flex-col items-end text-right">
-                  <span class:list={cn("text-[11px]", muted)}>W tym tygodniu</span>
-                  <span class="text-sm font-semibold">{workshopName(p) ?? "—"}</span>
-                </span>
-                <ChevronRight className="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" />
-              </a>
-            </li>
-          ))}
-        </ul>
+      {rotation && <WeekReminder rotation={rotation} audience={audience} link={audience === "admin"} />}
+      {locations && Astro.locals.user && (
+        <LocationList client:load initial={locations} userId={Astro.locals.user.id} realtime={getRealtimeConfig()} />
       )}
     </div>
   </AppShell>

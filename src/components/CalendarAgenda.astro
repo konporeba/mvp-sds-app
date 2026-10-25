@@ -1,0 +1,44 @@
+---
+// One list of events grouped by day. Today's heading is marked and events announced since the user
+// last opened the calendar carry a "Nowe" badge.
+import { dayHeading, eventWhen, type DayGroup } from "@/lib/calendar";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  groups: DayGroup[];
+  /** Ids of the events that are new for this user. */
+  newIds?: Set<string>;
+}
+
+const { groups, newIds = new Set<string>() } = Astro.props;
+---
+
+<div class="flex flex-col gap-3">
+  {groups.map((group) => (
+    <section class="glass rounded-3xl p-4" aria-labelledby={`day-${group.date}`}>
+      <h3
+        id={`day-${group.date}`}
+        class:list={cn("text-[13px] font-semibold", group.isToday ? "text-primary" : "text-muted-foreground")}
+      >
+        {dayHeading(group.date)}
+        {group.isToday && <span> · dziś</span>}
+      </h3>
+      <ul class="mt-2 flex flex-col gap-2">
+        {group.events.map((event) => (
+          <li class="flex flex-col gap-0.5">
+            <span class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-semibold">{event.title}</span>
+              {newIds.has(event.id) && (
+                <span class="bg-accent text-accent-foreground rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                  Nowe
+                </span>
+              )}
+            </span>
+            <span class="text-muted-foreground text-xs">{eventWhen(event)}</span>
+            {event.note && <span class="text-sm whitespace-pre-line">{event.note}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</div>

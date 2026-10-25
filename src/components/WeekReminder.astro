@@ -9,14 +9,21 @@ interface Props {
   rotation: Rotation;
   /** Link to the plan (for pages other than the plan itself). */
   link?: boolean;
+  /** Staff cannot set the week: their wording says what the stale week means for the list. */
+  audience?: "admin" | "staff";
 }
 
-const { rotation, link = false } = Astro.props;
+const { rotation, link = false, audience = "admin" } = Astro.props;
 const stale = isWeekStale(rotation);
+const isSet = rotation.currentWeek !== null && rotation.setAt !== null;
 const message =
-  rotation.currentWeek !== null && rotation.setAt !== null
-    ? `Ustaw tydzień rotacji — nadal tydzień ${romanWeek(rotation.currentWeek)}, ustawiony ${formatSetDate(rotation.setAt)}.`
-    : "Tydzień rotacji nie jest ustawiony.";
+  audience === "staff"
+    ? isSet
+      ? "Tydzień rotacji nie został ustawiony w tym tygodniu — lista może być nieaktualna. Daj znać administratorowi."
+      : "Tydzień rotacji nie jest ustawiony — nie wiadomo, kto jest w tej pracowni."
+    : rotation.currentWeek !== null && rotation.setAt !== null
+      ? `Ustaw tydzień rotacji — nadal tydzień ${romanWeek(rotation.currentWeek)}, ustawiony ${formatSetDate(rotation.setAt)}.`
+      : "Tydzień rotacji nie jest ustawiony.";
 ---
 
 {stale && (
@@ -26,7 +33,7 @@ const message =
   >
     <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
     <span class="flex-1">{message}</span>
-    {link && (
+    {link && audience === "admin" && (
       <a href="/admin/schedule" class="font-semibold underline underline-offset-2">
         Ustaw tydzień
       </a>

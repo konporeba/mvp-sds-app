@@ -1,0 +1,81 @@
+---
+import { CircleAlert, ChevronRight, Shapes } from "lucide-react";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { getOwnWorkshop } from "@/lib/services/accounts";
+import { listWorkshops } from "@/lib/services/attendance";
+import { createClient } from "@/lib/supabase";
+import type { Room } from "@/types";
+
+// Where caregivers land after signing in: straight into their own workshop. The admin, and a
+// caregiver without a workshop, pick one here. The attendance screen is /workshop/<id>.
+const { user, role } = Astro.locals;
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+let loadError: string | null = supabase ? null : "Baza danych jest chwilowo niedostępna.";
+let unassigned = false;
+let workshops: Room[] = [];
+
+if (supabase && user) {
+  if (role === "caregiver") {
+    const own = await getOwnWorkshop(supabase, user.id);
+    if (!own.ok) {
+      loadError = "Nie udało się wczytać pracowni. Odśwież stronę.";
+    } else if (own.data) {
+      Astro.response.status = 302;
+      Astro.response.headers.set("Location", `/workshop/${own.data.id}`);
+    } else {
+      unassigned = true;
+    }
+  }
+  if (!loadError && Astro.response.status !== 302) {
+    const result = await listWorkshops(supabase);
+    if (result.ok) {
+      workshops = result.data;
+    } else {
+      loadError = result.message;
+    }
+  }
+}
+---
+
+<Layout title="Obecność">
+  <AppShell title="Obecność" subtitle="Wybierz pracownię">
+    <div class="flex max-w-2xl flex-col gap-3">
+      <Notice error={loadError} />
+
+      {unassigned && (
+        <p
+          role="status"
+          class="bg-warning-soft text-warning flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
+        >
+          <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
+          Nie masz przypisanej pracowni. Wybierz pracownię z listy albo skontaktuj się z administratorem.
+        </p>
+      )}
+
+      {!loadError &&
+        (workshops.length === 0 ? (
+          <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Nie ma jeszcze żadnej pracowni.</p>
+        ) : (
+          <ul class="glass flex flex-col rounded-3xl p-2">
+            {workshops.map((w) => (
+              <li class="border-border border-t first:border-t-0">
+                <a
+                  href={`/workshop/${w.id}`}
+                  class="hover:bg-nav-active focus-visible:ring-ring flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  <span class="bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm">
+                    <Shapes className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <span class="flex-1 text-[14.5px] font-semibold">{w.name}</span>
+                  <ChevronRight className="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ))}
+    </div>
+  </AppShell>
+</Layout>

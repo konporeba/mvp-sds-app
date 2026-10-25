@@ -12,9 +12,14 @@ import type { CaregiverAccount } from "@/types";
 // own client, so RLS and the profiles triggers apply as for any other admin edit.
 
 const NOT_FOUND = "Nie znaleziono konta.";
-const NOT_CONFIGURED = "Tworzenie kont nie jest skonfigurowane (klucz serwisowy lub wysyłka e-maili).";
+const NOT_CONFIGURED =
+  "Tworzenie kont i resetowanie haseł nie jest skonfigurowane (klucz serwisowy lub wysyłka e-maili).";
 const EMAIL_TAKEN = "Konto z tym adresem e-mail już istnieje.";
 const NOT_ALLOWED = "Tylko administrator może tworzyć konta.";
+const RESET_NOT_ALLOWED = "Tylko administrator może resetować hasła.";
+const RESET_INCOMPLETE = "Nie udało się dokończyć resetu hasła. Zresetuj hasło ponownie.";
+const RESET_EMAIL_FAILED =
+  "Hasło zostało zmienione, ale e-mail nie został wysłany. Użytkownik nie może się zalogować — zresetuj hasło ponownie.";
 const EMAIL_FAILED = "Nie udało się wysłać e-maila z hasłem, więc konto nie zostało utworzone. Spróbuj ponownie.";
 const ROLLBACK_FAILED = " Konto mogło zostać utworzone tylko częściowo — sprawdź listę kont.";
 
@@ -84,18 +89,18 @@ export async function getCaregiver(
   return success(data ? toAccount(data) : null);
 }
 
-/** The signed-in caregiver's workshop name (RLS shows them only their own profile); null when unassigned. */
-export async function getOwnWorkshopName(
+/** The signed-in caregiver's workshop (RLS shows them only their own profile); null when unassigned. */
+export async function getOwnWorkshop(
   supabase: SupabaseClient,
   userId: string,
-): Promise<ServiceResult<string | null>> {
+): Promise<ServiceResult<{ id: string; name: string } | null>> {
   const { data, error } = await supabase
     .from("profiles")
-    .select("workshop:rooms(name)")
+    .select("workshop:rooms(id, name)")
     .eq("id", userId)
-    .maybeSingle<{ workshop: { name: string } | null }>();
+    .maybeSingle<{ workshop: { id: string; name: string } | null }>();
   if (error) return failure("workshop_lookup_failed", error);
-  return success(data?.workshop?.name ?? null);
+  return success(data?.workshop ?? null);
 }
 
 export async function updateCaregiver(
@@ -112,6 +117,29 @@ export async function updateCaregiver(
     .maybeSingle<ProfileRow>();
   if (error) return failure("account_save_failed", error, ACCOUNT_ERRORS);
   return data ? success(toAccount(data)) : { ok: false, message: NOT_FOUND };
+}
+
+/**
+ * The service-role client bypasses RLS, so first confirm through the caller's own session that
+ * they are the admin: the route guard must not be the only line of defence. Also checks that
+ * the service key and email are configured.
+ */
+async function requireAdmin(supabase: SupabaseClient, notAllowed: string): Promise<ServiceResult<SupabaseClient>> {
+  const roleCheck: { data: unknown; error: PostgrestError | null } = await supabase.rpc("is_admin");
+  if (roleCheck.error) {
+    logError("account_admin_check_failed", { code: roleCheck.error.code, message: roleCheck.error.message });
+    return { ok: false, message: SAVE_FAILED };
+  }
+  if (roleCheck.data !== true) {
+    return { ok: false, message: notAllowed };
+  }
+
+  const admin = createAdminClient();
+  if (!admin || !emailConfigured()) {
+    logError("account_not_configured", { serviceRole: Boolean(admin), email: emailConfigured() });
+    return { ok: false, message: NOT_CONFIGURED };
+  }
+  return success(admin);
 }
 
 interface CreateCaregiver {
@@ -132,22 +160,9 @@ export async function createCaregiver({
   input,
   signInUrl,
 }: CreateCaregiver): Promise<ServiceResult<CaregiverAccount>> {
-  // The service-role client bypasses RLS, so first confirm through the caller's own session that
-  // they are the admin: the route guard must not be the only line of defence.
-  const roleCheck: { data: unknown; error: PostgrestError | null } = await supabase.rpc("is_admin");
-  if (roleCheck.error) {
-    logError("account_admin_check_failed", { code: roleCheck.error.code, message: roleCheck.error.message });
-    return { ok: false, message: SAVE_FAILED };
-  }
-  if (roleCheck.data !== true) {
-    return { ok: false, message: NOT_ALLOWED };
-  }
-
-  const admin = createAdminClient();
-  if (!admin || !emailConfigured()) {
-    logError("account_create_not_configured", { serviceRole: Boolean(admin), email: emailConfigured() });
-    return { ok: false, message: NOT_CONFIGURED };
-  }
+  const checked = await requireAdmin(supabase, NOT_ALLOWED);
+  if (!checked.ok) return checked;
+  const admin = checked.data;
 
   const password = generatePassword();
   const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -193,6 +208,60 @@ export async function createCaregiver({
   return success(toAccount(saved));
 }
 
+interface ResetPassword {
+  /** The signed-in admin's client. */
+  supabase: SupabaseClient;
+  id: string;
+  /** Absolute sign-in URL for the email. */
+  signInUrl: string;
+}
+
+/**
+ * Sets a new generated password, ends the caregiver's sessions, then emails the password.
+ * The email goes last because it cannot be recalled. Unlike account creation there is nothing
+ * to roll back: the old password and sessions are already dead, so when a later step fails the
+ * admin is told to reset again (the user stays locked out until a reset succeeds).
+ */
+export async function resetCaregiverPassword({
+  supabase,
+  id,
+  signInUrl,
+}: ResetPassword): Promise<ServiceResult<CaregiverAccount>> {
+  const checked = await requireAdmin(supabase, RESET_NOT_ALLOWED);
+  if (!checked.ok) return checked;
+  const admin = checked.data;
+
+  const found = await getCaregiver(supabase, id);
+  if (!found.ok) return { ok: false, message: SAVE_FAILED };
+  const account = found.data;
+  if (!account?.email) return { ok: false, message: NOT_FOUND };
+
+  const password = generatePassword();
+  const { error: updateError } = await admin.auth.admin.updateUserById(id, { password });
+  if (updateError) {
+    logError("password_reset_failed", { userId: id, code: updateError.code, status: updateError.status });
+    return { ok: false, message: SAVE_FAILED };
+  }
+
+  const { error: sessionsError } = await supabase.rpc("end_user_sessions", { target: id });
+  if (sessionsError) {
+    logError("password_reset_sessions_failed", { userId: id, code: sessionsError.code });
+    return { ok: false, message: RESET_INCOMPLETE };
+  }
+
+  const sent = await sendEmail({
+    to: account.email,
+    subject: "Nowe hasło do SDS",
+    text: resetEmail({ firstName: account.firstName, email: account.email, password, signInUrl }),
+  });
+  if (!sent.ok) {
+    logError("password_reset_email_failed", { userId: id });
+    return { ok: false, message: RESET_EMAIL_FAILED };
+  }
+
+  return success(account);
+}
+
 /** Deletes the half-made user and reports `message`, noting when the delete failed too. */
 async function withRollback(admin: SupabaseClient, userId: string, message: string): Promise<ServiceResult<never>> {
   const { error } = await admin.auth.admin.deleteUser(userId);
@@ -217,6 +286,29 @@ function accountEmail({
   return `Dzień dobry, ${firstName}!
 
 Administrator utworzył dla Ciebie konto w aplikacji SDS.
+
+Adres logowania: ${signInUrl}
+E-mail: ${email}
+Hasło: ${password}
+
+Jeśli zgubisz hasło, poproś administratora o nowe.
+`;
+}
+
+function resetEmail({
+  firstName,
+  email,
+  password,
+  signInUrl,
+}: {
+  firstName: string | null;
+  email: string;
+  password: string;
+  signInUrl: string;
+}) {
+  return `Dzień dobry${firstName ? `, ${firstName}` : ""}!
+
+Administrator zresetował Twoje hasło w aplikacji SDS. Zostałeś(-aś) wylogowany(-a) na wszystkich urządzeniach.
 
 Adres logowania: ${signInUrl}
 E-mail: ${email}

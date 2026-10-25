@@ -189,7 +189,9 @@ npm run create-admin -- natalia@example.com
 
 It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (from `.env` or the environment; for the local stack the key is `SERVICE_ROLE_KEY` in `npx supabase status -o env`). It refuses to run if an admin already exists or the email is taken, and prints a generated password once — hand it to the admin in person.
 
-Caregiver accounts are created by the admin in the app (**Konta**), not with a script: the app generates the password and emails it to the caregiver (see [Email (Resend)](#email-resend)). The service-role key bypasses RLS; in the app only `src/lib/supabase-admin.ts` reads it, to create and delete auth users.
+Caregiver accounts are created by the admin in the app (**Konta**), not with a script: the app generates the password and emails it to the caregiver (see [Email (Resend)](#email-resend)). The service-role key bypasses RLS; in the app only `src/lib/supabase-admin.ts` reads it, to create, update the password of and delete auth users.
+
+To reset a caregiver's password (a lost phone, a departing caregiver) the admin opens the account and confirms **Zresetuj hasło**: the app sets a new generated password, ends the caregiver's sessions (`public.end_user_sessions`) and emails the password. The app rejects the old session on the next request, but Supabase's REST API accepts an access token it has already issued until it expires (`jwt_expiry`, 1 hour by default), so a stolen phone can still call it directly for that long. This is accepted; shorten `jwt_expiry` if it ever matters. If the email fails the password is already changed: the admin resets again.
 
 ### Hosted Supabase setup
 
@@ -249,7 +251,7 @@ Until all of `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and `EMAIL_FROM` are 
 
 ### Logs
 
-Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`, `workshop_lookup_failed`; account creation logs `account_admin_check_failed`, `account_create_failed`, `account_create_not_configured`, `account_email_failed`, `account_rollback_failed` (an auth user may be left behind: delete it in Supabase → Authentication → Users), and email sending `email_send_failed`, `email_not_configured`. Wrong passwords are not logged, and no line contains an email, password or token.
+Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`, `workshop_lookup_failed`; account creation and password reset log `account_admin_check_failed`, `account_create_failed`, `account_not_configured`, `account_email_failed`, `account_rollback_failed` (an auth user may be left behind: delete it in Supabase → Authentication → Users), a reset also `password_reset_failed`, `password_reset_sessions_failed`, `password_reset_email_failed`, and email sending `email_send_failed`, `email_not_configured`. Wrong passwords are not logged, and no line contains an email, password or token.
 
 ### Rollback
 
@@ -260,6 +262,43 @@ CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler rollback
 ```
 
 This rolls back **code only**. Migrations already applied stay in place; fix a bad migration forward with a new one.
+
+## Monthly attendance totals
+
+**Frekwencja** (`/admin/attendance?month=YYYY-MM`, admin only) lists each participant's days marked present and absent in a calendar month (Warsaw days), grouped by the participant's current group; the default is the current month, shown up to today. A day counts as attended when its mark is "present": the room stored on the mark is the participant's own workshop by construction, so marks synced late count on the day they were tapped. Active participants are always listed (with zeros); archived ones only in months where they have marks. The counting is done by `public.monthly_attendance_totals(date)`, which refuses everyone but the admin and runs with the caller's rights.
+
+## Offline use
+
+A caregiver can keep marking attendance and moving participants without a connection. Each tap is stored on the device (IndexedDB) with its tap time and sent in order when the connection returns; the screen shows how many changes are waiting and lists the ones the server refused ("Nie zapisano"). A service worker (`public/sw.js`) opens `/workshop/<id>` and `/participants` offline after one online visit and is only registered in production builds (`npm run build && npm run preview`). Signing out clears the cached pages and lists but keeps the queue. Taps older than 3 days are refused; the newest tap time wins when devices disagree. Changes only send while the app is open (iOS has no background sync).
+
+Device checklist (iOS and Android tablets, production):
+
+1. Open a workshop and `/participants` online, switch on airplane mode, mark and move a few participants, close the browser, reopen it: the changes are still marked as waiting.
+2. Switch airplane mode off: the banner reads "Wszystko zapisane" and a second device shows the changes.
+3. Set the tablet clock one hour off, move a participant: ordering against another device stays sensible. Set it a day ahead: the tap is stored with the server's time, not the future.
+
+## Calendar
+
+The admin adds events at `/admin/calendar` (title, date, optional start and end time, optional note); every signed-in user sees them at `/calendar`: upcoming events grouped by day, plus the last 30 days under "Starsze". Caregivers get a dot on the "Kalendarz" item and a card on the dashboard while events announced since they last opened the calendar are waiting.
+
+What is announced is decided by a database trigger on `calendar_events`: an event created for today or later, and a change of date or time to today or later (shown as "zmieniono termin"). Editing only the title or note, deleting, and dating an event in the past announce nothing. The request that saves an announced event emails every account except the author, one message each, and records the result on the event; the admin's list shows "e-mail wysłany" or "e-mail nie wysłany (K)" with a "Wyślij ponownie" button (a resend emails everyone again). There is no automatic retry and the calendar is online-only.
+
+## Reminders
+
+The admin is reminded about decisions and plan evaluations on the dashboard and by email: one month before a participant's `decision_end` / `plan_evaluation_due`, and again one week before if the date has not been changed. Entering a new date restarts the reminders. A date entered when a stage is already past gets only the latest stage (a past date reads "wygasła").
+
+A Cloudflare cron (`triggers.crons` in `wrangler.jsonc`, every 6 hours) runs `scheduled()` in `src/worker.ts`, which calls `runReminderJob()`: `run_deadline_reminders()` creates the due reminders, one digest email goes to the admin's profile address, and `record_reminder_run()` writes the heartbeat. Unsent emails are retried on every run. The dashboard shows "e-mail nie wysłany" and, when no run finished for 36 h, "Sprawdzanie przypomnień nie działa".
+
+Run it by hand against the local stack (needs the built Worker and your `.dev.vars` next to it):
+
+```bash
+npm run build
+cp .dev.vars dist/server/.dev.vars
+npx wrangler dev -c dist/server/wrangler.json --test-scheduled
+curl "http://localhost:8787/cdn-cgi/handler/scheduled"   # use the port wrangler prints
+```
+
+Check production with `select * from reminder_runs order by id desc limit 5` (Supabase SQL editor) and the Cloudflare dashboard (Workers → sds → Settings → Triggers). The first run after a deploy reminds about every date already inside a window, in one email.
 
 ## Smoke test
 

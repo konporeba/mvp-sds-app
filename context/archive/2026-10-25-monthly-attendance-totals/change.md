@@ -1,10 +1,10 @@
 ---
-change_id: annual-schedule
-title: Annual schedule
-status: implementing
-created: 2026-10-24
+change_id: monthly-attendance-totals
+title: Monthly attendance totals
+status: archived
+created: 2026-10-25
 updated: 2026-10-25
-archived_at: null
+archived_at: 2026-10-25T14:24:06Z
 ---
 
 ## Notes

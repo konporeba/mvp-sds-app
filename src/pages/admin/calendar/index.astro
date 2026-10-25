@@ -1,0 +1,116 @@
+---
+import { ChevronRight, MailCheck, MailWarning, MailX, RefreshCw } from "lucide-react";
+import EventForm from "@/components/admin/EventForm";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { eventWhen } from "@/lib/calendar";
+import { takeFlash } from "@/lib/flash";
+import { facilityToday } from "@/lib/rotation";
+import { listAllEvents } from "@/lib/services/calendar";
+import { createClient } from "@/lib/supabase";
+import type { CalendarEvent } from "@/types";
+
+const flash = takeFlash(Astro.cookies);
+// A failed create comes back with what was typed; its error belongs inside the form.
+const createError = flash.values ? flash.error : undefined;
+const pageError = flash.values ? undefined : flash.error;
+
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const result = supabase ? await listAllEvents(supabase) : null;
+const events: CalendarEvent[] = result?.ok ? result.data : [];
+const loadError = result && !result.ok ? result.message : supabase ? null : "Baza danych jest chwilowo niedostępna.";
+
+const today = facilityToday();
+// The database lists newest first; upcoming reads best earliest first.
+const upcoming = events.filter((event) => event.startsOn >= today).reverse();
+const past = events.filter((event) => event.startsOn < today);
+
+function status(event: CalendarEvent) {
+  if (!event.announcedAt) return { text: "bez powiadomienia", tone: "muted" as const, Icon: MailX, resend: false };
+  if (event.notifiedAt) return { text: "e-mail wysłany", tone: "ok" as const, Icon: MailCheck, resend: false };
+  const text = event.emailFailed > 0 ? `e-mail nie wysłany (${event.emailFailed})` : "e-mail nie wysłany";
+  return { text, tone: "warn" as const, Icon: MailWarning, resend: true };
+}
+
+const groups = [
+  { title: "Nadchodzące", empty: "Brak nadchodzących wydarzeń.", list: upcoming },
+  { title: "Minione", empty: "Brak minionych wydarzeń.", list: past },
+];
+---
+
+<Layout title="Kalendarz">
+  <AppShell title="Kalendarz" subtitle="Wydarzenia widoczne dla wszystkich pracowników">
+    <div class="flex max-w-3xl flex-col gap-4">
+      <Notice notice={flash.notice} error={pageError ?? loadError} />
+
+      <section class="glass rounded-3xl p-5" aria-labelledby="add-event">
+        <h2 id="add-event" class="mb-1 text-base font-bold">
+          Dodaj wydarzenie
+        </h2>
+        <p class="text-muted-foreground mb-4 text-sm">
+          Pracownicy dostaną e-mail i zobaczą wydarzenie w aplikacji. Wydarzenie z datą w przeszłości nie wysyła
+          powiadomienia.
+        </p>
+        <EventForm
+          client:load
+          action="/api/admin/calendar"
+          submitLabel="Dodaj wydarzenie"
+          initial={flash.values}
+          serverError={createError}
+        />
+      </section>
+
+      {groups.map(({ title, empty, list }) => (
+        <section class="glass rounded-3xl p-2" aria-label={title}>
+          <h2 class="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            {title} · {list.length}
+          </h2>
+          {list.length === 0 ? (
+            <p class="text-muted-foreground px-3 pb-3 text-sm">{empty}</p>
+          ) : (
+            <ul class="flex flex-col">
+              {list.map((event) => {
+                const state = status(event);
+                return (
+                  <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+                    <a
+                      href={`/admin/calendar/${event.id}`}
+                      class="hover:bg-nav-active focus-visible:ring-ring flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      <span class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate text-sm font-semibold">{event.title}</span>
+                        <span class="text-muted-foreground text-xs">{eventWhen(event)}</span>
+                        <span
+                          class:list={[
+                            "mt-0.5 flex items-center gap-1 text-xs font-medium",
+                            state.tone === "warn" ? "text-warning" : "text-muted-foreground",
+                          ]}
+                        >
+                          <state.Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                          {state.text}
+                        </span>
+                      </span>
+                      <ChevronRight className="text-muted-foreground size-[18px]" aria-label="Edytuj" />
+                    </a>
+                    {state.resend && (
+                      <form method="POST" action={`/api/admin/calendar/${event.id}/resend`}>
+                        <button
+                          type="submit"
+                          class="bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center gap-1.5 rounded-sm border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          <RefreshCw className="size-4" aria-hidden="true" />
+                          Wyślij ponownie
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  </AppShell>
+</Layout>

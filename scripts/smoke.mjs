@@ -1,16 +1,18 @@
 // Smoke test: proves the built app, the Cloudflare adapter, the sign-up lock-down and the role guard work together.
-// Zero dependencies on purpose. Run against a live server (dev or preview) backed by local or cloud Supabase:
+// No dependencies beyond @supabase/supabase-js, which only the Realtime step uses (to open a real socket). Run against a live server (dev or preview) backed by local or cloud Supabase:
 //   BASE_URL=http://localhost:4321 npm run smoke
 // Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
 // The service-role key creates the throwaway test users; they and any rooms, groups and participants the run
 // created are deleted again at the end. The schedule steps append their own workshops to the rotation plan and
 // remove them afterwards, restoring the current week, so an existing plan is left as it was. The account steps read the emailed password from the stack's Mailpit (MAILPIT_URL,
 // default http://127.0.0.1:54324), so the app under test must send email there (EMAIL_TRANSPORT=mailpit).
+// The move steps open a Realtime socket, so the stack must run Realtime (it does in CI and by default locally).
 //
 // SMOKE_MODE=read-only runs only the anonymous steps (redirects, sign-up lock-down, input validation). It needs
 // just SUPABASE_URL and SUPABASE_KEY and creates no users, so CI can run it against production after each deploy.
 
 import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:4321";
@@ -53,7 +55,7 @@ function session() {
     }
   }
 
-  return async function request(path, { method = "GET", form } = {}) {
+  return async function request(path, { method = "GET", form, json } = {}) {
     const response = await fetch(BASE_URL + path, {
       method,
       redirect: "manual",
@@ -61,17 +63,28 @@ function session() {
         Cookie: [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; "),
         Origin: BASE_URL,
         ...(form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+        ...(json ? { "Content-Type": "application/json" } : {}),
       },
-      body: form ? new URLSearchParams(form).toString() : undefined,
+      body: json ? JSON.stringify(json) : form ? new URLSearchParams(form).toString() : undefined,
     });
     storeCookies(response);
+    const body = await response.text();
     return {
       status: response.status,
       location: response.headers.get("location") ?? "",
       flash: readFlash(response),
-      body: await response.text(),
+      body,
+      data: parseJson(body),
     };
   };
+}
+
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 // The admin pages' one-shot outcome cookie (src/lib/flash.ts), if this response set one.
@@ -131,11 +144,11 @@ async function createUser(label) {
   return { ...result, email, id: result.data?.id };
 }
 
-// The account email for `to`, once it reaches Mailpit: its id and the password in it. Null if it never arrives.
-async function readAccountEmail(to) {
+// The account email for `to` (with `subject`, when given), once it reaches Mailpit: its id and the password in it. Null if it never arrives.
+async function readAccountEmail(to, subject) {
   for (let attempt = 0; attempt < 20; attempt++) {
     try {
-      const query = encodeURIComponent(`to:"${to}"`);
+      const query = encodeURIComponent(subject ? `to:"${to}" subject:"${subject}"` : `to:"${to}"`);
       const search = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`)).json();
       const id = search.messages?.[0]?.ID;
       if (id) {
@@ -330,6 +343,67 @@ async function participantSteps(admin, caregiverUser) {
     { status: 200, check: (r) => Array.isArray(r.data) && r.data.length === 0, label: "200 with no rows" },
   );
 
+  // Deadline reminders: a decision ending in 20 days is reminded at once; a new date restarts them.
+  // The job itself runs in the Worker's cron; here its SQL functions run with the service key.
+  const inDays = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const setDecisionEnd = (days) =>
+    admin(`/api/admin/participants/${id}`, {
+      method: "POST",
+      form: { ...form, decisionKind: "one_year", decisionStart: inDays(days - 300), decisionEnd: inDays(days) },
+    });
+  const remindersOf = (token) =>
+    supabaseRequest(`/rest/v1/open_deadline_reminders?participant_id=eq.${id}&select=stage,due_date`, {
+      ...(token ? { key: SUPABASE_KEY, token } : {}),
+    });
+  await step("admin enters a decision ending in 20 days", () => setDecisionEnd(20), noticed("/admin/participants"));
+  await step(
+    "the reminder job creates the month reminder",
+    () => supabaseRequest("/rest/v1/rpc/run_deadline_reminders", { method: "POST", body: {} }),
+    { status: 200, check: (r) => Number(r.data) >= 1, label: "200 with at least one reminder created" },
+  );
+  await step("the reminder is open for the participant", () => remindersOf(), {
+    status: 200,
+    check: (r) => r.data?.length === 1 && r.data[0].stage === "month" && r.data[0].due_date === inDays(20),
+    label: "200 with one month reminder",
+  });
+  await step("running the job again creates nothing for them", () => remindersOf(), {
+    status: 200,
+    check: (r) => r.data?.length === 1,
+    label: "200 with still one reminder",
+  });
+  await step("the admin's dashboard names the participant", () => admin("/dashboard"), {
+    status: 200,
+    check: (r) => r.body.includes(lastName),
+    label: `200 naming ${lastName}`,
+  });
+  await step("a caregiver reads no reminders", () => remindersOf(token), {
+    status: 200,
+    check: (r) => Array.isArray(r.data) && r.data.length === 0,
+    label: "200 with no rows",
+  });
+  await step(
+    "the pending email carries the participant",
+    () => supabaseRequest("/rest/v1/rpc/pending_reminder_emails", { method: "POST", body: {} }),
+    {
+      status: 200,
+      check: (r) => r.data?.some((row) => row.participant_id === id),
+      label: "200 listing the participant",
+    },
+  );
+  await step("admin renews the decision", () => setDecisionEnd(400), noticed("/admin/participants"));
+  await step("the old reminder is closed", () => remindersOf(), {
+    status: 200,
+    check: (r) => Array.isArray(r.data) && r.data.length === 0,
+    label: "200 with no open reminder",
+  });
+  await step("the dashboard no longer names the participant", () => admin("/dashboard"), {
+    status: 200,
+    check: (r) => !r.body.includes(lastName),
+    label: `200 without ${lastName}`,
+  });
+  // Reminders keep their participant (on delete restrict): clear them before the delete step below.
+  await supabaseRequest(`/rest/v1/deadline_reminders?participant_id=eq.${id}`, { method: "DELETE" });
+
   for (const action of ["archive", "restore", "delete"]) {
     await step(
       `admin can ${action} a participant`,
@@ -410,7 +484,11 @@ async function accountSteps(admin) {
     status: 302,
     location: "/workshop",
   });
-  await step("workshop page shows the caregiver's workshop", () => caregiver("/workshop"), {
+  await step("workshop sends the caregiver to their workshop", () => caregiver("/workshop"), {
+    status: 302,
+    location: `/workshop/${roomId}`,
+  });
+  await step("workshop attendance page shows the caregiver's workshop", () => caregiver(`/workshop/${roomId}`), {
     status: 200,
     check: (r) => r.body.includes(roomName),
     label: `200 naming ${roomName}`,
@@ -432,6 +510,255 @@ async function accountSteps(admin) {
     check: (r) => r.data?.[0]?.first_name === "Zmieniony",
     label: "200 with the new first name",
   });
+
+  // Password reset: the old password and the old session stop working, the emailed one signs in.
+  await step(
+    "caregiver cannot reset a password",
+    () => caregiver(`/api/admin/accounts/${id}/reset-password`, { method: "POST" }),
+    { status: 403 },
+  );
+  await step(
+    "malformed account id is not found on reset",
+    () => admin("/api/admin/accounts/not-a-uuid/reset-password", { method: "POST" }),
+    { status: 404 },
+  );
+  await step(
+    "admin resets the caregiver's password",
+    () => admin(`/api/admin/accounts/${id}/reset-password`, { method: "POST" }),
+    noticed(`/admin/accounts/${id}`),
+  );
+  const reset = await step(
+    "reset email with a new password arrives",
+    async () => {
+      const found = await readAccountEmail(email, "Nowe hasło do SDS");
+      if (found) createdMailIds.push(found.id);
+      return { status: found?.password ? 200 : 404, location: "", password: found?.password };
+    },
+    { status: 200, check: (r) => r.password !== mail.password, label: "200 with a different password" },
+  );
+  if (!reset.password) return;
+  await step("the caregiver's old session is ended", () => caregiver("/workshop"), {
+    status: 302,
+    location: "/auth/signin",
+  });
+  await step(
+    "the old password no longer signs in",
+    () => session()("/api/auth/signin", { method: "POST", form: { email, password: mail.password } }),
+    { status: 302, location: "/auth/signin" },
+  );
+  await step(
+    "the new password signs in",
+    () => session()("/api/auth/signin", { method: "POST", form: { email, password: reset.password } }),
+    { status: 302, location: "/workshop" },
+  );
+}
+
+// How long a move takes to reach a subscribed caregiver over Realtime. `ms` is null when no event arrives in time;
+// `subscribed` is false when the socket never opened.
+async function realtimeMoveLatency(email, trigger) {
+  const client = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  try {
+    const signedIn = await client.auth.signInWithPassword({ email, password });
+    if (signedIn.error) return { subscribed: false, ms: null };
+    let resolveEvent;
+    // Events from earlier moves can still be in flight; only the one caused by `trigger` counts.
+    let armed = false;
+    const event = new Promise((resolve) => (resolveEvent = resolve));
+    // Realtime reports "Subscribed to PostgreSQL" once the change stream itself is active, which on a
+    // cold service takes seconds; "SUBSCRIBED" only says the channel joined.
+    let streamReady;
+    const ready = new Promise((resolve) => (streamReady = resolve));
+    const channel = client
+      .channel(`smoke-${runId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "participant_moves" }, () => {
+        if (armed) resolveEvent(Date.now());
+      })
+      .on("system", {}, (payload) => {
+        if (payload.extension === "postgres_changes" && payload.status === "ok") streamReady(true);
+      });
+    const opened = new Promise((resolve) => {
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") resolve(true);
+      });
+    });
+    const subscribed = await Promise.race([opened, sleep(10_000, false, { ref: false })]);
+    if (!subscribed) return { subscribed: false, ms: null };
+    // If the message never comes, stop waiting after 15 s and let the latency check below report the failure.
+    await Promise.race([ready, sleep(15_000, false, { ref: false })]);
+    await sleep(200);
+    armed = true;
+    const startedAt = Date.now();
+    await trigger();
+    const receivedAt = await Promise.race([event, sleep(8_000, null, { ref: false })]);
+    return { subscribed: true, ms: receivedAt === null ? null : receivedAt - startedAt };
+  } finally {
+    await client.removeAllChannels();
+    await client.realtime.disconnect();
+  }
+}
+
+// Moves over HTTP: away rows, visitors, the overview, returns, refusals, and the Realtime bound.
+async function moveSteps(admin, caregiver, caregiverUser, { roomA, roomB, participantId, lastName }) {
+  const specialists = [];
+  for (const label of ["Wolny", "Archiwalny"]) {
+    const name = `Smoke Specjalista ${label} ${runId}`;
+    await step(
+      `admin creates specialist room ${label}`,
+      () => admin("/api/admin/rooms", { method: "POST", form: { name, kind: "specialist" } }),
+      noticed("/admin/rooms"),
+    );
+    const room = await supabaseRequest(`/rest/v1/rooms?name=eq.${encodeURIComponent(name)}&select=id,name`);
+    if (room.data?.[0]) {
+      createdRoomIds.push(room.data[0].id);
+      specialists.push(room.data[0]);
+    }
+  }
+  if (specialists.length < 2) {
+    failed++;
+    console.log("FAIL  smoke specialist rooms not found; skipping the remaining move steps");
+    return;
+  }
+  const [specialist, archived] = specialists;
+  const move = (session, roomId) => session("/api/moves", { method: "POST", json: { participantId, roomId } });
+  const attendanceOf = (roomId) => caregiver(`/api/attendance?roomId=${roomId}`);
+  const rowIn = (r) => r.data?.participants?.find((p) => p.id === participantId);
+  const entryIn = (r) => r.data?.participants?.find((p) => p.id === participantId);
+
+  await step("caregiver moves the participant to the specialist", () => move(caregiver, specialist.id), {
+    status: 200,
+    check: (r) => r.data?.move?.roomId === specialist.id && Boolean(r.data.move.movedAt),
+    label: "200 with the move",
+  });
+  await step("workshop list shows the participant away", () => attendanceOf(roomA.id), {
+    status: 200,
+    check: (r) => rowIn(r)?.away?.roomId === specialist.id,
+    label: "200 with away set",
+  });
+  await step("overview shows the specialist room", () => caregiver("/api/locations"), {
+    status: 200,
+    check: (r) => entryIn(r)?.location.roomId === specialist.id && entryIn(r).location.moved === true,
+    label: "200 with the specialist room",
+  });
+  await step("overview page names the participant", () => caregiver("/participants"), {
+    status: 200,
+    check: (r) => r.body.includes(lastName),
+    label: `200 naming ${lastName}`,
+  });
+  await step("caregiver moves the participant into another workshop", () => move(caregiver, roomB.id), {
+    status: 200,
+  });
+  await step("the other workshop lists a visitor", () => attendanceOf(roomB.id), {
+    status: 200,
+    check: (r) => r.data?.visitors?.some((v) => v.id === participantId),
+    label: "200 with a visitor",
+  });
+
+  const latency = await step(
+    "a move reaches a subscribed caregiver over Realtime in under 5 s",
+    async () => {
+      const result = await realtimeMoveLatency(caregiverUser.email, () => move(admin, specialist.id));
+      return {
+        status: result.ms === null ? 504 : 200,
+        location: result.ms === null ? "" : `${result.ms} ms`,
+        ...result,
+      };
+    },
+    { status: 200, check: (r) => r.ms !== null && r.ms < 5000, label: "200 within 5000 ms" },
+  );
+  if (!latency.subscribed) console.log("      the Realtime socket never opened: is Realtime running in this stack?");
+
+  await step("caregiver brings the participant back", () => move(caregiver, null), { status: 200 });
+  await step("overview shows the plan location again", () => caregiver("/api/locations"), {
+    status: 200,
+    check: (r) => entryIn(r)?.location.roomId === roomA.id && entryIn(r).location.moved === false,
+    label: "200 back in the plan workshop",
+  });
+  await step("workshop list no longer shows the participant away", () => attendanceOf(roomA.id), {
+    status: 200,
+    check: (r) => rowIn(r)?.away === null,
+    label: "200 with away cleared",
+  });
+
+  // Taps replayed from the offline queue: retried, late and out of order.
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const clientId = randomUUID();
+  const replayed = () =>
+    caregiver("/api/moves", {
+      method: "POST",
+      json: { participantId, roomId: specialist.id, clientId, tappedAt: ago(0) },
+    });
+  const first = await step("a queued move is accepted", replayed, { status: 200, check: (r) => Boolean(r.data?.move) });
+  await step("the same queued move sent again returns the stored move", replayed, {
+    status: 200,
+    check: (r) => r.data?.move?.movedAt === first.data?.move?.movedAt,
+    label: "200 with the original movedAt",
+  });
+  await step(
+    "the retried move is stored once",
+    () => supabaseRequest(`/rest/v1/participant_moves?client_id=eq.${clientId}&select=id`),
+    { status: 200, check: (r) => r.data?.length === 1, label: "200 with one row" },
+  );
+  await step(
+    "a move tapped earlier than the newest one does not override it",
+    () => caregiver("/api/moves", { method: "POST", json: { participantId, roomId: roomB.id, tappedAt: ago(30) } }),
+    { status: 200 },
+  );
+  await step("the participant is still at the specialist", () => caregiver("/api/locations"), {
+    status: 200,
+    check: (r) => entryIn(r)?.location.roomId === specialist.id,
+    label: "200 still at the specialist",
+  });
+  await step("caregiver brings the participant back again", () => move(caregiver, null), { status: 200 });
+  const markAt = (status, minutes) =>
+    caregiver("/api/attendance", {
+      method: "POST",
+      json: { participantId, roomId: roomA.id, status, tappedAt: ago(minutes) },
+    });
+  await step("a queued mark is accepted", () => markAt("present", 5), { status: 200 });
+  await step("a mark tapped earlier is ignored", () => markAt("absent", 20), {
+    status: 200,
+    check: (r) => r.data?.mark?.status !== "absent" || r.data?.mark === null,
+    label: "200 without overwriting",
+  });
+  await step("the newer mark stands", () => attendanceOf(roomA.id), {
+    status: 200,
+    check: (r) => rowIn(r)?.mark?.status === "present",
+    label: "200 with a present mark",
+  });
+  await step("a clear tapped earlier does not delete the newer mark", () => markAt(null, 20), { status: 200 });
+  await step("the mark survives the older clear", () => attendanceOf(roomA.id), {
+    status: 200,
+    check: (r) => rowIn(r)?.mark?.status === "present",
+    label: "200 with a present mark",
+  });
+  await step("a later clear removes the mark", () => markAt(null, 1), { status: 200 });
+  await step(
+    "a move tapped beyond the window is refused",
+    () =>
+      caregiver("/api/moves", { method: "POST", json: { participantId, roomId: null, tappedAt: ago(5 * 24 * 60) } }),
+    { status: 422 },
+  );
+  await step("a mark tapped beyond the window is refused", () => markAt("present", 5 * 24 * 60), { status: 422 });
+
+  await step(
+    "an archived specialist room is refused",
+    async () => {
+      await admin(`/api/admin/rooms/${archived.id}/archive`, { method: "POST" });
+      return move(caregiver, archived.id);
+    },
+    { status: 422 },
+  );
+  await step("a malformed move is rejected", () => caregiver("/api/moves", { method: "POST", json: { roomId: "x" } }), {
+    status: 400,
+  });
+  await step(
+    "moves need a session",
+    () => session()("/api/moves", { method: "POST", json: { participantId, roomId: null } }),
+    {
+      status: 401,
+    },
+  );
+  await step("locations need a session", () => session()("/api/locations"), { status: 401 });
 }
 
 // The rotation plan over HTTP: columns, grid, week, and what a caregiver then sees.
@@ -535,6 +862,91 @@ async function scheduleSteps(admin, caregiverUser) {
     () => caregiver(`/participants/${participantId ?? "missing"}`),
     { status: 200, check: (r) => r.body.includes(roomA.name), label: `200 naming ${roomA.name}` },
   );
+  const roomQuery = `/api/attendance?roomId=${roomA.id}`;
+  const listsParticipant = (r) => r.data?.participants?.some((p) => p.id === participantId);
+  const markOf = (r) => r.data?.participants?.find((p) => p.id === participantId)?.mark ?? null;
+  await step("attendance lists the workshop's participant", () => caregiver(roomQuery), {
+    status: 200,
+    check: listsParticipant,
+    label: "200 listing the participant",
+  });
+  await step(
+    "caregiver marks the participant present",
+    () =>
+      caregiver("/api/attendance", {
+        method: "POST",
+        json: { participantId, roomId: roomA.id, status: "present" },
+      }),
+    { status: 200, check: (r) => Boolean(r.data?.mark?.markedAt), label: "200 with markedAt" },
+  );
+  await step("attendance shows the mark", () => caregiver(roomQuery), {
+    status: 200,
+    check: (r) => markOf(r)?.status === "present",
+    label: "200 with a present mark",
+  });
+  // Monthly totals: the admin report counts the mark just made, and a caregiver cannot open it.
+  const presentDaysOf = (days) => new RegExp(`${lastName}[^<]*</th>\\s*<td[^>]*>${days}</td>`);
+  await step("monthly totals count the present mark", () => admin("/admin/attendance"), {
+    status: 200,
+    check: (r) => presentDaysOf(1).test(r.body),
+    label: "200 with 1 present day",
+  });
+  await step(
+    "monthly totals accept a malformed month by showing the current one",
+    () => admin("/admin/attendance?month=nope"),
+    {
+      status: 200,
+      check: (r) => presentDaysOf(1).test(r.body),
+      label: "200 with 1 present day",
+    },
+  );
+  await step("monthly totals page redirects a caregiver", () => caregiver("/admin/attendance"), {
+    status: 302,
+    location: "/dashboard",
+  });
+  await step(
+    "caregiver clears the mark",
+    () => caregiver("/api/attendance", { method: "POST", json: { participantId, roomId: roomA.id, status: null } }),
+    { status: 200, check: (r) => r.data?.mark === null, label: "200 with no mark" },
+  );
+  await step("attendance shows the mark cleared", () => caregiver(roomQuery), {
+    status: 200,
+    check: (r) => listsParticipant(r) && markOf(r) === null,
+    label: "200 with no mark",
+  });
+  await step("monthly totals no longer count the cleared mark", () => admin("/admin/attendance"), {
+    status: 200,
+    check: (r) => presentDaysOf(0).test(r.body),
+    label: "200 with 0 present days",
+  });
+  await step(
+    "a mark in another plan workshop is refused",
+    () =>
+      caregiver("/api/attendance", {
+        method: "POST",
+        json: { participantId, roomId: roomB.id, status: "present" },
+      }),
+    { status: 409 },
+  );
+  await step(
+    "a malformed attendance body is rejected",
+    () => caregiver("/api/attendance", { method: "POST", json: { participantId: "x", status: "late" } }),
+    { status: 400 },
+  );
+  await step("attendance page names the participant", () => caregiver(`/workshop/${roomA.id}`), {
+    status: 200,
+    check: (r) => r.body.includes(lastName),
+    label: `200 naming ${lastName}`,
+  });
+  await step("attendance API needs a session", () => session()(roomQuery), {
+    status: 401,
+    check: (r) => typeof r.data?.error === "string",
+    label: "401 JSON error",
+  });
+  await step("admin sees the workshop picker", () => admin("/workshop"), { status: 200 });
+
+  await moveSteps(admin, caregiver, caregiverUser, { roomA, roomB, participantId, lastName });
+
   await step(
     "schedule API forbids caregiver",
     () => caregiver("/api/admin/schedule/grid", { method: "POST", form: { week: "1" } }),
@@ -543,6 +955,181 @@ async function scheduleSteps(admin, caregiverUser) {
 }
 
 // Steps that need throwaway users, created with the service-role key.
+// Calendar events: the admin creates one, an email reaches the caregiver and not the author, a changed
+// time announces again, a title-only edit and a past date announce nothing, and the caregiver sees
+// the event as new until opening the calendar.
+async function calendarSteps(admin, adminUser, caregiverUser) {
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const titleA = `Smoke ${runId} A`;
+  const titleB = `Smoke ${runId} B`;
+  const titlePast = `Smoke ${runId} P`;
+
+  // Mailpit subjects for `to` that mention `title`; the server sends before it redirects, so no waiting is needed
+  // for absence, and a short poll covers presence.
+  async function mailsFor(to, title) {
+    const query = encodeURIComponent(`to:"${to}" subject:"${title}"`);
+    const search = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`)).json();
+    for (const message of search.messages ?? []) {
+      if (!createdMailIds.includes(message.ID)) createdMailIds.push(message.ID);
+    }
+    return (search.messages ?? []).map((message) => message.Subject);
+  }
+  async function waitForMail(to, title, prefix) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const subjects = await mailsFor(to, title).catch(() => []);
+      if (subjects.some((subject) => subject.includes(prefix))) return subjects;
+      await sleep(250);
+    }
+    return [];
+  }
+  const eventForm = (title, date, startTime, endTime) => ({ title, date, startTime, endTime, note: "Smoke" });
+  const lookup = (title) =>
+    supabaseRequest(
+      `/rest/v1/calendar_events?title=eq.${encodeURIComponent(title)}&select=id,announce_kind,announced_at,notified_at`,
+    );
+
+  const caregiver = session();
+  await step(
+    "caregiver signs in for the calendar steps",
+    () => caregiver("/api/auth/signin", { method: "POST", form: { email: caregiverUser.email, password } }),
+    { status: 302, location: "/workshop" },
+  );
+  await step("calendar admin page renders for admin", () => admin("/admin/calendar"), { status: 200 });
+  await step(
+    "calendar admin API forbids caregiver",
+    () =>
+      caregiver("/api/admin/calendar", {
+        method: "POST",
+        form: eventForm(`Smoke ${runId} X`, day(1), "09:00", "10:00"),
+      }),
+    { status: 403 },
+  );
+  await step(
+    "admin creates an event for tomorrow",
+    () => admin("/api/admin/calendar", { method: "POST", form: eventForm(titleA, day(1), "09:00", "10:00") }),
+    noticed("/admin/calendar"),
+  );
+  const created = await step("the event is announced as new", () => lookup(titleA), {
+    status: 200,
+    check: (r) =>
+      r.data?.[0]?.announce_kind === "new" && Boolean(r.data[0].announced_at) && Boolean(r.data[0].notified_at),
+    label: "200 announced and notified",
+  });
+  const eventId = created.data?.[0]?.id;
+  await step(
+    "the caregiver gets the announcement email",
+    async () => {
+      const subjects = await waitForMail(caregiverUser.email, titleA, "nowe wydarzenie");
+      return { status: subjects.length > 0 ? 200 : 404, location: "", data: subjects };
+    },
+    { status: 200 },
+  );
+  await step(
+    "the author gets no email about their own event",
+    async () => ({ status: 200, location: "", data: await mailsFor(adminUser.email, titleA) }),
+    { status: 200, check: (r) => r.data.length === 0, label: "200 with no email" },
+  );
+  await step("the dashboard tells the caregiver about the new event", () => caregiver("/dashboard"), {
+    status: 200,
+    check: (r) => r.body.includes(titleA) && r.body.includes("nowe wydarzenie"),
+    label: "200 naming the new event",
+  });
+  await step("the calendar shows the event as new", () => caregiver("/calendar"), {
+    status: 200,
+    check: (r) => r.body.includes(titleA) && />\s*Nowe\s*</.test(r.body),
+    label: "200 with a Nowe badge",
+  });
+  await step("opening the calendar cleared the badge", () => caregiver("/calendar"), {
+    status: 200,
+    check: (r) => r.body.includes(titleA) && !/>\s*Nowe\s*</.test(r.body),
+    label: "200 without the badge",
+  });
+  await step("the author does not see their event as new", () => admin("/dashboard"), {
+    status: 200,
+    check: (r) => !r.body.includes("nowe wydarzenie"),
+    label: "200 without a new-events line",
+  });
+
+  if (eventId) {
+    await step(
+      "admin changes the event's time",
+      () =>
+        admin(`/api/admin/calendar/${eventId}`, { method: "POST", form: eventForm(titleA, day(1), "10:00", "11:00") }),
+      noticed("/admin/calendar"),
+    );
+    await step(
+      "the caregiver gets a changed-time email",
+      async () => {
+        const subjects = await waitForMail(caregiverUser.email, titleA, "zmieniono termin");
+        return { status: subjects.length > 0 ? 200 : 404, location: "", data: subjects };
+      },
+      { status: 200 },
+    );
+    await step(
+      "admin edits only the title",
+      () =>
+        admin(`/api/admin/calendar/${eventId}`, { method: "POST", form: eventForm(titleB, day(1), "10:00", "11:00") }),
+      noticed("/admin/calendar"),
+    );
+    await step(
+      "a title-only edit sends no email",
+      async () => ({ status: 200, location: "", data: await mailsFor(caregiverUser.email, titleB) }),
+      { status: 200, check: (r) => r.data.length === 0, label: "200 with no email" },
+    );
+  }
+
+  if (eventId) {
+    const mailCount = async (title) => (await mailsFor(caregiverUser.email, title)).length;
+    const before = await mailCount(titleB);
+    await step(
+      "admin resends the announcement",
+      () => admin(`/api/admin/calendar/${eventId}/resend`, { method: "POST" }),
+      noticed("/admin/calendar"),
+    );
+    await step(
+      "the resend reaches the caregiver again",
+      async () => {
+        const subjects = await waitForMail(caregiverUser.email, titleB, "zmieniono termin");
+        return { status: subjects.length > before ? 200 : 404, location: "", data: subjects };
+      },
+      { status: 200 },
+    );
+  }
+  await step(
+    "admin enters an event with a past date",
+    () => admin("/api/admin/calendar", { method: "POST", form: eventForm(titlePast, day(-3), "09:00", "10:00") }),
+    noticed("/admin/calendar"),
+  );
+  await step("a past event is not announced", () => lookup(titlePast), {
+    status: 200,
+    check: (r) => r.data?.length === 1 && r.data[0].announced_at === null,
+    label: "200 with no announcement",
+  });
+  const pastId = (await lookup(titlePast)).data?.[0]?.id;
+  if (pastId) {
+    await step(
+      "resending a past event is refused",
+      () => admin(`/api/admin/calendar/${pastId}/resend`, { method: "POST" }),
+      refused("/admin/calendar"),
+    );
+  }
+  await step(
+    "a past event sends no email",
+    async () => ({ status: 200, location: "", data: await mailsFor(caregiverUser.email, titlePast) }),
+    { status: 200, check: (r) => r.data.length === 0, label: "200 with no email" },
+  );
+  await step(
+    "an event with an end before its start is rejected",
+    () =>
+      admin("/api/admin/calendar", { method: "POST", form: eventForm(`Smoke ${runId} Z`, day(2), "12:00", "11:00") }),
+    refused("/admin/calendar"),
+  );
+  await step("the caregiver signs out", () => caregiver("/api/auth/signout", { method: "POST" }), {
+    status: 302,
+    location: "/auth/signin",
+  });
+}
+
 async function signedInSteps() {
   // Caregiver: allowed on the dashboard, kept out of admin routes.
   const caregiverUser = await step("create caregiver via Admin API", () => createUser("caregiver"), { status: 200 });
@@ -621,14 +1208,12 @@ async function signedInSteps() {
       { status: 302, location: "/dashboard" },
     );
     await step("admin page renders for admin", () => admin("/admin"), { status: 200 });
-    await step("workshop redirects admin to dashboard", () => admin("/workshop"), {
-      status: 302,
-      location: "/dashboard",
-    });
+    await step("workshop page renders for admin", () => admin("/workshop"), { status: 200 });
     await roomSteps(admin);
     await participantSteps(admin, caregiverUser);
     await accountSteps(admin);
     await scheduleSteps(admin, caregiverUser);
+    await calendarSteps(admin, adminUser, caregiverUser);
     await step("admin signs out", () => admin("/api/auth/signout", { method: "POST" }), {
       status: 302,
       location: "/auth/signin",
@@ -708,7 +1293,25 @@ try {
     await signedInSteps();
   }
 } finally {
-  // Participants and users (their profiles) first: rooms and groups they reference cannot be deleted (on delete restrict).
+  // Marks, moves and reminders first: they reference participants and rooms with on delete restrict.
+  for (const table of ["attendance_marks", "participant_moves", "deadline_reminders"]) {
+    for (const id of createdParticipantIds) {
+      const result = await supabaseRequest(`/rest/v1/${table}?participant_id=eq.${id}`, { method: "DELETE" });
+      if (result.status >= 400)
+        console.log(`WARN  could not delete ${table} of smoke participant ${id} -> ${result.status}`);
+    }
+  }
+  // Calendar events the smoke created (their titles carry the run id).
+  {
+    const result = await supabaseRequest(
+      `/rest/v1/calendar_events?title=ilike.${encodeURIComponent(`Smoke ${runId} *`)}`,
+      {
+        method: "DELETE",
+      },
+    );
+    if (result.status >= 400) console.log(`WARN  could not delete smoke calendar events -> ${result.status}`);
+  }
+  // Participants and users (their profiles) next: rooms and groups they reference cannot be deleted (on delete restrict).
   for (const id of createdParticipantIds) {
     const result = await supabaseRequest(`/rest/v1/participants?id=eq.${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke participant ${id} -> ${result.status}`);

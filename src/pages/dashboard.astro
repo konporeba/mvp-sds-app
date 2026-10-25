@@ -1,8 +1,15 @@
 ---
-import { ArrowRight, Settings } from "lucide-react";
+import { ArrowRight, CircleAlert, Settings } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
+import DeadlineReminders from "@/components/DeadlineReminders.astro";
+import NewEvents from "@/components/NewEvents.astro";
 import WeekReminder from "@/components/WeekReminder.astro";
 import Layout from "@/layouts/Layout.astro";
+import { plural } from "@/lib/plural";
+import { facilityToday, participantsWithoutWorkshop } from "@/lib/rotation";
+import { listNewEvents, listUpcoming } from "@/lib/services/calendar";
+import { listParticipants } from "@/lib/services/participants";
+import { getReminderHealth, listOpenReminders } from "@/lib/services/reminders";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient } from "@/lib/supabase";
 import { ROLE_LABELS } from "@/types";
@@ -11,8 +18,32 @@ const { user, role } = Astro.locals;
 
 // Only the admin sets the rotation week, so only the admin is reminded.
 const supabase = role === "admin" ? createClient(Astro.request.headers, Astro.cookies) : null;
-const rotationResult = supabase ? await getRotation(supabase) : null;
+const [rotationResult, participantsResult, remindersResult, healthResult] = supabase
+  ? await Promise.all([
+      getRotation(supabase),
+      listParticipants(supabase, { archived: false }),
+      listOpenReminders(supabase),
+      getReminderHealth(supabase),
+    ])
+  : [null, null, null, null];
+const reminders = remindersResult?.ok ? remindersResult.data : [];
+const health = healthResult?.ok ? healthResult.data : null;
 const rotation = rotationResult?.ok ? rotationResult.data : null;
+
+// The calendar card is for everyone: what is new for this user and the next events.
+const calendarClient = createClient(Astro.request.headers, Astro.cookies);
+const [upcomingResult, newEventsResult] = calendarClient
+  ? await Promise.all([listUpcoming(calendarClient, facilityToday()), listNewEvents(calendarClient)])
+  : [null, null];
+const upcomingEvents = upcomingResult?.ok ? upcomingResult.data.slice(0, 3) : [];
+const newEvents = newEventsResult?.ok ? newEventsResult.data : [];
+
+// Participants no workshop list shows (so nobody can mark them) while the week is set.
+const week = rotation?.currentWeek ?? null;
+const withoutWorkshop =
+  rotation && participantsResult?.ok && week !== null
+    ? participantsWithoutWorkshop(rotation, participantsResult.data, week).length
+    : 0;
 ---
 
 <Layout title="Pulpit">
@@ -26,7 +57,27 @@ const rotation = rotationResult?.ok ? rotationResult.data : null;
         </p>
       </section>
 
+      {role === "admin" && <DeadlineReminders reminders={reminders} health={health} />}
+
+      <NewEvents newEvents={newEvents} upcoming={upcomingEvents} />
+
       {rotation && <WeekReminder rotation={rotation} link />}
+
+      {withoutWorkshop > 0 && (
+        <p
+          role="status"
+          class="bg-warning-soft text-warning flex flex-wrap items-start gap-x-2 gap-y-1 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
+        >
+          <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
+          <span class="flex-1">
+            {withoutWorkshop} {plural(withoutWorkshop, "uczestnik", "uczestników", "uczestników")} bez pracowni w tym
+            tygodniu (brak grupy albo grupa bez pracowni w planie).
+          </span>
+          <a href="/admin/schedule" class="font-semibold underline underline-offset-2">
+            Plan zajęć
+          </a>
+        </p>
+      )}
 
       {role === "admin" && (
         <a

@@ -1,0 +1,86 @@
+---
+import { ArrowLeft, Trash2 } from "lucide-react";
+import EventForm from "@/components/admin/EventForm";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { takeFlash } from "@/lib/flash";
+import { idSchema } from "@/lib/schemas/id";
+import { getEvent } from "@/lib/services/calendar";
+import { createClient } from "@/lib/supabase";
+
+const NOT_FOUND = "Nie znaleziono wydarzenia.";
+
+const id = idSchema.safeParse(Astro.params.id);
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+
+const result = id.success && supabase ? await getEvent(supabase, id.data) : null;
+const event = result?.ok ? result.data : null;
+const loadError = result && !result.ok ? result.message : event ? null : NOT_FOUND;
+if (!event && loadError === NOT_FOUND) {
+  Astro.response.status = 404;
+}
+
+const flash = takeFlash(Astro.cookies);
+---
+
+<Layout title={event ? event.title : "Wydarzenie"}>
+  <AppShell title={event?.title ?? "Wydarzenie"} subtitle="Edycja wydarzenia">
+    <div class="flex max-w-2xl flex-col gap-4">
+      <a
+        href="/admin/calendar"
+        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Wszystkie wydarzenia
+      </a>
+
+      <Notice notice={flash.notice} error={flash.error ?? loadError} />
+
+      {event && (
+        <>
+          <section class="glass rounded-3xl p-5" aria-label="Dane wydarzenia">
+            <p class="text-muted-foreground mb-4 text-sm">
+              Zmiana daty lub godziny wyśle pracownikom nowy e-mail („zmieniono termin”). Poprawka tytułu albo notatki
+              nie wysyła nic.
+            </p>
+            <EventForm
+              client:load
+              action={`/api/admin/calendar/${event.id}`}
+              submitLabel="Zapisz zmiany"
+              initial={{
+                title: event.title,
+                date: event.startsOn,
+                startTime: event.startsAt ?? "",
+                endTime: event.endsAt ?? "",
+                note: event.note ?? "",
+              }}
+            />
+          </section>
+
+          <section class="glass flex flex-col gap-2 rounded-3xl p-5" aria-labelledby="event-delete">
+            <h2 id="event-delete" class="text-base font-bold">
+              Usuwanie
+            </h2>
+            <p class="text-muted-foreground text-sm">
+              Usunięte wydarzenie znika z kalendarza. Pracownicy nie dostają o tym powiadomienia.
+            </p>
+            <form
+              method="POST"
+              action={`/api/admin/calendar/${event.id}/delete`}
+              onsubmit="return confirm('Usunąć to wydarzenie na stałe? Tej operacji nie można cofnąć.')"
+            >
+              <button
+                type="submit"
+                class="bg-danger-soft text-danger focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border border-current/25 px-4 text-sm font-semibold hover:brightness-95 focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                Usuń wydarzenie
+              </button>
+            </form>
+          </section>
+        </>
+      )}
+    </div>
+  </AppShell>
+</Layout>

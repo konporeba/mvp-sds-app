@@ -42,7 +42,8 @@ const baseConfig = defineConfig({
         patterns: [
           {
             group: ["@/lib/supabase-admin", "**/lib/supabase-admin"],
-            message: "The service-role client bypasses RLS: only src/lib/services/accounts.ts may use it.",
+            message:
+              "The service-role client bypasses RLS: only src/lib/services/accounts.ts and reminder-job.ts may use it.",
           },
         ],
       },
@@ -50,9 +51,10 @@ const baseConfig = defineConfig({
   },
 });
 
-// The one module allowed to create and delete auth users with the service-role client.
+// The modules allowed to use the service-role client: accounts.ts creates and deletes auth users;
+// reminder-job.ts calls the four reminder functions through rpc() and never queries a table.
 const serviceRoleConfig = defineConfig({
-  files: ["src/lib/services/accounts.ts"],
+  files: ["src/lib/services/accounts.ts", "src/lib/services/reminder-job.ts"],
   rules: { "no-restricted-imports": "off" },
 });
 
@@ -94,6 +96,24 @@ const scriptsConfig = defineConfig({
   rules: { "no-console": "off" },
 });
 
+const serviceWorkerConfig = defineConfig({
+  files: ["public/sw.js"],
+  extends: [tseslint.configs.disableTypeChecked],
+  languageOptions: {
+    globals: {
+      self: true,
+      caches: true,
+      fetch: true,
+      URL: true,
+      Set: true,
+      Promise: true,
+      AbortController: true,
+      setTimeout: true,
+      clearTimeout: true,
+    },
+  },
+});
+
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
   baseConfig,
@@ -103,5 +123,6 @@ export default defineConfig(
   eslintPluginAstro.configs["flat/jsx-a11y-recommended"],
   astroConfig,
   scriptsConfig,
+  serviceWorkerConfig,
   eslintPluginPrettier,
 );

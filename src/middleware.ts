@@ -1,19 +1,28 @@
-import { isAuthSessionMissingError } from "@supabase/supabase-js";
+import { isAuthApiError, isAuthSessionMissingError } from "@supabase/supabase-js";
 import { defineMiddleware } from "astro:middleware";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase";
 import { isUserRole } from "@/types";
 
 const WORKSHOP_PATH = "/workshop";
-const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/admin"];
+const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/calendar", "/admin"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
+// JSON endpoints for any signed-in user: they answer 401/403 as JSON instead of redirecting.
+const STAFF_API_ROUTES = ["/api/attendance", "/api/moves", "/api/locations"];
 const SIGNIN_PATH = "/auth/signin";
+
+// What getUser() answers for a session the admin ended (password reset) or that expired: a normal sign-out.
+const ENDED_SESSION_CODES = new Set(["session_not_found", "refresh_token_not_found"]);
 
 const NO_ACCESS = "Twoje konto nie ma dostępu. Skontaktuj się z administratorem.";
 const ACCESS_CHECK_FAILED = "Nie udało się sprawdzić uprawnień. Spróbuj ponownie.";
 
 function matches(pathname: string, routes: string[]) {
   return routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+}
+
+function isEndedSession(error: unknown) {
+  return isAuthApiError(error) && error.status < 500 && ENDED_SESSION_CODES.has(error.code ?? "");
 }
 
 function signinWithError(message: string) {
@@ -32,7 +41,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser();
-    if (userError && !isAuthSessionMissingError(userError)) {
+    if (userError && !isAuthSessionMissingError(userError) && !isEndedSession(userError)) {
       logError("get_user_failed", { code: userError.code, status: userError.status, message: userError.message });
     }
     context.locals.user = user ?? null;
@@ -47,6 +56,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
         logError("profile_missing", { userId: user.id });
         await supabase.auth.signOut();
         context.locals.user = null;
+        if (matches(pathname, STAFF_API_ROUTES)) {
+          return Response.json({ error: NO_ACCESS }, { status: 401 });
+        }
         if (pathname !== SIGNIN_PATH) {
           return context.redirect(signinWithError(NO_ACCESS));
         }
@@ -67,9 +79,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
   }
 
-  // The workshop page belongs to caregivers; the admin has no workshop.
-  if (matches(pathname, [WORKSHOP_PATH]) && context.locals.role === "admin") {
-    return context.redirect("/dashboard");
+  if (matches(pathname, STAFF_API_ROUTES)) {
+    if (!context.locals.user) {
+      return Response.json({ error: "Zaloguj się ponownie." }, { status: 401 });
+    }
+    if (!context.locals.role) {
+      return Response.json({ error: ACCESS_CHECK_FAILED }, { status: 403 });
+    }
   }
 
   if (matches(pathname, ADMIN_ROUTES) && context.locals.role !== "admin") {

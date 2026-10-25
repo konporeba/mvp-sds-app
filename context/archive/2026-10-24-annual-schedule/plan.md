@@ -528,6 +528,24 @@ Recorded after implementation; the phase blocks above remain the plan as approve
 - **Phase 5, rotation pgTAP setup.** The suite resets the rotation to weeks 1–6 with no current week inside its transaction, so it no longer depends on the local plan. Test 15 had assumed an empty current week and failed once the real plan (week III) was entered locally.
 - **Local data.** The first `npx supabase db reset` during Phase 1 wiped the local stack's data, and the local admin was recreated. Later migrations were applied with `migration up`.
 
+**Smaller drifts found by the implementation review** (`reviews/impl-review.md`, F8)
+
+- The named "group twice in one week" check lives in the grid route (`duplicateInWeek` in `src/lib/rotation.ts`), not as a `gridSchema` refinement. The database constraint is still the backstop.
+- The admin home's Plan zajęć card shows "Tydz. III", not a bare "III".
+- `isWeekStale` builds the Warsaw date from `en-US` `formatToParts` rather than the `en-CA` format string. The result is the same and less locale-dependent.
+- The smoke test creates two plan workshops, not one, so the duplicate-in-a-week step is a real test.
+- In AGENTS.md, the new rule is reworded ("Where a participant belongs"), and the Participant data rule now says "a group" instead of "an optional home workshop".
+
+**Fixes from the implementation review**
+
+- F1: migration `20261025075516_lock_room_in_rotation_workshop_check.sql` makes `check_rotation_workshop()` read the room `for share`, so adding a column while that workshop is being archived can't leave the plan pointing at an archived workshop. This is the same fix S-02 made for caregiver workshops.
+- F2: `workshopsSchema` requires at least one workshop, so an empty column list can't wipe the plan.
+- F3: the rotation pgTAP suite also covers caregiver reads of columns and cells, caregiver delete and update attempts, and anon reads (60 tests).
+- F4: adding a week maps a duplicate to "Ten tydzień został już dodany — odśwież stronę.", and the plain week forms on `/admin/schedule` submit only once.
+- F5: the groups page counts archived members too, since they still block deleting a group.
+- F6: the room delete message now mentions the plan.
+- F7 (concurrent add and remove of weeks) was accepted as theoretical.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
@@ -589,11 +607,11 @@ Recorded after implementation; the phase blocks above remain the plan as approve
 
 #### Automated
 
-- [x] 5.1 Full local CI set passes
-- [x] 5.2 Smoke passes locally including the schedule steps
-- [ ] 5.3 PR ci and smoke jobs pass on GitHub
+- [x] 5.1 Full local CI set passes — e785b4c
+- [x] 5.2 Smoke passes locally including the schedule steps — e785b4c
+- [x] 5.3 PR ci and smoke jobs pass on GitHub — e785b4c
 
 #### Manual
 
-- [ ] 5.4 Real 2026 plan entered in production and a caregiver sees the right workshop
-- [ ] 5.5 Local plan unchanged after a local smoke run
+- [x] 5.4 Real 2026 plan entered in production and a caregiver sees the right workshop — e785b4c
+- [x] 5.5 Local plan unchanged after a local smoke run — e785b4c
