@@ -1,4 +1,4 @@
-import type { ParticipantGroup, Rotation, RotationCell, RotationWorkshop } from "@/types";
+import type { Participant, ParticipantGroup, Rotation, RotationCell, RotationWorkshop } from "@/types";
 
 // Pure helpers for the weekly workshop rotation. The facility runs on Warsaw time while the
 // Worker runs on UTC, so "this week" is always worked out on the Warsaw calendar.
@@ -25,6 +25,11 @@ export function romanWeek(week: number) {
 function warsawDate(instant: Date) {
   const part = (type: string) => calendarParts.formatToParts(instant).find((p) => p.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+/** The facility's calendar date today ("YYYY-MM-DD"); the same rule as public.facility_today(). */
+export function facilityToday(now = new Date()) {
+  return warsawDate(now);
 }
 
 /** The Monday of the week containing a "YYYY-MM-DD" date. */
@@ -58,6 +63,11 @@ export function workshopFor(rotation: Rotation, groupId: string, week: number): 
 /** Groups with no workshop in a week (shown as a warning under the grid). */
 export function groupsWithoutWorkshop(rotation: Rotation, groups: ParticipantGroup[], week: number) {
   return groups.filter((group) => !rotation.cells.some((c) => c.week === week && c.groupId === group.id));
+}
+
+/** Participants who are in no workshop in a week: no group, or a group with no cell. */
+export function participantsWithoutWorkshop(rotation: Rotation, participants: Participant[], week: number) {
+  return participants.filter((p) => !p.groupId || !workshopFor(rotation, p.groupId, week));
 }
 
 /** The first group placed twice in one week, or null. */

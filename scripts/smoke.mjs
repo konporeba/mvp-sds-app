@@ -621,10 +621,7 @@ async function signedInSteps() {
       { status: 302, location: "/dashboard" },
     );
     await step("admin page renders for admin", () => admin("/admin"), { status: 200 });
-    await step("workshop redirects admin to dashboard", () => admin("/workshop"), {
-      status: 302,
-      location: "/dashboard",
-    });
+    await step("workshop page renders for admin", () => admin("/workshop"), { status: 200 });
     await roomSteps(admin);
     await participantSteps(admin, caregiverUser);
     await accountSteps(admin);

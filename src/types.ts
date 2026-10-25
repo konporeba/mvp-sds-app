@@ -93,3 +93,30 @@ export interface CaregiverAccount {
   workshopRoomId: string | null;
   workshopName: string | null;
 }
+
+// Mirrors the public.attendance_status enum.
+export type AttendanceStatus = "present" | "absent";
+
+export const ATTENDANCE_STATUSES = ["present", "absent"] as const satisfies readonly AttendanceStatus[];
+
+/** Today's mark for a participant; `markedAt` is an ISO timestamp. No mark means "not checked yet". */
+export interface AttendanceMark {
+  status: AttendanceStatus;
+  markedAt: string;
+}
+
+export interface WorkshopParticipant {
+  id: string;
+  firstName: string;
+  lastName: string;
+  groupName: string | null;
+  mark: AttendanceMark | null;
+}
+
+/** One workshop's attendance screen: who belongs there this rotation week, with today's marks. */
+export interface WorkshopAttendance {
+  room: { id: string; name: string };
+  week: number | null;
+  weekStale: boolean;
+  participants: WorkshopParticipant[];
+}

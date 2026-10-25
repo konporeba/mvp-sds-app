@@ -507,27 +507,27 @@ Other changes:
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly on a fresh stack
-- [x] 1.2 Database tests pass
-- [x] 1.3 Existing smoke still passes
+- [x] 1.1 Migration applies cleanly on a fresh stack — 5d5f08d
+- [x] 1.2 Database tests pass — 5d5f08d
+- [x] 1.3 Existing smoke still passes — 5d5f08d
 
 #### Manual
 
-- [x] 1.4 Studio shows RLS with four policies and no TRUNCATE grant
+- [x] 1.4 Studio shows RLS with four policies and no TRUNCATE grant — 5d5f08d
 
 ### Phase 2: Server — service, API and middleware
 
 #### Automated
 
-- [ ] 2.1 Lint passes
-- [ ] 2.2 Type check passes
-- [ ] 2.3 Build passes
-- [ ] 2.4 Database tests still pass
+- [x] 2.1 Lint passes
+- [x] 2.2 Type check passes
+- [x] 2.3 Build passes
+- [x] 2.4 Database tests still pass
 
 #### Manual
 
-- [ ] 2.5 Caregiver GET/POST round-trip on /api/attendance works
-- [ ] 2.6 Signed-out calls return 401 JSON
+- [x] 2.5 Caregiver GET/POST round-trip on /api/attendance works
+- [x] 2.6 Signed-out calls return 401 JSON
 
 ### Phase 3: Attendance screen
 

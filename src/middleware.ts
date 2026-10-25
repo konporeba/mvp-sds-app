@@ -7,6 +7,8 @@ import { isUserRole } from "@/types";
 const WORKSHOP_PATH = "/workshop";
 const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/admin"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
+// JSON endpoints for any signed-in user: they answer 401/403 as JSON instead of redirecting.
+const STAFF_API_ROUTES = ["/api/attendance"];
 const SIGNIN_PATH = "/auth/signin";
 
 const NO_ACCESS = "Twoje konto nie ma dostępu. Skontaktuj się z administratorem.";
@@ -47,6 +49,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
         logError("profile_missing", { userId: user.id });
         await supabase.auth.signOut();
         context.locals.user = null;
+        if (matches(pathname, STAFF_API_ROUTES)) {
+          return Response.json({ error: NO_ACCESS }, { status: 401 });
+        }
         if (pathname !== SIGNIN_PATH) {
           return context.redirect(signinWithError(NO_ACCESS));
         }
@@ -67,9 +72,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
   }
 
-  // The workshop page belongs to caregivers; the admin has no workshop.
-  if (matches(pathname, [WORKSHOP_PATH]) && context.locals.role === "admin") {
-    return context.redirect("/dashboard");
+  if (matches(pathname, STAFF_API_ROUTES)) {
+    if (!context.locals.user) {
+      return Response.json({ error: "Zaloguj się ponownie." }, { status: 401 });
+    }
+    if (!context.locals.role) {
+      return Response.json({ error: ACCESS_CHECK_FAILED }, { status: 403 });
+    }
   }
 
   if (matches(pathname, ADMIN_ROUTES) && context.locals.role !== "admin") {
