@@ -551,10 +551,10 @@ Other changes:
 
 #### Automated
 
-- [x] 4.1 Smoke passes against a local server
-- [x] 4.2 Full CI set passes
+- [x] 4.1 Smoke passes against a local server — b5923d9
+- [x] 4.2 Full CI set passes — b5923d9
 
 #### Manual
 
-- [x] 4.3 No smoke participants or marks remain after a run
-- [x] 4.4 Roadmap and AGENTS.md read correctly
+- [x] 4.3 No smoke participants or marks remain after a run — b5923d9
+- [x] 4.4 Roadmap and AGENTS.md read correctly — b5923d9
