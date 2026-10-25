@@ -171,6 +171,8 @@ export interface LocationEntry {
   groupName: string | null;
   status: AttendanceStatus | null;
   location: ParticipantLocation;
+  /** Their own workshop this week (where "Wrócił" puts them back); null when the plan gives none. */
+  home: PickerRoom | null;
 }
 
 /** The all-participants overview: everyone active and where they are now. */

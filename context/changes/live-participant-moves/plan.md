@@ -573,31 +573,31 @@ Other changes:
 
 #### Automated
 
-- [x] 4.1 Lint passes
-- [x] 4.2 Type check passes
-- [x] 4.3 Build passes
+- [x] 4.1 Lint passes — f64b586
+- [x] 4.2 Type check passes — f64b586
+- [x] 4.3 Build passes — f64b586
 
 #### Manual
 
-- [x] 4.4 A move takes two taps, the row greys with the chip and the counts follow; Wrócił restores it in one tap
-- [x] 4.5 A second browser sees the move within 5 s
-- [x] 4.6 An absent participant has no Przenieś
-- [x] 4.7 Moving into another workshop shows a read-only visitor there and own-workshop marking still works
-- [x] 4.8 Light and dark mode match the canvas board with 44 px targets
+- [x] 4.4 A move takes two taps, the row greys with the chip and the counts follow; Wrócił restores it in one tap — f64b586
+- [x] 4.5 A second browser sees the move within 5 s — f64b586
+- [x] 4.6 An absent participant has no Przenieś — f64b586
+- [x] 4.7 Moving into another workshop shows a read-only visitor there and own-workshop marking still works — f64b586
+- [x] 4.8 Light and dark mode match the canvas board with 44 px targets — f64b586
 
 ### Phase 5: Live overview
 
 #### Automated
 
-- [ ] 5.1 Lint passes
-- [ ] 5.2 Type check passes
-- [ ] 5.3 Build passes
+- [x] 5.1 Lint passes
+- [x] 5.2 Type check passes
+- [x] 5.3 Build passes
 
 #### Manual
 
-- [ ] 5.4 The overview shows each participant's room now for caregiver and admin, in sync with the workshop lists within 5 s
-- [ ] 5.5 Room chips show right counts and filter the list
-- [ ] 5.6 Absent and no-location rows show the right text and a group-less participant can be moved
+- [x] 5.4 The overview shows each participant's room now for caregiver and admin, in sync with the workshop lists within 5 s
+- [x] 5.5 Room chips show right counts and filter the list
+- [x] 5.6 Absent and no-location rows show the right text and a group-less participant can be moved
 
 ### Phase 6: Smoke and docs
 

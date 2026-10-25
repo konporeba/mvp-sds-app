@@ -124,6 +124,7 @@ export async function getLocations(supabase: SupabaseClient): Promise<ServiceRes
         groupName: p.groupName,
         status,
         location: resolveLocation({ homeRoomId, move: newest.get(p.id), rooms: roomsById, status }).location,
+        home: homeRoomId ? (roomsById.get(homeRoomId) ?? null) : null,
       };
     }),
   });
