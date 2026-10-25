@@ -189,7 +189,9 @@ npm run create-admin -- natalia@example.com
 
 It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (from `.env` or the environment; for the local stack the key is `SERVICE_ROLE_KEY` in `npx supabase status -o env`). It refuses to run if an admin already exists or the email is taken, and prints a generated password once — hand it to the admin in person.
 
-Caregiver accounts are created by the admin in the app (**Konta**), not with a script: the app generates the password and emails it to the caregiver (see [Email (Resend)](#email-resend)). The service-role key bypasses RLS; in the app only `src/lib/supabase-admin.ts` reads it, to create and delete auth users.
+Caregiver accounts are created by the admin in the app (**Konta**), not with a script: the app generates the password and emails it to the caregiver (see [Email (Resend)](#email-resend)). The service-role key bypasses RLS; in the app only `src/lib/supabase-admin.ts` reads it, to create, update the password of and delete auth users.
+
+To reset a caregiver's password (a lost phone, a departing caregiver) the admin opens the account and confirms **Zresetuj hasło**: the app sets a new generated password, ends the caregiver's sessions (`public.end_user_sessions`) and emails the password. The app rejects the old session on the next request, but Supabase's REST API accepts an access token it has already issued until it expires (`jwt_expiry`, 1 hour by default), so a stolen phone can still call it directly for that long. This is accepted; shorten `jwt_expiry` if it ever matters. If the email fails the password is already changed: the admin resets again.
 
 ### Hosted Supabase setup
 
@@ -249,7 +251,7 @@ Until all of `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and `EMAIL_FROM` are 
 
 ### Logs
 
-Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`, `workshop_lookup_failed`; account creation logs `account_admin_check_failed`, `account_create_failed`, `account_create_not_configured`, `account_email_failed`, `account_rollback_failed` (an auth user may be left behind: delete it in Supabase → Authentication → Users), and email sending `email_send_failed`, `email_not_configured`. Wrong passwords are not logged, and no line contains an email, password or token.
+Cloudflare → Workers & Pages → `sds` → **Logs** shows every request. Server code writes unexpected failures as JSON lines via `logError` (`src/lib/log.ts`), so you can filter on `event`: `role_lookup_failed`, `profile_missing`, `get_user_failed`, `signin_failed`, `signout_failed`, `workshop_lookup_failed`; account creation and password reset log `account_admin_check_failed`, `account_create_failed`, `account_not_configured`, `account_email_failed`, `account_rollback_failed` (an auth user may be left behind: delete it in Supabase → Authentication → Users), a reset also `password_reset_failed`, `password_reset_sessions_failed`, `password_reset_email_failed`, and email sending `email_send_failed`, `email_not_configured`. Wrong passwords are not logged, and no line contains an email, password or token.
 
 ### Rollback
 

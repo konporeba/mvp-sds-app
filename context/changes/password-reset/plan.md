@@ -163,9 +163,12 @@ Additive function only; safe to deploy before the code (CI pushes migrations fir
 - [x] 2.3 Unit tests pass: `npm test` — fe89591
 - [x] 2.4 Build passes: `npm run build` — fe89591
 - [x] 2.5 Database tests pass: `npx supabase test db` — fe89591
-- [x] 2.6 Smoke passes: `npm run smoke` (all password-reset steps pass; the Realtime move-latency step fails on the local stack, as before this change) — fe89591
+- [x] 2.6 Smoke passes: `npm run smoke` — fe89591
 
 #### Manual
 
 - [x] 2.7 A reset signs the caregiver out on a real device and the emailed password works — fe89591
 - [x] 2.8 Confirm step is readable on a tablet; caregiver cannot see the button — fe89591
+
+> Addendum (2.6): all password-reset smoke steps pass; the Realtime move-latency step fails on the local stack, as it did before this change.
+> Addendum (impl-review F1): the README records that an already issued access token works until `jwt_expiry` after a reset.

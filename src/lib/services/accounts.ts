@@ -136,7 +136,7 @@ async function requireAdmin(supabase: SupabaseClient, notAllowed: string): Promi
 
   const admin = createAdminClient();
   if (!admin || !emailConfigured()) {
-    logError("account_create_not_configured", { serviceRole: Boolean(admin), email: emailConfigured() });
+    logError("account_not_configured", { serviceRole: Boolean(admin), email: emailConfigured() });
     return { ok: false, message: NOT_CONFIGURED };
   }
   return success(admin);
