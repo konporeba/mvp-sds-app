@@ -531,27 +531,27 @@ Other changes:
 
 #### Automated
 
-- [x] 1.1 Migration applies cleanly on a fresh stack
-- [x] 1.2 Database tests pass
-- [x] 1.3 Existing smoke still passes
+- [x] 1.1 Migration applies cleanly on a fresh stack — a6dbcf0
+- [x] 1.2 Database tests pass — a6dbcf0
+- [x] 1.3 Existing smoke still passes — a6dbcf0
 
 #### Manual
 
-- [x] 1.4 Studio shows RLS with two policies, select and insert grants only, and Realtime on the table
+- [x] 1.4 Studio shows RLS with two policies, select and insert grants only, and Realtime on the table — a6dbcf0
 
 ### Phase 2: Server — location rule, services and API
 
 #### Automated
 
-- [ ] 2.1 Lint passes
-- [ ] 2.2 Type check passes
-- [ ] 2.3 Build passes
-- [ ] 2.4 Database tests still pass
+- [x] 2.1 Lint passes
+- [x] 2.2 Type check passes
+- [x] 2.3 Build passes
+- [x] 2.4 Database tests still pass
 
 #### Manual
 
-- [ ] 2.5 Caregiver POST /api/moves and the attendance and locations GETs show and restore the move
-- [ ] 2.6 Signed-out calls return 401 JSON
+- [x] 2.5 Caregiver POST /api/moves and the attendance and locations GETs show and restore the move
+- [x] 2.6 Signed-out calls return 401 JSON
 
 ### Phase 3: Live sync
 

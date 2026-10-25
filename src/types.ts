@@ -105,12 +105,37 @@ export interface AttendanceMark {
   markedAt: string;
 }
 
+/** An active room as the move picker lists it. */
+export interface PickerRoom {
+  id: string;
+  name: string;
+  kind: RoomKind;
+}
+
+/** The newest move today names a room other than the participant's own workshop. */
+export interface AwayInfo {
+  roomId: string;
+  roomName: string;
+  roomKind: RoomKind;
+  movedAt: string;
+}
+
 export interface WorkshopParticipant {
   id: string;
   firstName: string;
   lastName: string;
   groupName: string | null;
   mark: AttendanceMark | null;
+  away: AwayInfo | null;
+}
+
+/** Someone moved into this workshop from elsewhere; read-only here (marks stay in their own workshop). */
+export interface WorkshopVisitor {
+  id: string;
+  firstName: string;
+  lastName: string;
+  groupName: string | null;
+  movedAt: string;
 }
 
 /** One workshop's attendance screen: who belongs there this rotation week, with today's marks. */
@@ -119,4 +144,39 @@ export interface WorkshopAttendance {
   week: number | null;
   weekStale: boolean;
   participants: WorkshopParticipant[];
+  visitors: WorkshopVisitor[];
+  /** Active rooms for the move picker: specialists first, then workshops, each by Polish name. */
+  rooms: PickerRoom[];
+}
+
+/** A move or return as the API reports it; `roomId` null means back to the plan. */
+export interface ParticipantMove {
+  roomId: string | null;
+  movedAt: string;
+}
+
+/** Where a participant is now. `moved` is true when the newest move today put them in `roomId`. */
+export interface ParticipantLocation {
+  roomId: string | null;
+  roomName: string | null;
+  roomKind: RoomKind | null;
+  moved: boolean;
+  movedAt: string | null;
+}
+
+export interface LocationEntry {
+  id: string;
+  firstName: string;
+  lastName: string;
+  groupName: string | null;
+  status: AttendanceStatus | null;
+  location: ParticipantLocation;
+}
+
+/** The all-participants overview: everyone active and where they are now. */
+export interface LiveLocations {
+  week: number | null;
+  weekStale: boolean;
+  rooms: PickerRoom[];
+  participants: LocationEntry[];
 }

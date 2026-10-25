@@ -1,11 +1,20 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { newestMoves, resolveLocation } from "@/lib/location";
 import { facilityToday, isWeekStale, workshopFor } from "@/lib/rotation";
 import type { MarkInput } from "@/lib/schemas/attendance";
+import { listPickerRooms, listTodaysMoves } from "@/lib/services/moves";
 import { listParticipants } from "@/lib/services/participants";
 import { failure, success, type ServiceResult } from "@/lib/services/result";
 import { getRotation } from "@/lib/services/rotation";
 import { listRooms } from "@/lib/services/rooms";
-import type { AttendanceMark, AttendanceStatus, Room, WorkshopAttendance } from "@/types";
+import type {
+  AttendanceMark,
+  AttendanceStatus,
+  Room,
+  WorkshopAttendance,
+  WorkshopParticipant,
+  WorkshopVisitor,
+} from "@/types";
 
 // Today's attendance. Marks are one row per participant per day, written only through
 // set_attendance() for today and for the participant's current rotation workshop (the
@@ -57,8 +66,8 @@ export async function getWorkshopAttendance(
   supabase: SupabaseClient,
   roomId: string,
 ): Promise<ServiceResult<WorkshopAttendance | null>> {
-  const [workshops, rotation, participants, marks] = await Promise.all([
-    listWorkshops(supabase),
+  const [rooms, rotation, participants, marks, moves] = await Promise.all([
+    listPickerRooms(supabase),
     getRotation(supabase),
     listParticipants(supabase, { archived: false }),
     supabase
@@ -66,37 +75,58 @@ export async function getWorkshopAttendance(
       .select("participant_id, status, marked_at")
       .eq("day", facilityToday())
       .overrideTypes<MarkRow[], { merge: false }>(),
+    listTodaysMoves(supabase),
   ]);
-  if (!workshops.ok) return workshops;
+  if (!rooms.ok) return rooms;
   if (!rotation.ok) return rotation;
   if (!participants.ok) return participants;
+  if (!moves.ok) return moves;
   if (marks.error) return failure("attendance_list_failed", marks.error);
 
-  const room = workshops.data.find((r) => r.id === roomId);
+  const room = rooms.data.find((r) => r.id === roomId && r.kind === "workshop");
   if (!room) return success(null);
 
   const week = rotation.data.currentWeek;
+  const roomsById = new Map(rooms.data.map((r) => [r.id, r]));
+  const newest = newestMoves(moves.data);
   const markByParticipant = new Map<string, AttendanceMark>(
     marks.data.map((row) => [row.participant_id, { status: row.status, markedAt: row.marked_at }]),
   );
-  const here =
-    week === null
-      ? []
-      : participants.data.filter((p) => p.groupId && workshopFor(rotation.data, p.groupId, week)?.roomId === roomId);
+
+  const listed: WorkshopParticipant[] = [];
+  const visitors: WorkshopVisitor[] = [];
+  for (const p of participants.data) {
+    const homeRoomId =
+      week !== null && p.groupId ? (workshopFor(rotation.data, p.groupId, week)?.roomId ?? null) : null;
+    const mark = markByParticipant.get(p.id) ?? null;
+    const { location, away } = resolveLocation({
+      homeRoomId,
+      move: newest.get(p.id),
+      rooms: roomsById,
+      status: mark?.status ?? null,
+    });
+    if (homeRoomId === roomId) {
+      listed.push({ id: p.id, firstName: p.firstName, lastName: p.lastName, groupName: p.groupName, mark, away });
+    } else if (location.roomId === roomId && mark?.status !== "absent" && location.movedAt) {
+      visitors.push({
+        id: p.id,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        groupName: p.groupName,
+        movedAt: location.movedAt,
+      });
+    }
+  }
+  const byName = (a: { lastName: string; firstName: string }, b: { lastName: string; firstName: string }) =>
+    collator.compare(a.lastName, b.lastName) || collator.compare(a.firstName, b.firstName);
 
   return success({
     room: { id: room.id, name: room.name },
     week,
     weekStale: isWeekStale(rotation.data),
-    participants: here
-      .map((p) => ({
-        id: p.id,
-        firstName: p.firstName,
-        lastName: p.lastName,
-        groupName: p.groupName,
-        mark: markByParticipant.get(p.id) ?? null,
-      }))
-      .sort((a, b) => collator.compare(a.lastName, b.lastName) || collator.compare(a.firstName, b.firstName)),
+    participants: listed.sort(byName),
+    visitors: visitors.sort(byName),
+    rooms: rooms.data,
   });
 }
 

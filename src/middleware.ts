@@ -8,7 +8,7 @@ const WORKSHOP_PATH = "/workshop";
 const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/admin"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
 // JSON endpoints for any signed-in user: they answer 401/403 as JSON instead of redirecting.
-const STAFF_API_ROUTES = ["/api/attendance"];
+const STAFF_API_ROUTES = ["/api/attendance", "/api/moves", "/api/locations"];
 const SIGNIN_PATH = "/auth/signin";
 
 const NO_ACCESS = "Twoje konto nie ma dostępu. Skontaktuj się z administratorem.";
