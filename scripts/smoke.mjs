@@ -1,16 +1,18 @@
 // Smoke test: proves the built app, the Cloudflare adapter, the sign-up lock-down and the role guard work together.
-// Zero dependencies on purpose. Run against a live server (dev or preview) backed by local or cloud Supabase:
+// No dependencies beyond @supabase/supabase-js, which only the Realtime step uses (to open a real socket). Run against a live server (dev or preview) backed by local or cloud Supabase:
 //   BASE_URL=http://localhost:4321 npm run smoke
 // Needs SUPABASE_URL, SUPABASE_KEY (anon) and SUPABASE_SERVICE_ROLE_KEY, read from .env or the environment.
 // The service-role key creates the throwaway test users; they and any rooms, groups and participants the run
 // created are deleted again at the end. The schedule steps append their own workshops to the rotation plan and
 // remove them afterwards, restoring the current week, so an existing plan is left as it was. The account steps read the emailed password from the stack's Mailpit (MAILPIT_URL,
 // default http://127.0.0.1:54324), so the app under test must send email there (EMAIL_TRANSPORT=mailpit).
+// The move steps open a Realtime socket, so the stack must run Realtime (it does in CI and by default locally).
 //
 // SMOKE_MODE=read-only runs only the anonymous steps (redirects, sign-up lock-down, input validation). It needs
 // just SUPABASE_URL and SUPABASE_KEY and creates no users, so CI can run it against production after each deploy.
 
 import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:4321";
@@ -449,6 +451,145 @@ async function accountSteps(admin) {
   });
 }
 
+// How long a move takes to reach a subscribed caregiver over Realtime. `ms` is null when no event arrives in time;
+// `subscribed` is false when the socket never opened.
+async function realtimeMoveLatency(email, trigger) {
+  const client = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  try {
+    const signedIn = await client.auth.signInWithPassword({ email, password });
+    if (signedIn.error) return { subscribed: false, ms: null };
+    let resolveEvent;
+    // Events from earlier moves can still be in flight; only the one caused by `trigger` counts.
+    let armed = false;
+    const event = new Promise((resolve) => (resolveEvent = resolve));
+    const channel = client
+      .channel(`smoke-${runId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "participant_moves" }, () => {
+        if (armed) resolveEvent(Date.now());
+      });
+    const opened = new Promise((resolve) => {
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") resolve(true);
+      });
+    });
+    const subscribed = await Promise.race([opened, sleep(10_000, false, { ref: false })]);
+    if (!subscribed) return { subscribed: false, ms: null };
+    // The change stream becomes active a moment after the channel reports subscribed.
+    await sleep(500);
+    armed = true;
+    const startedAt = Date.now();
+    await trigger();
+    const receivedAt = await Promise.race([event, sleep(8_000, null, { ref: false })]);
+    return { subscribed: true, ms: receivedAt === null ? null : receivedAt - startedAt };
+  } finally {
+    await client.removeAllChannels();
+    await client.realtime.disconnect();
+  }
+}
+
+// Moves over HTTP: away rows, visitors, the overview, returns, refusals, and the Realtime bound.
+async function moveSteps(admin, caregiver, caregiverUser, { roomA, roomB, participantId, lastName }) {
+  const specialists = [];
+  for (const label of ["Wolny", "Archiwalny"]) {
+    const name = `Smoke Specjalista ${label} ${runId}`;
+    await step(
+      `admin creates specialist room ${label}`,
+      () => admin("/api/admin/rooms", { method: "POST", form: { name, kind: "specialist" } }),
+      noticed("/admin/rooms"),
+    );
+    const room = await supabaseRequest(`/rest/v1/rooms?name=eq.${encodeURIComponent(name)}&select=id,name`);
+    if (room.data?.[0]) {
+      createdRoomIds.push(room.data[0].id);
+      specialists.push(room.data[0]);
+    }
+  }
+  if (specialists.length < 2) {
+    failed++;
+    console.log("FAIL  smoke specialist rooms not found; skipping the remaining move steps");
+    return;
+  }
+  const [specialist, archived] = specialists;
+  const move = (session, roomId) => session("/api/moves", { method: "POST", json: { participantId, roomId } });
+  const attendanceOf = (roomId) => caregiver(`/api/attendance?roomId=${roomId}`);
+  const rowIn = (r) => r.data?.participants?.find((p) => p.id === participantId);
+  const entryIn = (r) => r.data?.participants?.find((p) => p.id === participantId);
+
+  await step("caregiver moves the participant to the specialist", () => move(caregiver, specialist.id), {
+    status: 200,
+    check: (r) => r.data?.move?.roomId === specialist.id && Boolean(r.data.move.movedAt),
+    label: "200 with the move",
+  });
+  await step("workshop list shows the participant away", () => attendanceOf(roomA.id), {
+    status: 200,
+    check: (r) => rowIn(r)?.away?.roomId === specialist.id,
+    label: "200 with away set",
+  });
+  await step("overview shows the specialist room", () => caregiver("/api/locations"), {
+    status: 200,
+    check: (r) => entryIn(r)?.location.roomId === specialist.id && entryIn(r).location.moved === true,
+    label: "200 with the specialist room",
+  });
+  await step("overview page names the participant", () => caregiver("/participants"), {
+    status: 200,
+    check: (r) => r.body.includes(lastName),
+    label: `200 naming ${lastName}`,
+  });
+  await step("caregiver moves the participant into another workshop", () => move(caregiver, roomB.id), {
+    status: 200,
+  });
+  await step("the other workshop lists a visitor", () => attendanceOf(roomB.id), {
+    status: 200,
+    check: (r) => r.data?.visitors?.some((v) => v.id === participantId),
+    label: "200 with a visitor",
+  });
+
+  const latency = await step(
+    "a move reaches a subscribed caregiver over Realtime in under 5 s",
+    async () => {
+      const result = await realtimeMoveLatency(caregiverUser.email, () => move(admin, specialist.id));
+      return {
+        status: result.ms === null ? 504 : 200,
+        location: result.ms === null ? "" : `${result.ms} ms`,
+        ...result,
+      };
+    },
+    { status: 200, check: (r) => r.ms !== null && r.ms < 5000, label: "200 within 5000 ms" },
+  );
+  if (!latency.subscribed) console.log("      the Realtime socket never opened: is Realtime running in this stack?");
+
+  await step("caregiver brings the participant back", () => move(caregiver, null), { status: 200 });
+  await step("overview shows the plan location again", () => caregiver("/api/locations"), {
+    status: 200,
+    check: (r) => entryIn(r)?.location.roomId === roomA.id && entryIn(r).location.moved === false,
+    label: "200 back in the plan workshop",
+  });
+  await step("workshop list no longer shows the participant away", () => attendanceOf(roomA.id), {
+    status: 200,
+    check: (r) => rowIn(r)?.away === null,
+    label: "200 with away cleared",
+  });
+
+  await step(
+    "an archived specialist room is refused",
+    async () => {
+      await admin(`/api/admin/rooms/${archived.id}/archive`, { method: "POST" });
+      return move(caregiver, archived.id);
+    },
+    { status: 422 },
+  );
+  await step("a malformed move is rejected", () => caregiver("/api/moves", { method: "POST", json: { roomId: "x" } }), {
+    status: 400,
+  });
+  await step(
+    "moves need a session",
+    () => session()("/api/moves", { method: "POST", json: { participantId, roomId: null } }),
+    {
+      status: 401,
+    },
+  );
+  await step("locations need a session", () => session()("/api/locations"), { status: 401 });
+}
+
 // The rotation plan over HTTP: columns, grid, week, and what a caregiver then sees.
 async function scheduleSteps(admin, caregiverUser) {
   await step("schedule page renders for admin", () => admin("/admin/schedule"), { status: 200 });
@@ -607,6 +748,8 @@ async function scheduleSteps(admin, caregiverUser) {
     label: "401 JSON error",
   });
   await step("admin sees the workshop picker", () => admin("/workshop"), { status: 200 });
+
+  await moveSteps(admin, caregiver, caregiverUser, { roomA, roomB, participantId, lastName });
 
   await step(
     "schedule API forbids caregiver",
@@ -778,11 +921,13 @@ try {
     await signedInSteps();
   }
 } finally {
-  // Marks first: they reference participants and rooms with on delete restrict.
-  for (const id of createdParticipantIds) {
-    const result = await supabaseRequest(`/rest/v1/attendance_marks?participant_id=eq.${id}`, { method: "DELETE" });
-    if (result.status >= 400)
-      console.log(`WARN  could not delete marks of smoke participant ${id} -> ${result.status}`);
+  // Marks and moves first: they reference participants and rooms with on delete restrict.
+  for (const table of ["attendance_marks", "participant_moves"]) {
+    for (const id of createdParticipantIds) {
+      const result = await supabaseRequest(`/rest/v1/${table}?participant_id=eq.${id}`, { method: "DELETE" });
+      if (result.status >= 400)
+        console.log(`WARN  could not delete ${table} of smoke participant ${id} -> ${result.status}`);
+    }
   }
   // Participants and users (their profiles) next: rooms and groups they reference cannot be deleted (on delete restrict).
   for (const id of createdParticipantIds) {

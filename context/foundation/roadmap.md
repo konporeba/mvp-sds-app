@@ -35,7 +35,7 @@ Natalia manages a day-support facility where participants move between workshops
 | S-02 | caregiver-accounts           | admin can create a caregiver account and assign a workshop; the caregiver logs in straight into it    | F-01, S-01    | FR-001, FR-003, FR-004                | done        |
 | S-03 | annual-schedule              | admin can build each participant's annual schedule; any user can open a participant's schedule        | S-01          | FR-007, FR-018                        | done        |
 | S-04 | workshop-attendance          | caregiver sees who is in their workshop now, with a count, and marks attendance                       | S-02, S-03    | FR-008, FR-009                        | done        |
-| S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | proposed    |
+| S-05 | live-participant-moves       | caregiver moves a participant to another room and every user sees it within 5 s                       | S-04, F-02    | US-01, FR-010, FR-011, NFR (5 s sync) | in-progress    |
 | S-06 | offline-safe-marks-and-moves | caregiver keeps marking and moving while offline; nothing is lost when the connection returns         | S-05          | FR-009, FR-010, NFR (offline)         | proposed    |
 | S-07 | deadline-reminders           | admin is reminded in the app and by email before decisions and plan evaluations fall due              | S-01, S-02    | FR-012, FR-013                        | proposed    |
 | S-08 | shared-calendar              | admin creates events; every user sees the calendar and is notified of new events                      | S-07          | FR-014, FR-015                        | proposed    |
@@ -160,9 +160,10 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-07, S-08, S-09, S-10
 - **Blockers:** —
 - **Unknowns:**
-  - Who moves a participant back from a specialist room — the specialist, the original workshop's caregiver, or anyone? — Owner: user (with Natalia). Block: no. Note from S-03: physiotherapy and psychology run daily by appointment ("według ich dziennika"), outside the rotation plan, so every specialist visit is a move.
+  - Who moves a participant back from a specialist room — the specialist, the original workshop's caregiver, or anyone? — Owner: user (with Natalia). Block: no. Note from S-03: physiotherapy and psychology run daily by appointment ("według ich dziennika"), outside the rotation plan, so every specialist visit is a move. **Resolved (S-05):** anyone, from the workshop list or the all-participants overview ("Wrócił" brings the participant back to the plan).
+- **Notes for later slices:** S-06 puts the offline queue behind `send` and `sendMove` in `AttendanceList` and `LocationList`. Moves are an append-only log (`participant_moves`); the newest row by `id` (arrival at the server) wins, so if S-06 decides on device time it adds a `device_moved_at` column and orders by that. The live screens use Realtime events only as a signal to refetch, with a 30 s poll as a safety net; CI runs Realtime.
 - **Risk:** Live updates to every connected device are the first real-time path in the app; verify the 5 s bound on facility tablets via F-02, not only on a desktop.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-06: Offline-safe marks and moves
 

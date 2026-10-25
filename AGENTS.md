@@ -8,8 +8,9 @@ SDS: attendance, participant locations, decision reminders and a shared calendar
 - **No public sign-up**: only the admin creates accounts (password emailed to the user's chosen address); no sign-up page or endpoint for unauthenticated users.
 - **Roles**: one admin; caregivers. Admin-only: create/edit participants, rooms, schedules and calendar events; create accounts; reset passwords. Caregivers: mark attendance, move participants between rooms, view. Enforce in RLS policies, not only the UI.
 - **Offline-safe marks**: attendance marks and moves recorded offline must never be lost; deliver them when the connection returns.
-- **Where a participant belongs**: their group's cell in the current rotation week (`rotation_slots` + `rotation_state`, set by hand by the admin); specialists are moves, not plan entries. `participants.home_room_id` is deprecated: don't read or write it.
+- **Where a participant belongs**: their group's cell in the current rotation week (`rotation_slots` + `rotation_state`, set by hand by the admin); a move overrides it for today (see Participant moves); specialists are moves, not plan entries. `participants.home_room_id` is deprecated: don't read or write it.
 - **Attendance marks**: one row per participant per day in `attendance_marks`, written only through `set_attendance` for today (Warsaw), in the participant's current rotation workshop. The stored `room_id` is the participant's "own workshop" for monthly totals.
+- **Participant moves**: where a participant is today is their newest row in the append-only `participant_moves` log (highest `id`; a null room means back to the plan), else their group's workshop. Moves are only inserted, for today (Warsaw) and as yourself; never updated or deleted. Attendance marks stay in the participant's own workshop whatever the moves say. `src/lib/location.ts` is the one place that resolves a location; absent beats away beats present beats unmarked.
 - **Single facility**: do not add facility or tenant scoping to tables or routes.
 - **Tailwind**: merge conditional classes with `cn()` from `@/lib/utils`; never concatenate class strings.
 - **API routes**: use uppercase `GET`, `POST` exports; validate input with zod.
@@ -35,7 +36,7 @@ Astro 7 SSR (`output: "server"`) + React 19 islands, Tailwind 4, Supabase, shadc
 
 ## Testing
 
-No unit test runner yet. RLS policies are tested with pgTAP in `supabase/tests/database/` (`npx supabase test db`); attendance rules are in `attendance_rls.test.sql`. `npm run smoke` covers sign-in, the sign-up lock-down, the role guard and the attendance flow (`/api/attendance`) over HTTP.
+No unit test runner yet. RLS policies are tested with pgTAP in `supabase/tests/database/` (`npx supabase test db`); attendance rules are in `attendance_rls.test.sql`, move rules in `moves_rls.test.sql`. `npm run smoke` covers sign-in, the sign-up lock-down, the role guard, the attendance flow (`/api/attendance`) and the move flow (`/api/moves`, `/api/locations`) over HTTP, and asserts that a move reaches a Realtime subscriber in under 5 s, so the Supabase stack must run Realtime (CI does). The live screens use Realtime only as a signal to refetch.
 
 ## Commits & pull requests
 

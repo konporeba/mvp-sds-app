@@ -589,25 +589,25 @@ Other changes:
 
 #### Automated
 
-- [x] 5.1 Lint passes
-- [x] 5.2 Type check passes
-- [x] 5.3 Build passes
+- [x] 5.1 Lint passes — 942fc2a
+- [x] 5.2 Type check passes — 942fc2a
+- [x] 5.3 Build passes — 942fc2a
 
 #### Manual
 
-- [x] 5.4 The overview shows each participant's room now for caregiver and admin, in sync with the workshop lists within 5 s
-- [x] 5.5 Room chips show right counts and filter the list
-- [x] 5.6 Absent and no-location rows show the right text and a group-less participant can be moved
+- [x] 5.4 The overview shows each participant's room now for caregiver and admin, in sync with the workshop lists within 5 s — 942fc2a
+- [x] 5.5 Room chips show right counts and filter the list — 942fc2a
+- [x] 5.6 Absent and no-location rows show the right text and a group-less participant can be moved — 942fc2a
 
 ### Phase 6: Smoke and docs
 
 #### Automated
 
-- [ ] 6.1 Smoke passes against a local server with Realtime running
-- [ ] 6.2 Full CI set passes
+- [x] 6.1 Smoke passes against a local server with Realtime running
+- [x] 6.2 Full CI set passes
 
 #### Manual
 
-- [ ] 6.3 No smoke participants, moves or marks remain after a run
-- [ ] 6.4 Roadmap and AGENTS.md read correctly
-- [ ] 6.5 After the production deploy a move on one facility tablet shows on another within 5 s
+- [x] 6.3 No smoke participants, moves or marks remain after a run
+- [x] 6.4 Roadmap and AGENTS.md read correctly
+- [x] 6.5 After the production deploy a move on one facility tablet shows on another within 5 s
