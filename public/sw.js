@@ -30,17 +30,18 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function networkFirst(request, ignoreSearch) {
+async function networkFirst(request) {
   const cache = await caches.open(DATA_CACHE);
+  const hit = await cache.match(request);
+  // Without a cached copy there is nothing to fall back to: wait for the network as long as it takes.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
+  const timer = hit ? setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS) : undefined;
   try {
     const response = await fetch(request, { signal: controller.signal });
     // A redirect means the session ended (sign-in page) and an error is not data: keep the last good copy.
     if (response.ok && !response.redirected) await cache.put(request, response.clone());
     return response;
   } catch (error) {
-    const hit = await cache.match(request, { ignoreSearch });
     if (hit) return hit;
     throw error;
   } finally {
@@ -73,9 +74,9 @@ self.addEventListener("fetch", (event) => {
   if (isAsset(url)) {
     event.respondWith(cacheFirst(request));
   } else if (request.mode === "navigate" && isPage(url)) {
-    event.respondWith(networkFirst(request, false));
+    event.respondWith(networkFirst(request));
   } else if (isDataApi(url)) {
-    event.respondWith(networkFirst(request, false));
+    event.respondWith(networkFirst(request));
   }
 });
 

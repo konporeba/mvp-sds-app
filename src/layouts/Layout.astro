@@ -46,11 +46,13 @@ const { title } = Astro.props;
         navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
       }
 
-      // Cached pages and lists hold participant names: drop them when the user signs out.
+      // Cached pages and lists hold participant names: drop them when the user signs out
+      // and when someone signs in (an expired session never signed out).
       // The write queue lives in IndexedDB and is kept.
+      const CLEARING_ACTIONS = ["/api/auth/signout", "/api/auth/signin"];
       document.addEventListener("submit", (event) => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) || new URL(form.action).pathname !== "/api/auth/signout") return;
+        if (!(form instanceof HTMLFormElement) || !CLEARING_ACTIONS.includes(new URL(form.action).pathname)) return;
         navigator.serviceWorker?.controller?.postMessage({ type: "clear-data" });
         void caches
           ?.keys()
