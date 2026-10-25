@@ -94,6 +94,24 @@ const scriptsConfig = defineConfig({
   rules: { "no-console": "off" },
 });
 
+const serviceWorkerConfig = defineConfig({
+  files: ["public/sw.js"],
+  extends: [tseslint.configs.disableTypeChecked],
+  languageOptions: {
+    globals: {
+      self: true,
+      caches: true,
+      fetch: true,
+      URL: true,
+      Set: true,
+      Promise: true,
+      AbortController: true,
+      setTimeout: true,
+      clearTimeout: true,
+    },
+  },
+});
+
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
   baseConfig,
@@ -103,5 +121,6 @@ export default defineConfig(
   eslintPluginAstro.configs["flat/jsx-a11y-recommended"],
   astroConfig,
   scriptsConfig,
+  serviceWorkerConfig,
   eslintPluginPrettier,
 );

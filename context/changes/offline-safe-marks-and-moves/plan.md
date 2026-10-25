@@ -356,32 +356,32 @@ Additive only: new nullable `client_id`, new `tapped_at` with default, new funct
 
 #### Manual
 
-- [x] 3.3 Queue persists across a reload in devtools offline
+- [x] 3.3 Queue persists across a reload in devtools offline — 95ea141
 
 ### Phase 4: Wire the screens
 
 #### Automated
 
-- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build`
+- [x] 4.1 Lint, types, tests and build pass: `npm run lint`, `npx astro check`, `npm test`, `npm run build` — 95ea141
 
 #### Manual
 
-- [x] 4.2 Offline marks and moves survive a reload and arrive after reconnect
-- [x] 4.3 Conflicting offline moves from two devices: the later tap wins
-- [x] 4.4 A rejected item appears under "Nie zapisano" and can be dismissed
-- [x] 4.5 Session expiry pauses the queue and it flushes after signing in again
+- [x] 4.2 Offline marks and moves survive a reload and arrive after reconnect — 95ea141
+- [x] 4.3 Conflicting offline moves from two devices: the later tap wins — 95ea141
+- [x] 4.4 A rejected item appears under "Nie zapisano" and can be dismissed — 95ea141
+- [x] 4.5 Session expiry pauses the queue and it flushes after signing in again — 95ea141
 
 ### Phase 5: Service worker
 
 #### Automated
 
-- [ ] 5.1 Build, lint and types pass: `npm run build`, `npm run lint`, `npx astro check`
+- [x] 5.1 Build, lint and types pass: `npm run build`, `npm run lint`, `npx astro check`
 
 #### Manual
 
-- [ ] 5.2 Workshop and overview reload offline with last data and still accept marks and moves
-- [ ] 5.3 Sign-out removes cached pages and list JSON
-- [ ] 5.4 A deploy with changed assets updates the worker with no stale shell
+- [x] 5.2 Workshop and overview reload offline with last data and still accept marks and moves
+- [x] 5.3 Sign-out removes cached pages and list JSON
+- [x] 5.4 A deploy with changed assets updates the worker with no stale shell
 
 ### Phase 6: Smoke, docs and device check
 

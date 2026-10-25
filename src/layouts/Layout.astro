@@ -40,6 +40,23 @@ const { title } = Astro.props;
       </Banner>
     ))}
     <slot />
+    <script>
+      // Offline support (public/sw.js). A failed registration only means no offline reload.
+      if ("serviceWorker" in navigator && import.meta.env.PROD) {
+        navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+      }
+
+      // Cached pages and lists hold participant names: drop them when the user signs out.
+      // The write queue lives in IndexedDB and is kept.
+      document.addEventListener("submit", (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || new URL(form.action).pathname !== "/api/auth/signout") return;
+        navigator.serviceWorker?.controller?.postMessage({ type: "clear-data" });
+        void caches
+          ?.keys()
+          .then((names) => Promise.all(names.filter((n) => n.startsWith("sds-data-")).map((n) => caches.delete(n))));
+      });
+    </script>
   </body>
 </html>
 
