@@ -2,7 +2,7 @@ import { EMAIL_FROM, EMAIL_TRANSPORT, MAILPIT_URL, RESEND_API_KEY } from "astro:
 import { logError } from "@/lib/log";
 import { success, type ServiceResult } from "@/lib/services/result";
 
-// Plain-text email through Resend (production) or the local stack's Mailpit (development
+// Email (plain text with an optional HTML version) through Resend (production) or the local stack's Mailpit (development
 // and CI). Production never sets EMAIL_TRANSPORT, so it always uses Resend; Mailpit is
 // refused unless it runs on this machine.
 
@@ -10,6 +10,8 @@ export interface Email {
   to: string;
   subject: string;
   text: string;
+  /** Rich version; clients that cannot show it fall back to `text`. */
+  html?: string;
 }
 
 const NOT_CONFIGURED = "Wysyłanie e-maili nie jest skonfigurowane.";
@@ -52,6 +54,7 @@ function buildRequest(email: Email): { url: string; init: RequestInit } | null {
           To: [{ Email: email.to }],
           Subject: email.subject,
           Text: email.text,
+          HTML: email.html,
         }),
       },
     };
@@ -63,7 +66,13 @@ function buildRequest(email: Email): { url: string; init: RequestInit } | null {
     init: {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: EMAIL_FROM, to: [email.to], subject: email.subject, text: email.text }),
+      body: JSON.stringify({
+        from: EMAIL_FROM,
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+      }),
     },
   };
 }
