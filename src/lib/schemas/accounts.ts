@@ -13,6 +13,25 @@ export const accountUpdateSchema = z.object({
 /** "Moje konto": the signed-in user's own name. */
 export const ownNameSchema = accountUpdateSchema.pick({ firstName: true, lastName: true });
 
+/** "Moje konto": the signed-in user's own new password, checked against the current one. */
+export const ownPasswordSchema = z
+  .object({
+    currentPassword: z.string({ error: "Podaj obecne hasło" }).min(1, "Podaj obecne hasło"),
+    newPassword: z
+      .string({ error: "Podaj nowe hasło" })
+      .min(8, "Nowe hasło musi mieć co najmniej 8 znaków")
+      .max(72, "Nowe hasło może mieć najwyżej 72 znaki"),
+    confirmPassword: z.string({ error: "Powtórz nowe hasło" }),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Hasła nie są takie same",
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    path: ["newPassword"],
+    message: "Nowe hasło musi się różnić od obecnego",
+  });
+
 export const accountSchema = accountUpdateSchema.extend({
   email: z
     .string({ error: "Podaj adres e-mail" })
@@ -24,6 +43,7 @@ export const accountSchema = accountUpdateSchema.extend({
 
 export type AccountUpdateInput = z.infer<typeof accountUpdateSchema>;
 export type AccountInput = z.infer<typeof accountSchema>;
+export type OwnPasswordInput = z.infer<typeof ownPasswordSchema>;
 export type OwnNameInput = z.infer<typeof ownNameSchema>;
 
 export const ACCOUNT_FIELDS = ["firstName", "lastName", "email", "workshopRoomId"] as const;

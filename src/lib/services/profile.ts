@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OwnNameInput } from "@/lib/schemas/accounts";
+import { logError } from "@/lib/log";
 import { failure, success, type ServiceResult } from "@/lib/services/result";
 import type { UserRole } from "@/types";
 
@@ -66,4 +67,34 @@ export function initials(name: string | null, email?: string | null) {
     .slice(0, 2)
     .join("")
     .toLocaleUpperCase("pl");
+}
+
+const WRONG_PASSWORD = "Obecne hasło jest nieprawidłowe.";
+const PASSWORD_FAILED = "Nie udało się zmienić hasła. Spróbuj ponownie.";
+
+/**
+ * Changes the signed-in user's own password. The current one is checked first (a stolen open
+ * session alone must not be enough); the new one is written through the user's own session.
+ */
+export async function changeOwnPassword(
+  supabase: SupabaseClient,
+  email: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<ServiceResult> {
+  const check = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+  if (check.error) {
+    if (check.error.status && check.error.status >= 500) {
+      logError("own_password_check_failed", { status: check.error.status });
+      return { ok: false, message: PASSWORD_FAILED };
+    }
+    return { ok: false, message: WRONG_PASSWORD };
+  }
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) {
+    if (error.code === "weak_password" || error.code === "same_password") return { ok: false, message: error.message };
+    logError("own_password_change_failed", { code: error.code, status: error.status });
+    return { ok: false, message: PASSWORD_FAILED };
+  }
+  return success(undefined);
 }
