@@ -16,7 +16,7 @@ export const POST: APIRoute = (context) =>
       if (!found.ok) return found;
       if (!found.data) return { ok: false, message: "Nie znaleziono wydarzenia." };
       if (!found.data.announcedAt) return { ok: false, message: NOT_ANNOUNCED };
-      const announced = await announceEvent(supabase, found.data);
+      const announced = await announceEvent(supabase, found.data, undefined, context.url.origin);
       if (!announced.ok) return announced;
       const { sent, failed } = announced.data;
       return failed > 0

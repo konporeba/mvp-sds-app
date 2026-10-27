@@ -1,5 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { emailConfigured, sendEmail } from "@/lib/email";
+import { button, callout, detailsCard, escapeHtml, paragraph, renderEmail } from "@/lib/email-template";
 import { logError } from "@/lib/log";
 import { generatePassword } from "@/lib/password";
 import type { AccountInput, AccountUpdateInput } from "@/lib/schemas/accounts";
@@ -199,6 +200,7 @@ export async function createCaregiver({
     to: input.email,
     subject: "Twoje konto w SDS",
     text: accountEmail({ firstName: input.firstName, email: input.email, password, signInUrl }),
+    html: credentialsHtml("welcome", { firstName: input.firstName, email: input.email, password, signInUrl }),
   });
   if (!sent.ok) {
     logError("account_email_failed", { userId });
@@ -253,6 +255,7 @@ export async function resetCaregiverPassword({
     to: account.email,
     subject: "Nowe hasło do SDS",
     text: resetEmail({ firstName: account.firstName, email: account.email, password, signInUrl }),
+    html: credentialsHtml("security", { firstName: account.firstName, email: account.email, password, signInUrl }),
   });
   if (!sent.ok) {
     logError("password_reset_email_failed", { userId: id });
@@ -316,4 +319,40 @@ Hasło: ${password}
 
 Jeśli zgubisz hasło, poproś administratora o nowe.
 `;
+}
+
+/** HTML twin of accountEmail (welcome) and resetEmail (security): the same facts, with a sign-in button. */
+function credentialsHtml(
+  tone: "welcome" | "security",
+  {
+    firstName,
+    email,
+    password,
+    signInUrl,
+  }: { firstName: string | null; email: string; password: string; signInUrl: string },
+) {
+  const welcome = tone === "welcome";
+  const hello = `Dzień dobry${firstName ? `, <strong>${escapeHtml(firstName)}</strong>` : ""}!`;
+  const intro = welcome
+    ? "Administrator utworzył dla Ciebie konto w aplikacji <strong>ŚDS</strong>. Poniżej znajdziesz dane do pierwszego logowania."
+    : "Administrator zresetował Twoje hasło w aplikacji <strong>ŚDS</strong>. Zostałeś(-aś) wylogowany(-a) na wszystkich urządzeniach.";
+  const content = [
+    paragraph(hello),
+    paragraph(intro),
+    detailsCard(
+      [
+        { label: "E-mail", value: email },
+        { label: "Hasło", value: password, mono: true },
+      ],
+      tone,
+    ),
+    button("Zaloguj się", signInUrl, tone),
+    callout("🔒 Nie przekazuj nikomu hasła. Jeśli je zgubisz, poproś administratora o nowe.", tone),
+  ].join("\n");
+  return renderEmail({
+    tone,
+    title: welcome ? "Witaj w ŚDS!" : "Nowe hasło do ŚDS",
+    preheader: welcome ? "Twoje konto jest gotowe — zaloguj się." : "Twoje hasło zostało zmienione.",
+    content,
+  });
 }

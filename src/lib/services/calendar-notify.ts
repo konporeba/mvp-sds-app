@@ -21,11 +21,12 @@ export async function announceEvent(
   supabase: SupabaseClient,
   event: CalendarEvent,
   sendEmail: typeof defaultSendEmail = defaultSendEmail,
+  appUrl?: string,
 ): Promise<ServiceResult<AnnounceResult>> {
   const recipients = await listRecipients(supabase, event.announcedBy);
   if (!recipients.ok) return recipients;
 
-  const message = buildAnnouncement(event, event.announceKind ?? "new");
+  const message = buildAnnouncement(event, event.announceKind ?? "new", appUrl);
   const results = await Promise.all(recipients.data.map((to) => sendEmail({ to, ...message })));
   const failed = results.filter((result) => !result.ok).length;
   const outcome = { sent: results.length - failed, failed };

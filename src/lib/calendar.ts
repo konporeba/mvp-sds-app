@@ -1,4 +1,5 @@
 import { capitalizeLongDay, formatDate } from "@/lib/dates";
+import { button, detailsCard, paragraph, renderEmail } from "@/lib/email-template";
 import { plural } from "@/lib/plural";
 import type { CalendarEvent } from "@/types";
 
@@ -79,8 +80,8 @@ export function dayHeading(isoDate: string) {
   return capitalizeLongDay(longDay.format(utc(isoDate)));
 }
 
-/** The email for an announced event: a new one, or one whose date or time changed. */
-export function buildAnnouncement(event: CalendarEvent, kind: "new" | "changed") {
+/** The email for an announced event: a new one, or one whose date or time changed. `appUrl` adds a button to the calendar. */
+export function buildAnnouncement(event: CalendarEvent, kind: "new" | "changed", appUrl?: string) {
   const subject = kind === "new" ? `ŚDS: nowe wydarzenie — ${event.title}` : `ŚDS: zmieniono termin — ${event.title}`;
   const lines = [
     "Dzień dobry,",
@@ -92,7 +93,27 @@ export function buildAnnouncement(event: CalendarEvent, kind: "new" | "changed")
   ];
   if (event.note) lines.push("", event.note);
   lines.push("", "Zobaczysz je w aplikacji w zakładce Kalendarz.");
-  return { subject, text: lines.join("\n") };
+
+  const intro =
+    kind === "new" ? "W kalendarzu pojawiło się nowe wydarzenie:" : "Zmienił się termin wydarzenia w kalendarzu:";
+  const rows = [
+    { label: "Wydarzenie", value: event.title },
+    { label: "Kiedy", value: eventWhen(event) },
+  ];
+  if (event.note) rows.push({ label: "Notatka", value: event.note });
+  const html = renderEmail({
+    tone: "calendar",
+    title: kind === "new" ? "🎉 Nowe wydarzenie" : "🔄 Zmieniono termin",
+    preheader: `${event.title} — ${eventWhen(event)}`,
+    content: [
+      paragraph("Dzień dobry,"),
+      paragraph(intro),
+      detailsCard(rows, "calendar"),
+      appUrl ? button("Otwórz kalendarz", new URL("/calendar", appUrl).toString(), "calendar") : "",
+      paragraph("Wydarzenie zobaczysz w aplikacji w zakładce <strong>Kalendarz</strong>."),
+    ].join("\n"),
+  });
+  return { subject, text: lines.join("\n"), html };
 }
 
 /** What the admin is told after a save that announced the event. */

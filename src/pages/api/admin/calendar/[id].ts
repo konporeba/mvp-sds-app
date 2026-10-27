@@ -49,7 +49,7 @@ export const POST: APIRoute = async (context) => {
     setFlash(context, { notice: saved });
     return context.redirect(day);
   }
-  const announced = await announceEvent(supabase, result.data);
+  const announced = await announceEvent(supabase, result.data, undefined, context.url.origin);
   if (!announced.ok) {
     setFlash(context, { error: `${saved} Nie udało się wysłać e-maila: ${announced.message}` });
   } else if (announced.data.failed > 0) {

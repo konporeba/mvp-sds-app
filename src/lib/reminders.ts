@@ -1,4 +1,5 @@
 import { formatDate } from "@/lib/dates";
+import { escapeHtml, paragraph, renderEmail } from "@/lib/email-template";
 import { plural } from "@/lib/plural";
 import type { Participant, ReminderKind } from "@/types";
 
@@ -104,7 +105,33 @@ export function buildDigest(lines: ReminderLine[], today: string) {
     "",
     "Po wpisaniu nowej daty w karcie uczestnika przypomnienia zaczną się od nowa.",
   ].join("\n");
-  return { subject, text };
+  const html = renderEmail({
+    tone: "reminder",
+    title: `⏰ ${count} ${plural(count, "przypomnienie", "przypomnienia", "przypomnień")} o terminach`,
+    preheader: `${count} ${plural(count, "termin wymaga", "terminy wymagają", "terminów wymaga")} Twojej uwagi.`,
+    content: [
+      paragraph("Dzień dobry,"),
+      paragraph("te terminy wymagają Twojej uwagi:"),
+      reminderRows(sortReminders(lines), today),
+      paragraph("Po wpisaniu nowej daty w karcie uczestnika przypomnienia zaczną się od nowa."),
+    ].join("\n"),
+  });
+  return { subject, text, html };
+}
+
+/** One card per deadline: red once the date has passed, amber while it is still ahead. */
+function reminderRows(lines: ReminderLine[], today: string) {
+  return lines
+    .map((line) => {
+      const left = daysUntil(line.dueDate, today);
+      const [bg, edge, ink] = left < 0 ? ["#f8e6e4", "#a3221b", "#7d1913"] : ["#fbefd9", "#b8741a", "#7a4f00"];
+      const icon = line.kind === "decision" ? "📄" : "📝";
+      return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 10px;background:${bg};border-left:4px solid ${edge};border-radius:12px;"><tr>
+<td style="padding:12px 16px;font-size:16px;line-height:1.45;color:#1c2a23;"><strong>${icon}&nbsp; ${escapeHtml(line.firstName)} ${escapeHtml(line.lastName)}</strong><br>
+<span style="font-size:14px;color:${ink};">${escapeHtml(reminderLabel(line.kind, line.dueDate, today))}</span></td>
+</tr></table>`;
+    })
+    .join("\n");
 }
 
 /** True when the last run is older than RUN_STALE_HOURS (or there has been none). */
