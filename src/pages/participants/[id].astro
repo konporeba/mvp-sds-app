@@ -9,6 +9,7 @@ import { fullName, getParticipant } from "@/lib/services/participants";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { linkButton } from "@/lib/ui";
 
 // A participant's individual schedule (FR-018): their group's workshop in each week of the
 // rotation. Names and the group only; no dates or deadlines.
@@ -41,11 +42,8 @@ const title = participant ? fullName(participant) : "Uczestnik";
 
 <Layout title={title}>
   <AppShell title={title} subtitle={participant?.groupName ? `Grupa ${participant.groupName}` : "Plan zajęć"}>
-    <div class="flex max-w-2xl flex-col gap-4">
-      <a
-        href="/participants"
-        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
-      >
+    <div class="flex flex-col gap-4">
+      <a href="/participants" class:list={linkButton}>
         <ArrowLeft className="size-4" aria-hidden="true" />
         Wszyscy uczestnicy
       </a>

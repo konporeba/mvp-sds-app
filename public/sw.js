@@ -1,16 +1,18 @@
 // Lets the workshop and overview screens open offline after one online visit.
 // Static assets are cache-first; the two screens and their list JSON are network-first
 // with a cache fallback. Everything else (other APIs, POSTs, admin, auth) goes straight to the network.
-const VERSION = "v1";
+const VERSION = "v3";
 const ASSET_CACHE = `sds-assets-${VERSION}`;
 const DATA_CACHE = `sds-data-${VERSION}`;
 // Slow mobile connections hang instead of failing: fall back to the cache after this long.
 const NETWORK_TIMEOUT_MS = 4000;
 
 const DATA_API = ["/api/attendance", "/api/locations"];
+// Marks an answer from the cache, so the screen does not count it as a sync (useLiveSync).
+const OFFLINE_HEADER = "X-SDS-Offline";
 
 function isAsset(url) {
-  return url.pathname.startsWith("/_astro/") || /\.(?:woff2?|png|ico)$/.test(url.pathname);
+  return url.pathname.startsWith("/_astro/") || /\.(?:woff2?|png|ico|svg)$/.test(url.pathname);
 }
 
 function isPage(url) {
@@ -30,6 +32,12 @@ async function cacheFirst(request) {
   return response;
 }
 
+function fromCache(response) {
+  const headers = new Headers(response.headers);
+  headers.set(OFFLINE_HEADER, "1");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 async function networkFirst(request) {
   const cache = await caches.open(DATA_CACHE);
   const hit = await cache.match(request);
@@ -42,7 +50,7 @@ async function networkFirst(request) {
     if (response.ok && !response.redirected) await cache.put(request, response.clone());
     return response;
   } catch (error) {
-    if (hit) return hit;
+    if (hit) return fromCache(hit);
     throw error;
   } finally {
     clearTimeout(timer);

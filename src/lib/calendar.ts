@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/dates";
+import { capitalizeLongDay, formatDate } from "@/lib/dates";
 import { plural } from "@/lib/plural";
 import type { CalendarEvent } from "@/types";
 
@@ -20,6 +20,53 @@ export function addDays(isoDate: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
+const WEEKDAY_SHORT = ["Nd", "Pn", "Wt", "Śr", "Cz", "Pt", "So"];
+const MONTH_SHORT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+
+/** "2026-10-30" → { weekday: "Pt", day: 30, month: "paź" } for the agenda's date blocks. */
+export function dateParts(isoDate: string) {
+  const date = utc(isoDate);
+  return { weekday: WEEKDAY_SHORT[date.getUTCDay()], day: date.getUTCDate(), month: MONTH_SHORT[date.getUTCMonth()] };
+}
+
+/** Whole days from one date to another (negative when `to` is earlier). */
+export function daysBetween(from: string, to: string) {
+  return Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000);
+}
+
+/** Monday to Sunday of the week that holds the date. */
+export function weekOf(isoDate: string) {
+  const monday = addDays(isoDate, -((utc(isoDate).getUTCDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+/**
+ * The week the calendar shows: this one on weekdays, the coming one on Saturday and Sunday, when
+ * the facility is closed and the rest of this week is already over.
+ */
+export function shownWeek(today: string) {
+  const weekend = [0, 6].includes(utc(today).getUTCDay());
+  return {
+    days: weekOf(weekend ? addDays(today, 2) : today),
+    label: weekend ? "W przyszłym tygodniu" : "W tym tygodniu",
+  };
+}
+
+/** How far a day is from today: "dziś", "jutro", "za 5 dni", "wczoraj", "3 dni temu". */
+export function relativeDay(isoDate: string, today: string) {
+  const days = daysBetween(today, isoDate);
+  if (days === 0) return "dziś";
+  if (days === 1) return "jutro";
+  if (days === -1) return "wczoraj";
+  return days > 0 ? `za ${days} dni` : `${-days} dni temu`;
+}
+
+/** "09:00–14:00", "od 09:00" or "Cały dzień". */
+export function eventTime(event: Pick<CalendarEvent, "startsAt" | "endsAt">) {
+  if (!event.startsAt) return "Cały dzień";
+  return event.endsAt ? `${event.startsAt}–${event.endsAt}` : `od ${event.startsAt}`;
+}
+
 /** "pt., 30.10.2026, 09:00–14:00"; the time part is left out when the event has none. */
 export function eventWhen(event: Pick<CalendarEvent, "startsOn" | "startsAt" | "endsAt">) {
   const day = `${shortWeekday.format(utc(event.startsOn))}, ${formatDate(event.startsOn)}`;
@@ -29,8 +76,7 @@ export function eventWhen(event: Pick<CalendarEvent, "startsOn" | "startsAt" | "
 
 /** "Piątek, 30 października" for the agenda's day headings. */
 export function dayHeading(isoDate: string) {
-  const text = longDay.format(utc(isoDate));
-  return text.charAt(0).toLocaleUpperCase("pl") + text.slice(1).replace(" ", ", ");
+  return capitalizeLongDay(longDay.format(utc(isoDate)));
 }
 
 /** The email for an announced event: a new one, or one whose date or time changed. */
@@ -80,4 +126,48 @@ export function groupByDay(events: CalendarEvent[], today: string): DayGroup[] {
     else groups.push({ date: event.startsOn, isToday: event.startsOn === today, events: [event] });
   }
   return groups;
+}
+
+export interface AgendaSection {
+  label: string;
+  groups: DayGroup[];
+}
+
+/** Upcoming days (earliest first, from groupByDay) under Dziś / Jutro / the shown week / Później. */
+export function agendaSections(groups: DayGroup[], today: string): AgendaSection[] {
+  const week = shownWeek(today);
+  const sunday = week.days[6];
+  const sections: AgendaSection[] = [];
+  for (const group of groups) {
+    const days = daysBetween(today, group.date);
+    const label = days <= 0 ? "Dziś" : days === 1 ? "Jutro" : group.date <= sunday ? week.label : "Później";
+    const last = sections.at(-1);
+    if (last?.label === label) last.groups.push(group);
+    else sections.push({ label, groups: [group] });
+  }
+  return sections;
+}
+
+const monthTitle = new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "2026-10" → "Październik 2026" for the month grid's heading. */
+export function monthHeading(month: string) {
+  const text = monthTitle.format(utc(`${month}-01`));
+  return text.charAt(0).toLocaleUpperCase("pl") + text.slice(1);
+}
+
+/** "2026-10" shifted by a number of months. */
+export function addMonths(month: string, months: number) {
+  const [year, number] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, number - 1 + months, 1)).toISOString().slice(0, 7);
+}
+
+/** The month grid: whole weeks, Monday to Sunday, from the week of the 1st to the week of the last day. */
+export function monthWeeks(month: string) {
+  const last = addDays(`${addMonths(month, 1)}-01`, -1);
+  const weeks: string[][] = [];
+  for (let monday = weekOf(`${month}-01`)[0]; monday <= last; monday = addDays(monday, 7)) {
+    weeks.push(weekOf(monday));
+  }
+  return weeks;
 }

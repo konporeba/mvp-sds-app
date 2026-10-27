@@ -1,5 +1,6 @@
-import { ChevronDown, CircleAlert } from "lucide-react";
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
+import { CircleAlert } from "lucide-react";
+import { Select } from "@/components/ui/select";
 
 interface SelectFieldProps {
   id: string;
@@ -9,9 +10,10 @@ interface SelectFieldProps {
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
   error?: string;
+  hint?: ReactNode;
 }
 
-export function SelectField({ id, name, label, value, onChange, options, error }: SelectFieldProps) {
+export function SelectField({ id, name, label, value, onChange, options, error, hint }: SelectFieldProps) {
   const errorId = `${id}-error`;
 
   return (
@@ -19,32 +21,16 @@ export function SelectField({ id, name, label, value, onChange, options, error }
       <label htmlFor={id} className="text-label text-[13px] font-semibold">
         {label}
       </label>
-      <div className="relative">
-        <select
-          id={id}
-          name={name ?? id}
-          value={value}
-          onChange={(e) => {
-            onChange(e.target.value);
-          }}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
-          className={cn(
-            "bg-input-bg text-foreground h-[46px] w-full appearance-none rounded-md border px-3.5 pr-10 text-[15px] transition-colors focus:ring-2 focus:outline-none",
-            error ? "border-danger focus:ring-danger/40" : "border-input focus:ring-ring/40",
-          )}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          className="text-muted-foreground pointer-events-none absolute top-1/2 right-3.5 size-[18px] -translate-y-1/2"
-          aria-hidden="true"
-        />
-      </div>
+      <Select
+        id={id}
+        name={name ?? id}
+        value={value}
+        onChange={onChange}
+        options={options}
+        invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+      />
+      {!error && hint}
       {error && (
         <p id={errorId} className="text-danger flex items-center gap-1 text-xs font-medium">
           <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />

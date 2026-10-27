@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { buildDigest, daysUntil, reminderLabel, runIsStale, sortReminders } from "@/lib/reminders";
+import {
+  buildDigest,
+  daysUntil,
+  dueDeadlines,
+  monthBefore,
+  reminderLabel,
+  runIsStale,
+  sortReminders,
+} from "@/lib/reminders";
+import type { Participant } from "@/types";
 
 const TODAY = "2026-10-25";
 
@@ -85,5 +94,49 @@ describe("runIsStale", () => {
     expect(runIsStale("2026-10-23T23:00:00Z", now)).toBe(true);
     expect(runIsStale("2026-10-24T06:00:00Z", now)).toBe(false);
     expect(runIsStale("2026-10-25T06:00:00Z", now)).toBe(false);
+  });
+});
+
+describe("monthBefore", () => {
+  it("goes back one calendar month, clamped to the shorter month like Postgres", () => {
+    expect(monthBefore("2026-11-20")).toBe("2026-10-20");
+    expect(monthBefore("2026-03-31")).toBe("2026-02-28");
+    expect(monthBefore("2028-03-31")).toBe("2028-02-29");
+    expect(monthBefore("2027-01-15")).toBe("2026-12-15");
+  });
+});
+
+describe("dueDeadlines", () => {
+  function participant(id: string, decisionEnd: string | null, planEvaluationDue: string | null, archived = false) {
+    return {
+      id,
+      firstName: "Jan",
+      lastName: id,
+      groupId: null,
+      groupName: null,
+      archivedAt: archived ? "2026-10-01T00:00:00Z" : null,
+      deadlines: { decisionKind: null, decisionStart: null, decisionEnd, planEvaluationDue },
+    } satisfies Participant;
+  }
+
+  it("lists dates from a month before and every date already past, earliest first", () => {
+    const due = dueDeadlines(
+      [
+        participant("A", "2026-11-25", "2026-11-26"), // a month ahead: the decision yes, the plan not yet
+        participant("B", "2026-10-24", "2026-10-24"), // both already past
+        participant("C", "2027-05-01", null),
+      ],
+      TODAY,
+    );
+    expect(due.map((d) => [d.lastName, d.kind, d.dueDate])).toEqual([
+      ["B", "decision", "2026-10-24"],
+      ["B", "plan_evaluation", "2026-10-24"],
+      ["A", "decision", "2026-11-25"],
+    ]);
+  });
+
+  it("skips archived participants and those without dates", () => {
+    const none = { ...participant("D", null, null), deadlines: null };
+    expect(dueDeadlines([participant("E", "2026-10-20", null, true), none], TODAY)).toEqual([]);
   });
 });

@@ -1,11 +1,12 @@
 import { isAuthApiError, isAuthSessionMissingError } from "@supabase/supabase-js";
 import { defineMiddleware } from "astro:middleware";
 import { logError } from "@/lib/log";
+import { fullName } from "@/lib/services/profile";
 import { createClient } from "@/lib/supabase";
 import { isUserRole } from "@/types";
 
 const WORKSHOP_PATH = "/workshop";
-const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/calendar", "/admin"];
+const PROTECTED_ROUTES = ["/dashboard", WORKSHOP_PATH, "/participants", "/calendar", "/admin", "/account"];
 const ADMIN_ROUTES = ["/admin", "/api/admin"];
 // JSON endpoints for any signed-in user: they answer 401/403 as JSON instead of redirecting.
 const STAFF_API_ROUTES = ["/api/attendance", "/api/moves", "/api/locations"];
@@ -35,6 +36,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   context.locals.user = null;
   context.locals.role = null;
+  context.locals.name = null;
 
   if (supabase) {
     const {
@@ -47,7 +49,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     context.locals.user = user ?? null;
 
     if (user) {
-      const { data, error } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("role, first_name, last_name")
+        .eq("id", user.id)
+        .maybeSingle<{ role: string; first_name: string | null; last_name: string | null }>();
 
       if (error) {
         logError("role_lookup_failed", { userId: user.id, code: error.code, message: error.message });
@@ -64,6 +70,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         }
       } else if (isUserRole(data.role)) {
         context.locals.role = data.role;
+        context.locals.name = fullName(data.first_name, data.last_name);
       }
       // On a query error the role stays null: access is denied below, but the
       // session is kept so a transient database error does not sign everyone out.
@@ -83,8 +90,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (!context.locals.user) {
       return Response.json({ error: "Zaloguj się ponownie." }, { status: 401 });
     }
+    // The role is missing only when its lookup failed (a missing profile was answered above):
+    // a temporary failure, so 503 lets the offline queue retry instead of dropping the tap.
     if (!context.locals.role) {
-      return Response.json({ error: ACCESS_CHECK_FAILED }, { status: 403 });
+      return Response.json({ error: ACCESS_CHECK_FAILED }, { status: 503 });
     }
   }
 

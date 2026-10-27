@@ -1,29 +1,24 @@
 ---
-// "Set the rotation week" reminder for the admin: shown when no week is set, or it was set
-// before this Monday (Warsaw time). Nothing moves the week on automatically.
+// Shown when there is no rotation week today: the admin has not set one yet (the week then moves
+// on every Monday by itself), or removed today's week from the plan.
 import { CircleAlert } from "lucide-react";
-import { formatSetDate, isWeekStale, romanWeek } from "@/lib/rotation";
+import { isWeekStale } from "@/lib/rotation";
 import type { Rotation } from "@/types";
 
 interface Props {
   rotation: Rotation;
   /** Link to the plan (for pages other than the plan itself). */
   link?: boolean;
-  /** Staff cannot set the week: their wording says what the stale week means for the list. */
+  /** Staff cannot set the week: their wording says what the missing week means for the list. */
   audience?: "admin" | "staff";
 }
 
 const { rotation, link = false, audience = "admin" } = Astro.props;
 const stale = isWeekStale(rotation);
-const isSet = rotation.currentWeek !== null && rotation.setAt !== null;
 const message =
   audience === "staff"
-    ? isSet
-      ? "Tydzień rotacji nie został ustawiony w tym tygodniu — lista może być nieaktualna. Daj znać administratorowi."
-      : "Tydzień rotacji nie jest ustawiony — nie wiadomo, kto jest w tej pracowni."
-    : rotation.currentWeek !== null && rotation.setAt !== null
-      ? `Ustaw tydzień rotacji — nadal tydzień ${romanWeek(rotation.currentWeek)}, ustawiony ${formatSetDate(rotation.setAt)}.`
-      : "Tydzień rotacji nie jest ustawiony.";
+    ? "Tydzień rotacji nie jest ustawiony — nie wiadomo, kto jest w tej pracowni. Daj znać administratorowi."
+    : "Tydzień rotacji nie jest ustawiony. Ustaw go raz, a potem zmienia się sam w każdy poniedziałek.";
 ---
 
 {stale && (

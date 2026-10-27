@@ -3,7 +3,8 @@ import { failure, success, type ServiceResult } from "@/lib/services/result";
 import type { Rotation, RotationCell } from "@/types";
 
 // The weekly workshop rotation: weeks, columns (workshops), cells (week × workshop → group)
-// and the hand-set current week. Every user reads it; RLS lets only the admin write.
+// and today's week, which the database counts on every Monday from the anchor the admin set
+// (public.current_rotation_week()). Every user reads it; RLS lets only the admin write.
 
 const ROTATION_ERRORS = {
   "23505": "Grupa może mieć tylko jedną pracownię w tygodniu.",
@@ -26,8 +27,7 @@ interface CellRow {
 }
 
 interface StateRow {
-  current_week: number | null;
-  set_at: string | null;
+  anchor_monday: string | null;
 }
 
 interface Rpc {
@@ -36,7 +36,7 @@ interface Rpc {
 }
 
 export async function getRotation(supabase: SupabaseClient): Promise<ServiceResult<Rotation>> {
-  const [weeks, workshops, cells, state] = await Promise.all([
+  const [weeks, workshops, cells, state, week] = await Promise.all([
     supabase
       .from("rotation_weeks")
       .select("number")
@@ -48,19 +48,22 @@ export async function getRotation(supabase: SupabaseClient): Promise<ServiceResu
       .order("position")
       .overrideTypes<WorkshopRow[], { merge: false }>(),
     supabase.from("rotation_slots").select("week, room_id, group_id").overrideTypes<CellRow[], { merge: false }>(),
-    supabase.from("rotation_state").select("current_week, set_at").maybeSingle<StateRow>(),
+    supabase.from("rotation_state").select("anchor_monday").maybeSingle<StateRow>(),
+    supabase.rpc("current_rotation_week") as unknown as Promise<Rpc>,
   ]);
   // Checked one by one so each result's data narrows to non-null.
   if (weeks.error) return failure("rotation_get_failed", weeks.error);
   if (workshops.error) return failure("rotation_get_failed", workshops.error);
   if (cells.error) return failure("rotation_get_failed", cells.error);
   if (state.error) return failure("rotation_get_failed", state.error);
+  if (week.error) return failure("rotation_get_failed", week.error);
+  const currentWeek = typeof week.data === "number" ? week.data : null;
   return success({
     weeks: weeks.data.map((row) => row.number),
     workshops: workshops.data.map((row) => ({ roomId: row.room_id, name: row.room?.name ?? "—" })),
     cells: cells.data.map((row) => ({ week: row.week, roomId: row.room_id, groupId: row.group_id })),
-    currentWeek: state.data?.current_week ?? null,
-    setAt: state.data?.set_at ?? null,
+    currentWeek,
+    since: currentWeek === null ? null : (state.data?.anchor_monday ?? null),
   });
 }
 
@@ -94,7 +97,7 @@ export async function addWeek(supabase: SupabaseClient, rotation: Rotation): Pro
   return success(undefined);
 }
 
-/** Removes the last week with its cells; clears the current week if it was that one. */
+/** Removes the last week with its cells; the database clears today's week if it was that one. */
 export async function removeLastWeek(supabase: SupabaseClient, rotation: Rotation): Promise<ServiceResult> {
   const last = rotation.weeks.at(-1);
   if (last === undefined) return { ok: false, message: "Plan nie ma tygodni do usunięcia." };
@@ -103,6 +106,7 @@ export async function removeLastWeek(supabase: SupabaseClient, rotation: Rotatio
   return success(undefined);
 }
 
+/** Corrects today's week: the database counts on from it, starting this Monday. */
 export async function setCurrentWeek(supabase: SupabaseClient, week: number): Promise<ServiceResult> {
   const response: Rpc = await supabase.rpc("set_rotation_week", { p_week: week });
   if (response.error) return failure("rotation_week_set_failed", response.error, ROTATION_ERRORS);

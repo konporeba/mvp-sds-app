@@ -49,7 +49,7 @@ export default function RoomForm({
         next[field] ??= issue.message;
       }
     } else if (otherNames.some((other) => other.toLocaleLowerCase("pl") === parsed.data.name.toLocaleLowerCase("pl"))) {
-      next.name = "Pokój o tej nazwie już istnieje.";
+      next.name = "Ta nazwa jest już zajęta.";
     }
     setErrors(next);
     return Object.keys(next).length === 0;

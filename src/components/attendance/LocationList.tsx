@@ -4,6 +4,8 @@ import MoveActions from "@/components/attendance/MoveActions";
 import QueueStatus, { QueuedBadge } from "@/components/attendance/QueueStatus";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
 import { useWriteQueue } from "@/components/hooks/useWriteQueue";
+import { isOlder, locationsForToday } from "@/lib/live-snapshot";
+import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { LiveLocations, LocationEntry, ParticipantLocation, RealtimeConfig } from "@/types";
 
@@ -40,10 +42,10 @@ const chipClass =
 
 /** FR-011: everyone active and where they are now, live, with the same move actions as the workshop lists. */
 export default function LocationList({ initial, userId, realtime = null }: Props) {
-  const [data, setData] = useState(initial);
+  // The page may come from the service worker's cache, made on an earlier day.
+  const [data, setData] = useState(() => locationsForToday(initial));
   const [filter, setFilter] = useState(ALL);
   const [pending, setPending] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
   // When the last write finished: a refetch that started before it may carry the old state.
   const lastWriteAt = useRef(0);
@@ -58,13 +60,18 @@ export default function LocationList({ initial, userId, realtime = null }: Props
       if (startedAt < lastWriteAt.current) return;
       setExpired(false);
       const held = [...pendingRef.current, ...queuedRef.current];
-      setData((current) => ({
-        ...fresh,
-        // Rows with a tap not yet at the server keep what the person just tapped.
-        participants: fresh.participants.map((p) =>
-          held.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
-        ),
-      }));
+      setData((current) => {
+        // A cached copy older than the screen would take back moves made since.
+        if (isOlder(fresh, current)) return current;
+        const today = locationsForToday(fresh);
+        return {
+          ...today,
+          // Rows with a tap not yet at the server keep what the person just tapped.
+          participants: today.participants.map((p) =>
+            held.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
+          ),
+        };
+      });
     },
     onUnauthorized: () => {
       setExpired(true);
@@ -93,7 +100,6 @@ export default function LocationList({ initial, userId, realtime = null }: Props
   async function sendMove(person: LocationEntry, roomId: string | null) {
     const target = roomId ? data.rooms.find((r) => r.id === roomId) : person.home;
     const moved = roomId !== null && roomId !== person.home?.id;
-    setError(null);
     setPendingIds([...pendingRef.current, person.id]);
     try {
       const item = await queue.enqueue({
@@ -109,7 +115,7 @@ export default function LocationList({ initial, userId, realtime = null }: Props
         movedAt: moved ? item.tappedAt : null,
       });
     } catch {
-      setError(SAVE_ON_DEVICE_FAILED);
+      showToast({ tone: "error", text: SAVE_ON_DEVICE_FAILED });
     } finally {
       lastWriteAt.current = Date.now();
       setPendingIds(pendingRef.current.filter((id) => id !== person.id));
@@ -131,7 +137,7 @@ export default function LocationList({ initial, userId, realtime = null }: Props
       : data.participants.filter((p) => p.status !== "absent" && p.location.roomId === activeFilter);
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {stale && (
         <p
           role="status"
@@ -160,15 +166,6 @@ export default function LocationList({ initial, userId, realtime = null }: Props
               Zaloguj się ponownie
             </a>
           </span>
-        </p>
-      )}
-      {error && (
-        <p
-          role="alert"
-          className="bg-danger-soft text-danger flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
-        >
-          <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
-          {error}
         </p>
       )}
 

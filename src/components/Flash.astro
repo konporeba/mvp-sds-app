@@ -1,0 +1,16 @@
+---
+// The outcome of a redirected admin form post (the one-shot flash): handed to the Toaster as a
+// pop-up, so the page does not shift. Problems that last (a page that did not load) use Notice.
+interface Props {
+  notice?: string | null;
+  error?: string | null;
+}
+
+const { notice, error } = Astro.props;
+---
+
+{error ? (
+  <div hidden data-toast-tone="error" data-toast-text={error} />
+) : (
+  notice && <div hidden data-toast-tone="success" data-toast-text={notice} />
+)}

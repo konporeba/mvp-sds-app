@@ -1,6 +1,6 @@
 import { formatDate } from "@/lib/dates";
 import { plural } from "@/lib/plural";
-import type { ReminderKind } from "@/types";
+import type { Participant, ReminderKind } from "@/types";
 
 // Texts and timing for the deadline reminders (S-07). The dashboard card and the email digest
 // both read from here, so the two always say the same thing.
@@ -42,6 +42,40 @@ export function reminderLabel(kind: ReminderKind, dueDate: string, today: string
   }
   const verb = kind === "decision" ? "wygasła" : "minęła";
   return `${what} ${verb} ${date} (${days(-left)} temu)`;
+}
+
+/** The calendar month before `date`, kept inside that month as Postgres does: 31.03 → 28.02. */
+export function monthBefore(date: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
+  const previous = new Date(Date.UTC(year, month - 2, Math.min(day, last)));
+  return previous.toISOString().slice(0, 10);
+}
+
+export interface DueDeadline extends ReminderLine {
+  participantId: string;
+}
+
+/**
+ * The decision ends and plan evaluations that need the admin on `today`: from one calendar month
+ * before the date (when the job's first reminder goes out) and every date already past. Read from
+ * the dates themselves, so a date entered today shows at once instead of after the job's next run.
+ * Earliest first.
+ */
+export function dueDeadlines(participants: Participant[], today: string): DueDeadline[] {
+  const lines = participants.flatMap((p) => {
+    if (p.archivedAt || !p.deadlines) return [];
+    const dates: [ReminderKind, string | null][] = [
+      ["decision", p.deadlines.decisionEnd],
+      ["plan_evaluation", p.deadlines.planEvaluationDue],
+    ];
+    return dates.flatMap(([kind, dueDate]) =>
+      dueDate && today >= monthBefore(dueDate)
+        ? [{ participantId: p.id, firstName: p.firstName, lastName: p.lastName, kind, dueDate }]
+        : [],
+    );
+  });
+  return sortReminders(lines);
 }
 
 /** Earliest date first, so what has already passed leads. */

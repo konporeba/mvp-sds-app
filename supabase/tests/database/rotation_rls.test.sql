@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(60);
+select plan(68);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -324,6 +324,38 @@ select is(
   array['Zmieniony', '40000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000002'],
   'save_participant_with_group updates name and group and leaves home_room_id alone'
 );
+
+-- The week counts on by itself (as postgres, so the anchor can be moved into the past).
+reset role;
+select public.set_rotation_week(2::smallint);
+
+select is(
+  (select array[anchor_week::text, anchor_monday::text] from public.rotation_state),
+  array['2', public.week_monday(public.facility_today())::text],
+  'setting the week anchors it to this Monday'
+);
+select is(public.current_rotation_week(), 2::smallint, 'the week just set is today''s week');
+
+update public.rotation_state set anchor_week = 2, anchor_monday = public.week_monday(public.facility_today()) - 7;
+select is(public.current_rotation_week(), 3::smallint, 'a week later it is the next week');
+
+-- Weeks 1–5 are left; week 4 two Mondays ago is week 1 today (4 → 5 → 1).
+update public.rotation_state set anchor_week = 4, anchor_monday = public.week_monday(public.facility_today()) - 14;
+select is(public.current_rotation_week(), 1::smallint, 'after the last week the rotation starts again at week 1');
+
+insert into public.rotation_weeks (number) values (6);
+select is(public.current_rotation_week(), 1::smallint, 'adding a week keeps today''s week');
+select is(
+  (select array[anchor_week::text, anchor_monday::text] from public.rotation_state),
+  array['1', public.week_monday(public.facility_today())::text],
+  'adding a week re-anchors today''s week to this Monday'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
+select is(public.current_rotation_week(), 1::smallint, 'caregiver reads today''s week');
+update public.rotation_state set anchor_week = 3 where id;
+select is((select anchor_week from public.rotation_state), 1::smallint, 'caregiver cannot move the anchor');
 
 select * from finish();
 rollback;

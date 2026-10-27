@@ -251,7 +251,14 @@ describe("sendQueued", () => {
 
   it("retries a server error and flags it", async () => {
     expect(await sendQueued(item(mark()), reply(500, { error: "x" }))).toEqual({ type: "retry", serverError: true });
-    expect(await sendQueued(item(mark()), reply(503, { error: "x" }))).toEqual({ type: "retry", serverError: true });
+  });
+
+  // 503 is also what the middleware answers when the role lookup fails for a moment.
+  it.each([502, 503, 504])("retries %i without counting it as a server failure", async (status) => {
+    expect(await sendQueued(item(mark()), reply(status, { error: "x" }))).toEqual({
+      type: "retry",
+      serverError: false,
+    });
   });
 
   it("retries 429 without counting it as a server failure", async () => {

@@ -9,20 +9,19 @@ const error = Astro.url.searchParams.get("error");
 <Layout title="Logowanie">
   <div class="mx-auto flex min-h-screen w-full max-w-sm flex-col gap-7 px-5 pt-16 pb-7">
     <div class="flex flex-col items-center gap-5">
-      <div class="glass rounded-[30px] p-2">
-        <div class="bg-logo-tile flex h-[140px] w-[184px] items-center justify-center rounded-[23px]">
-          <img
-            src="/logo.png"
-            alt="Logo Środowiskowego Domu Samopomocy w Mszanie Górnej"
-            width="164"
-            height="127"
-            class="block w-[164px]"
-          />
-        </div>
+      <div class="glass rounded-[34px] p-2">
+        <img
+          src="/logo.svg"
+          alt="Logo Środowiskowego Domu Samopomocy w Mszanie Górnej"
+          width="104"
+          height="104"
+          class="block size-[104px] rounded-[26px] shadow-[var(--grad-shadow)]"
+        />
       </div>
       <div class="flex flex-col items-center gap-1.5 text-center">
+        <p class="text-primary text-[13px] font-semibold tracking-[0.14em] uppercase">Środowiskowy Dom Samopomocy</p>
         <h1 class="text-2xl font-bold">Witaj ponownie</h1>
-        <p class="text-muted-foreground text-sm leading-normal">Zaloguj się do aplikacji ŚDS Mszana Górna.</p>
+        <p class="text-muted-foreground text-sm leading-normal">Zaloguj się do aplikacji.</p>
       </div>
     </div>
 
@@ -34,9 +33,7 @@ const error = Astro.url.searchParams.get("error");
       <span class="bg-accent text-primary flex size-[34px] shrink-0 items-center justify-center rounded-[10px]">
         <Info className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
       </span>
-      <span class="text-muted-foreground text-[13px] leading-snug">
-        Konto zakłada administrator placówki. Hasło przyjdzie na wybrany przez Ciebie e-mail.
-      </span>
+      <span class="text-muted-foreground text-[13px] leading-snug">Konto zakłada administrator placówki.</span>
     </div>
   </div>
 </Layout>

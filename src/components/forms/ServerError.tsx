@@ -1,19 +1,15 @@
-import { CircleAlert } from "lucide-react";
+import { useEffect } from "react";
+import { showToast } from "@/lib/toast";
 
 interface ServerErrorProps {
   message?: string | null;
 }
 
+/** Why the last submit of this form was refused, as a toast (the form keeps what was typed). */
 export function ServerError({ message }: ServerErrorProps) {
-  if (!message) return null;
+  useEffect(() => {
+    if (message) showToast({ tone: "error", text: message });
+  }, [message]);
 
-  return (
-    <p
-      role="alert"
-      className="bg-danger-soft text-danger flex items-center gap-2 rounded-md border border-current/20 px-3 py-2.5 text-sm font-medium"
-    >
-      <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
-      {message}
-    </p>
-  );
+  return null;
 }

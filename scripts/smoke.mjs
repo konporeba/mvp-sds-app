@@ -1007,7 +1007,7 @@ async function calendarSteps(admin, adminUser, caregiverUser) {
   await step(
     "admin creates an event for tomorrow",
     () => admin("/api/admin/calendar", { method: "POST", form: eventForm(titleA, day(1), "09:00", "10:00") }),
-    noticed("/admin/calendar"),
+    noticed(`/admin/calendar?day=${day(1)}`),
   );
   const created = await step("the event is announced as new", () => lookup(titleA), {
     status: 200,
@@ -1055,7 +1055,7 @@ async function calendarSteps(admin, adminUser, caregiverUser) {
       "admin changes the event's time",
       () =>
         admin(`/api/admin/calendar/${eventId}`, { method: "POST", form: eventForm(titleA, day(1), "10:00", "11:00") }),
-      noticed("/admin/calendar"),
+      noticed(`/admin/calendar?day=${day(1)}`),
     );
     await step(
       "the caregiver gets a changed-time email",
@@ -1069,7 +1069,7 @@ async function calendarSteps(admin, adminUser, caregiverUser) {
       "admin edits only the title",
       () =>
         admin(`/api/admin/calendar/${eventId}`, { method: "POST", form: eventForm(titleB, day(1), "10:00", "11:00") }),
-      noticed("/admin/calendar"),
+      noticed(`/admin/calendar?day=${day(1)}`),
     );
     await step(
       "a title-only edit sends no email",
@@ -1098,7 +1098,7 @@ async function calendarSteps(admin, adminUser, caregiverUser) {
   await step(
     "admin enters an event with a past date",
     () => admin("/api/admin/calendar", { method: "POST", form: eventForm(titlePast, day(-3), "09:00", "10:00") }),
-    noticed("/admin/calendar"),
+    noticed(`/admin/calendar?day=${day(-3)}`),
   );
   await step("a past event is not announced", () => lookup(titlePast), {
     status: 200,
@@ -1185,7 +1185,7 @@ async function signedInSteps() {
   if (Array.isArray(existingAdmins.data) && existingAdmins.data.length > 0) {
     for (const name of [
       "admin signs in",
-      "admin page renders for admin",
+      "old admin page sends the admin to the Pulpit",
       "admin room steps",
       "admin participant steps",
       "admin account steps",
@@ -1207,7 +1207,10 @@ async function signedInSteps() {
       () => admin("/api/auth/signin", { method: "POST", form: { email: adminUser.email, password } }),
       { status: 302, location: "/dashboard" },
     );
-    await step("admin page renders for admin", () => admin("/admin"), { status: 200 });
+    await step("old admin page sends the admin to the Pulpit", () => admin("/admin"), {
+      status: 302,
+      location: "/dashboard",
+    });
     await step("workshop page renders for admin", () => admin("/workshop"), { status: 200 });
     await roomSteps(admin);
     await participantSteps(admin, caregiverUser);

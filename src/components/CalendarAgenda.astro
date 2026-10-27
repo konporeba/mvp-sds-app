@@ -1,44 +1,83 @@
 ---
-// One list of events grouped by day. Today's heading is marked and events announced since the user
-// last opened the calendar carry a "Nowe" badge.
-import { dayHeading, eventWhen, type DayGroup } from "@/lib/calendar";
+// Events as one card per day: a date block on the left, the day's events on the right. Upcoming
+// days come under Dziś / Jutro / W tym tygodniu / Później; past days (`sections` off) in one list.
+// Events announced since the user last opened the calendar carry a "Nowe" badge.
+import { Clock } from "lucide-react";
+import { agendaSections, dateParts, dayHeading, eventTime, relativeDay, type DayGroup } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 
 interface Props {
   groups: DayGroup[];
+  today: string;
   /** Ids of the events that are new for this user. */
   newIds?: Set<string>;
+  /** Group the days under section headings (the upcoming list). */
+  sections?: boolean;
 }
 
-const { groups, newIds = new Set<string>() } = Astro.props;
+const { groups, today, newIds = new Set<string>(), sections = false } = Astro.props;
+const blocks = sections ? agendaSections(groups, today) : [{ label: null, groups }];
+// "Dziś" and "Jutro" already say how far the day is.
+const showRelative = (label: string | null) => label !== "Dziś" && label !== "Jutro";
 ---
 
-<div class="flex flex-col gap-3">
-  {groups.map((group) => (
-    <section class="glass rounded-3xl p-4" aria-labelledby={`day-${group.date}`}>
-      <h3
-        id={`day-${group.date}`}
-        class:list={cn("text-[13px] font-semibold", group.isToday ? "text-primary" : "text-muted-foreground")}
-      >
-        {dayHeading(group.date)}
-        {group.isToday && <span> · dziś</span>}
-      </h3>
-      <ul class="mt-2 flex flex-col gap-2">
-        {group.events.map((event) => (
-          <li class="flex flex-col gap-0.5">
-            <span class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-semibold">{event.title}</span>
-              {newIds.has(event.id) && (
-                <span class="bg-accent text-accent-foreground rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                  Nowe
-                </span>
+<div class="flex flex-col gap-5">
+  {blocks.map((block) => (
+    <section class="flex flex-col gap-2" aria-label={block.label ?? undefined}>
+      {block.label && (
+        <h2
+          class:list={cn(
+            "px-1 text-[11px] font-semibold tracking-[0.08em] uppercase",
+            block.label === "Dziś" ? "text-primary" : "text-muted-foreground",
+          )}
+        >
+          {block.label}
+        </h2>
+      )}
+      {block.groups.map((group) => {
+        const parts = dateParts(group.date);
+        return (
+          <article
+            id={`day-${group.date}`}
+            class="glass flex scroll-mt-6 gap-3.5 rounded-3xl p-3.5"
+            aria-label={dayHeading(group.date)}
+          >
+            <div
+              class:list={cn(
+                "flex w-14 shrink-0 flex-col items-center justify-center gap-1 self-start rounded-xl py-2 leading-none",
+                group.isToday ? "bg-hero" : "bg-accent text-accent-foreground",
               )}
-            </span>
-            <span class="text-muted-foreground text-xs">{eventWhen(event)}</span>
-            {event.note && <span class="text-sm whitespace-pre-line">{event.note}</span>}
-          </li>
-        ))}
-      </ul>
+              aria-hidden="true"
+            >
+              <span class="text-[11px] font-semibold uppercase">{parts.weekday}</span>
+              <span class="font-display text-2xl font-bold tabular-nums">{parts.day}</span>
+              <span class="text-[11px] font-medium uppercase opacity-75">{parts.month}</span>
+            </div>
+            <ul class="divide-border flex min-w-0 flex-1 flex-col divide-y">
+              {group.events.map((event, index) => (
+                <li class="flex flex-col gap-1.5 py-2.5 first:pt-1 last:pb-1">
+                  <span class="flex flex-wrap items-center gap-2">
+                    <span class="text-[15px] leading-snug font-semibold">{event.title}</span>
+                    {newIds.has(event.id) && (
+                      <span class="bg-accent text-accent-foreground rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                        Nowe
+                      </span>
+                    )}
+                  </span>
+                  <span class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    <span class="bg-input-bg border-input text-foreground inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium tabular-nums">
+                      <Clock className="size-3.5" aria-hidden="true" />
+                      {eventTime(event)}
+                    </span>
+                    {index === 0 && showRelative(block.label) && <span>{relativeDay(group.date, today)}</span>}
+                  </span>
+                  {event.note && <span class="text-sm whitespace-pre-line">{event.note}</span>}
+                </li>
+              ))}
+            </ul>
+          </article>
+        );
+      })}
     </section>
   ))}
 </div>

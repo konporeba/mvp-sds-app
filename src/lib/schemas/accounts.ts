@@ -10,6 +10,9 @@ export const accountUpdateSchema = z.object({
   workshopRoomId: z.uuid({ error: "Wybierz pracownię" }),
 });
 
+/** "Moje konto": the signed-in user's own name. */
+export const ownNameSchema = accountUpdateSchema.pick({ firstName: true, lastName: true });
+
 export const accountSchema = accountUpdateSchema.extend({
   email: z
     .string({ error: "Podaj adres e-mail" })
@@ -21,6 +24,7 @@ export const accountSchema = accountUpdateSchema.extend({
 
 export type AccountUpdateInput = z.infer<typeof accountUpdateSchema>;
 export type AccountInput = z.infer<typeof accountSchema>;
+export type OwnNameInput = z.infer<typeof ownNameSchema>;
 
 export const ACCOUNT_FIELDS = ["firstName", "lastName", "email", "workshopRoomId"] as const;
 

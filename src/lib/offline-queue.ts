@@ -23,7 +23,7 @@ export interface QueueItem {
   summary: string;
   status: "pending" | "rejected";
   reason?: string;
-  /** Server failures (5xx) so far; a connection that is down does not count. */
+  /** Server failures (5xx) so far; a connection or server that is down (502/503/504) does not count. */
   attempts: number;
   payload: QueuePayload;
 }
@@ -229,11 +229,14 @@ export function openStore() {
 }
 
 const REFUSED_STATUSES = new Set([400, 403, 404, 409, 410, 413, 422]);
+// The server or the database is down for a while (not this item's fault): wait, however long it takes.
+const UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
 
 /**
  * Sends one queued item to its endpoint. Anything that looks like the connection (a thrown
- * fetch, a captive portal's HTML answer, 408/429/5xx) is a retry; 401 pauses the queue; a
- * clear refusal (400, 403, 404, 409, 422 …) is final and carries the server's Polish message.
+ * fetch, a captive portal's HTML answer, 408/429/502/503/504) is a retry; another 5xx is a retry
+ * that counts towards MAX_SERVER_ATTEMPTS; 401 pauses the queue; a clear refusal (400, 403, 404,
+ * 409, 422 …) is final and carries the server's Polish message.
  */
 export async function sendQueued(item: QueueItem, doFetch: typeof fetch = fetch): Promise<SendResult> {
   const { payload } = item;
@@ -268,5 +271,5 @@ export async function sendQueued(item: QueueItem, doFetch: typeof fetch = fetch)
   if (REFUSED_STATUSES.has(response.status)) {
     return { type: "rejected", reason: typeof json?.error === "string" ? json.error : NOT_SAVED };
   }
-  return { type: "retry", serverError: response.status >= 500 };
+  return { type: "retry", serverError: response.status >= 500 && !UNAVAILABLE_STATUSES.has(response.status) };
 }

@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Check, CircleAlert } from "lucide-react";
+import { Check, CircleAlert, Wand2 } from "lucide-react";
 import { ServerError } from "@/components/forms/ServerError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { useSubmitting } from "@/components/hooks/useSubmitting";
+import { Select } from "@/components/ui/select";
 import { romanWeek } from "@/lib/rotation";
 import { cellField } from "@/lib/schemas/rotation";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,19 @@ interface Props {
 
 const key = (week: number, roomId: string) => `${week}:${roomId}`;
 
+/** "Pracownia Aeroterapia" → "Pracownia" over "Aeroterapia": the header stays two short lines. */
+function twoLines(name: string) {
+  const space = name.indexOf(" ");
+  if (space === -1) return name;
+  return (
+    <>
+      {name.slice(0, space)}
+      <br />
+      {name.slice(space + 1)}
+    </>
+  );
+}
+
 /** The plan as the paper shows it: weeks as rows, workshops as columns, a group in each cell. */
 export default function RotationGrid({ weeks, workshops, groups, cells, currentWeek, serverError }: Props) {
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -26,6 +40,7 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
   );
   const [submitting, setSubmitting] = useSubmitting();
   const groupName = (id: string) => groups.find((g) => g.id === id)?.name ?? "";
+  const groupOptions = [{ value: "", label: "—" }, ...groups.map((g) => ({ value: g.id, label: g.name }))];
 
   // Per week: the groups placed more than once, and the groups placed nowhere.
   const byWeek = weeks.map((week) => {
@@ -35,6 +50,21 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
     return { week, duplicates, missing };
   });
   const hasDuplicates = byWeek.some((w) => w.duplicates.size > 0);
+
+  // Every group moves one workshop along each week, wrapping around: the usual rotation.
+  function fillRotation() {
+    const filled = Object.values(values).some(Boolean);
+    if (filled && !window.confirm("Wypełnienie automatyczne zastąpi to, co jest teraz w tabeli. Kontynuować?")) return;
+    const m = workshops.length;
+    const next: Record<string, string> = {};
+    weeks.forEach((week, w) => {
+      workshops.forEach((workshop, j) => {
+        const group = groups.at((((j - w) % m) + m) % m);
+        if (group) next[key(week, workshop.roomId)] = group.id;
+      });
+    });
+    setValues(next);
+  }
 
   function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     if (submitting || hasDuplicates) {
@@ -48,8 +78,8 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
     return (
       <p className="text-muted-foreground text-sm">
         {workshops.length === 0
-          ? "Najpierw wybierz pracownie, które biorą udział w rotacji (poniżej)."
-          : "Najpierw dodaj grupy uczestników."}
+          ? "Najpierw wykonaj krok 2: wybierz pracownie, które biorą udział w rotacji."
+          : "Najpierw wykonaj krok 1: dodaj grupy uczestników."}
       </p>
     );
   }
@@ -60,20 +90,44 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
     <form
       method="POST"
       action="/api/admin/schedule/grid"
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3"
       onSubmit={handleSubmit}
       noValidate
     >
-      <div className="border-border -mx-1 overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-max border-collapse text-left text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={fillRotation}
+          className="bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-10 items-center gap-2 rounded-sm border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <Wand2 className="size-4" aria-hidden="true" />
+          Wypełnij automatycznie
+        </button>
+        <p className="text-muted-foreground min-w-48 flex-1 text-xs">
+          Ustawia, że co tydzień każda grupa przechodzi do następnej pracowni. Potem możesz poprawić pojedyncze komórki.
+        </p>
+      </div>
+
+      {/* Fixed layout: every column gets the same width and long workshop names wrap onto two lines,
+          so the whole plan fits without scrolling sideways (phones still scroll). */}
+      <div className="border-border overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[560px] table-fixed border-collapse text-left text-sm">
+          <colgroup>
+            <col className="w-20" />
+            {workshops.map((w) => (
+              <col key={w.roomId} />
+            ))}
+          </colgroup>
           <thead>
-            <tr className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
-              <th scope="col" className="px-3 py-2 font-semibold">
+            <tr className="text-muted-foreground bg-accent/40 text-[11px] leading-tight font-semibold">
+              <th scope="col" className="px-2.5 py-2 align-bottom font-semibold">
                 Tydzień
               </th>
               {workshops.map((w) => (
-                <th key={w.roomId} scope="col" className="px-2 py-2 font-semibold">
-                  {w.name}
+                <th key={w.roomId} scope="col" className="px-1 py-2 align-bottom font-semibold">
+                  <span className="line-clamp-2 break-words" title={w.name}>
+                    {twoLines(w.name)}
+                  </span>
                 </th>
               ))}
             </tr>
@@ -81,38 +135,27 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
           <tbody>
             {byWeek.map(({ week, duplicates }) => (
               <tr key={week} className={cn("border-border border-t", week === currentWeek && "bg-accent/60")}>
-                <th scope="row" className="px-3 py-2 font-semibold whitespace-nowrap">
+                <th scope="row" className="px-2.5 py-0.5 font-semibold whitespace-nowrap">
                   {romanWeek(week)}
-                  {week === currentWeek && (
-                    <span className="text-muted-foreground ml-1.5 text-[11px] font-medium">teraz</span>
-                  )}
+                  {week === currentWeek && <span className="text-primary ml-1 text-[10px] font-semibold">teraz</span>}
                 </th>
                 {workshops.map((w) => {
                   const k = key(week, w.roomId);
                   const value = values[k] ?? "";
                   const clash = value !== "" && duplicates.has(value);
                   return (
-                    <td key={w.roomId} className="px-2 py-1.5">
-                      <select
+                    <td key={w.roomId} className="px-1 py-0.5">
+                      <Select
                         name={cellField(week, w.roomId)}
                         aria-label={`Tydzień ${romanWeek(week)}, ${w.name}`}
-                        aria-invalid={clash ? true : undefined}
+                        size="sm"
+                        invalid={clash}
                         value={value}
-                        onChange={(e) => {
-                          setValues((prev) => ({ ...prev, [k]: e.target.value }));
+                        onChange={(next) => {
+                          setValues((prev) => ({ ...prev, [k]: next }));
                         }}
-                        className={cn(
-                          "bg-input-bg text-foreground h-11 w-full min-w-24 rounded-sm border px-2 text-sm focus:ring-2 focus:outline-none",
-                          clash ? "border-danger focus:ring-danger/40" : "border-input focus:ring-ring/40",
-                        )}
-                      >
-                        <option value="">—</option>
-                        {groups.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                      </select>
+                        options={groupOptions}
+                      />
                     </td>
                   );
                 })}
@@ -147,7 +190,12 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
 
       <ServerError message={serverError} />
 
-      <SubmitButton pending={submitting} pendingText="Zapisywanie…" icon={<Check className="size-[18px]" />}>
+      <SubmitButton
+        pending={submitting}
+        pendingText="Zapisywanie…"
+        icon={<Check className="size-[18px]" />}
+        className="sm:w-fit sm:px-8"
+      >
         Zapisz plan
       </SubmitButton>
     </form>

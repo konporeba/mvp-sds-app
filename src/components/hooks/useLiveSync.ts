@@ -8,6 +8,8 @@ const POLL_DISCONNECTED_MS = 10_000;
 const DEBOUNCE_MS = 150;
 const STALE_AFTER_MS = 60_000;
 const LIVE_TABLES = ["participant_moves", "attendance_marks"] as const;
+// Set by public/sw.js on an answer from its cache (the network failed or was too slow).
+const OFFLINE_HEADER = "X-SDS-Offline";
 
 interface Options<T> {
   /** The JSON read model to refetch. */
@@ -23,7 +25,8 @@ interface Options<T> {
  * Keeps an island's data fresh. Realtime change events are only a signal: any event refetches
  * `fetchUrl` (debounced). A slow poll while the tab is visible, a refetch when the tab returns
  * and on every (re)subscribe cover a dropped socket. `stale` turns true when nothing has
- * synced for 60 s. Failed refetches are ignored: the screen keeps what it has.
+ * synced for 60 s, or at once when the service worker answers from its cache (`onData` still
+ * gets that copy). Failed refetches are ignored: the screen keeps what it has.
  *
  * The browser client reads the same auth cookies as the server but never refreshes the session
  * itself (the server does that on every refetch); after each refetch it hands the cookie's
@@ -36,6 +39,8 @@ export function useLiveSync<T>({ fetchUrl, realtime, onData, onUnauthorized }: O
   });
   const controller = useRef<AbortController | null>(null);
   const lastSync = useRef(0);
+  // The last answer came from the service worker's cache: offline, however recent the last sync.
+  const offline = useRef(false);
   const client = useRef<SupabaseClient | null>(null);
   const [connected, setConnected] = useState(false);
   const [stale, setStale] = useState(false);
@@ -52,9 +57,19 @@ export function useLiveSync<T>({ fetchUrl, realtime, onData, onUnauthorized }: O
         return;
       }
       if (!response.ok) return;
+      const json = (await response.json()) as T;
+      if (response.headers.has(OFFLINE_HEADER)) {
+        // The service worker's saved copy: the caller may show it (it drops one older than its
+        // own data), but nothing has synced, so the screen says it is offline right away.
+        offline.current = true;
+        setStale(true);
+        handlers.current.onData(json, startedAt);
+        return;
+      }
       lastSync.current = Date.now();
+      offline.current = false;
       setStale(false);
-      handlers.current.onData((await response.json()) as T, startedAt);
+      handlers.current.onData(json, startedAt);
       // The refetch went through the server, which refreshed the cookies if needed.
       const session = await client.current?.auth.getSession();
       if (session?.data.session) await client.current?.realtime.setAuth(session.data.session.access_token);
@@ -136,7 +151,7 @@ export function useLiveSync<T>({ fetchUrl, realtime, onData, onUnauthorized }: O
   useEffect(() => {
     lastSync.current = Date.now();
     const timer = setInterval(() => {
-      if (!document.hidden) setStale(Date.now() - lastSync.current > STALE_AFTER_MS);
+      if (!document.hidden) setStale(offline.current || Date.now() - lastSync.current > STALE_AFTER_MS);
     }, 5_000);
     return () => {
       clearInterval(timer);

@@ -2,6 +2,7 @@
 import { ChevronRight, RotateCcw, Shapes, Stethoscope } from "lucide-react";
 import RoomForm from "@/components/admin/RoomForm";
 import AppShell from "@/components/AppShell.astro";
+import Flash from "@/components/Flash.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { takeFlash } from "@/lib/flash";
@@ -32,19 +33,20 @@ const groups = [
 ];
 ---
 
-<Layout title="Pokoje">
-  <AppShell title="Pokoje" subtitle="Pracownie i pokoje specjalistów">
-    <div class="flex max-w-3xl flex-col gap-4">
-      <Notice notice={flash.notice} error={pageError ?? loadError} />
+<Layout title="Pracownie">
+  <AppShell title="Pracownie" subtitle="Pracownie i pokoje specjalistów">
+    <div class="flex flex-col gap-4">
+      <Flash notice={flash.notice} error={pageError} />
+      <Notice error={loadError} />
 
       <section class="glass rounded-3xl p-5" aria-labelledby="add-room">
         <h2 id="add-room" class="mb-4 text-base font-bold">
-          Dodaj pokój
+          Dodaj pracownię lub specjalistę
         </h2>
         <RoomForm
           client:load
           action="/api/admin/rooms"
-          submitLabel="Dodaj pokój"
+          submitLabel="Dodaj"
           initialName={flash.values?.name ?? ""}
           initialKind={flash.values?.kind ?? ""}
           otherNames={rooms.map((room) => room.name)}

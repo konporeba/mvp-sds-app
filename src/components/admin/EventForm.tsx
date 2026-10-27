@@ -1,16 +1,19 @@
 import React, { useState } from "react";
-import { CalendarDays, Check, Clock, Type } from "lucide-react";
+import { Check, CircleAlert, Type } from "lucide-react";
+import { DateField } from "@/components/forms/DateField";
 import { FormField } from "@/components/forms/FormField";
 import { ServerError } from "@/components/forms/ServerError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { useSubmitting } from "@/components/hooks/useSubmitting";
+import { TimePicker } from "@/components/ui/time-picker";
 import { eventSchema } from "@/lib/schemas/calendar";
 import { cn } from "@/lib/utils";
 
 interface Props {
   action: string;
   submitLabel: string;
-  initial?: Partial<Record<Field, string>>;
+  /** `allDay: "on"` comes back from a failed create that had the box ticked. */
+  initial?: Partial<Record<Field | "allDay", string>>;
   serverError?: string | null;
 }
 
@@ -25,6 +28,9 @@ export default function EventForm({ action, submitLabel, initial = {}, serverErr
     endTime: initial.endTime ?? "",
     note: initial.note ?? "",
   });
+  // An event without a start time lasts the whole day. Saying so is a tick, not empty time fields,
+  // so an empty field is never taken for a forgotten time.
+  const [allDay, setAllDay] = useState(initial.allDay === "on" || (Boolean(initial.title) && !initial.startTime));
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useSubmitting();
 
@@ -32,6 +38,14 @@ export default function EventForm({ action, submitLabel, initial = {}, serverErr
     setValues((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
+
+  function toggleAllDay(checked: boolean) {
+    setAllDay(checked);
+    if (checked) {
+      setValues((prev) => ({ ...prev, startTime: "", endTime: "" }));
+      setErrors((prev) => ({ ...prev, startTime: undefined, endTime: undefined }));
+    }
+  }
 
   function validate() {
     const next: Errors = {};
@@ -42,6 +56,7 @@ export default function EventForm({ action, submitLabel, initial = {}, serverErr
         next[field] ??= issue.message;
       }
     }
+    if (!allDay && !values.startTime) next.startTime ??= "Podaj godzinę albo zaznacz „Cały dzień”";
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -67,35 +82,63 @@ export default function EventForm({ action, submitLabel, initial = {}, serverErr
         icon={<Type />}
       />
 
-      <FormField
-        id="date"
-        label="Data"
-        type="date"
-        value={values.date}
-        onChange={set("date")}
-        error={errors.date}
-        icon={<CalendarDays />}
-      />
+      <DateField id="date" label="Data" value={values.date} onChange={set("date")} error={errors.date} />
 
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <FormField
-          id="startTime"
-          label="Od godziny (opcjonalnie)"
-          type="time"
-          value={values.startTime}
-          onChange={set("startTime")}
-          error={errors.startTime}
-          icon={<Clock />}
-        />
-        <FormField
-          id="endTime"
-          label="Do godziny (opcjonalnie)"
-          type="time"
-          value={values.endTime}
-          onChange={set("endTime")}
-          error={errors.endTime}
-          icon={<Clock />}
-        />
+      <div role="group" aria-labelledby="time-label" className="flex flex-col gap-1.5">
+        <div className="flex min-h-6 items-center justify-between gap-3">
+          <span id="time-label" className="text-label text-[13px] font-semibold">
+            Godzina
+          </span>
+          <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold">
+            <input
+              type="checkbox"
+              name="allDay"
+              checked={allDay}
+              onChange={(e) => {
+                toggleAllDay(e.target.checked);
+              }}
+              className="accent-primary size-4 cursor-pointer"
+            />
+            Cały dzień
+          </label>
+        </div>
+        {allDay ? (
+          <p className="bg-input-bg/60 border-input text-muted-foreground flex h-[46px] items-center rounded-md border border-dashed px-3.5 text-sm">
+            Wydarzenie trwa cały dzień
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+              <TimePicker
+                id="startTime"
+                name="startTime"
+                aria-label="Od godziny"
+                value={values.startTime}
+                onChange={set("startTime")}
+                invalid={Boolean(errors.startTime)}
+              />
+              <span className="text-muted-foreground" aria-hidden="true">
+                –
+              </span>
+              <TimePicker
+                id="endTime"
+                name="endTime"
+                aria-label="Do godziny (opcjonalnie)"
+                value={values.endTime}
+                onChange={set("endTime")}
+                invalid={Boolean(errors.endTime)}
+              />
+            </div>
+            {errors.startTime || errors.endTime ? (
+              <p className="text-danger flex items-center gap-1 text-xs font-medium" role="alert">
+                <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                {errors.startTime ?? errors.endTime}
+              </p>
+            ) : (
+              <p className="text-muted-foreground text-xs">Godzina zakończenia jest opcjonalna.</p>
+            )}
+          </>
+        )}
       </div>
 
       <div className="flex flex-col gap-1.5">

@@ -1,0 +1,47 @@
+---
+// The shown week (this one, or the coming one at the weekend), Monday to Sunday, above the agenda:
+// today is highlighted, a dot marks an upcoming day with events, and tapping that day jumps to its
+// card. Past days are dimmed.
+import { dateParts, dayHeading, shownWeek } from "@/lib/calendar";
+import { plural } from "@/lib/plural";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  today: string;
+  /** Number of upcoming events per day ("YYYY-MM-DD" → count). */
+  counts: Map<string, number>;
+}
+
+const { today, counts } = Astro.props;
+const week = shownWeek(today);
+---
+
+<nav aria-label={week.label} class="glass grid grid-cols-7 gap-1 rounded-3xl p-1.5">
+  {week.days.map((date) => {
+    const parts = dateParts(date);
+    const count = counts.get(date) ?? 0;
+    const isToday = date === today;
+    const Tag = count > 0 ? "a" : "div";
+    return (
+      <Tag
+        href={count > 0 ? `#day-${date}` : undefined}
+        aria-current={isToday ? "date" : undefined}
+        aria-label={`${dayHeading(date)}${count > 0 ? `: ${count} ${plural(count, "wydarzenie", "wydarzenia", "wydarzeń")}` : ""}`}
+        class:list={cn(
+          "flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl leading-none",
+          isToday && "bg-hero",
+          date < today && "opacity-45",
+          count > 0 && "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
+          count > 0 && !isToday && "hover:bg-nav-active",
+        )}
+      >
+        <span class="text-[11px] font-semibold uppercase opacity-80">{parts.weekday}</span>
+        <span class="font-display text-lg font-bold tabular-nums">{parts.day}</span>
+        <span
+          class:list={cn("size-1.5 rounded-full", count === 0 ? "bg-transparent" : isToday ? "bg-white" : "bg-primary")}
+          aria-hidden="true"
+        />
+      </Tag>
+    );
+  })}
+</nav>

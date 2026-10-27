@@ -32,26 +32,26 @@ export function facilityToday(now = new Date()) {
   return warsawDate(now);
 }
 
-/** The Monday of the week containing a "YYYY-MM-DD" date. */
-function mondayOf(isoDate: string) {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return date.toISOString().slice(0, 10);
-}
-
 /**
- * True when no week is set, or it was set before this week's Monday (Warsaw time): the
- * admin should set the week again. ISO dates compare correctly as strings.
+ * True when there is no week today (the admin has not set one yet, or removed today's week):
+ * nobody knows which workshop a group is in. The week itself moves on every Monday by itself.
  */
-export function isWeekStale(rotation: Pick<Rotation, "currentWeek" | "setAt">, now = new Date()) {
-  if (rotation.currentWeek === null || rotation.setAt === null) return true;
-  return warsawDate(new Date(rotation.setAt)) < mondayOf(warsawDate(now));
+export function isWeekStale(rotation: Pick<Rotation, "currentWeek">) {
+  return rotation.currentWeek === null;
 }
 
-/** "12.10" for the reminder text. */
-export function formatSetDate(setAt: string) {
-  return shortDate.format(new Date(setAt));
+/** The week after `week` in the cycle (after the last week comes week 1). */
+export function nextWeek(weeks: number[], week: number) {
+  const index = weeks.indexOf(week);
+  return weeks[(index + 1) % weeks.length] ?? week;
+}
+
+/** The Monday after a "YYYY-MM-DD" date, as "02.11": when the next week starts. */
+export function nextMonday(today: string) {
+  const [year, month, day] = today.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() + 7 - ((date.getUTCDay() + 6) % 7));
+  return shortDate.format(new Date(date.getTime() + 12 * 3_600_000));
 }
 
 /** The workshop a group has in a week, or null when it has none. */

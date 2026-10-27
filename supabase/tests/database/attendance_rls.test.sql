@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(37);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -136,30 +136,31 @@ select is(
 
 select is((select count(*) from public.attendance_marks), 1::bigint, 'caregivers read all marks');
 
--- A mark from before the 3-day window (seeded as postgres) cannot be changed or removed.
-reset role;
-insert into public.attendance_marks (participant_id, day, status, room_id)
-values ('51000000-0000-0000-0000-000000000001', public.facility_today() - 5, 'present',
-        '31000000-0000-0000-0000-000000000001');
-
-set local role authenticated;
+-- Marks change only through the two functions: a direct write could skip the newer-wins rule.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
 
-update public.attendance_marks set status = 'absent' where day = public.facility_today() - 5;
-select is(
-  (select status::text from public.attendance_marks where day = public.facility_today() - 5),
-  'present',
-  'a mark older than the window cannot be updated'
+select throws_ok(
+  $$ update public.attendance_marks set marked_at = now() + interval '1 day'
+    where participant_id = '51000000-0000-0000-0000-000000000001' $$,
+  '42501', null, 'a direct update (such as a future marked_at) is refused'
 );
 
-delete from public.attendance_marks where day = public.facility_today() - 5;
-select is(
-  (select count(*) from public.attendance_marks where day = public.facility_today() - 5),
-  1::bigint,
-  'a mark older than the window cannot be deleted'
+select throws_ok(
+  $$ delete from public.attendance_marks where participant_id = '51000000-0000-0000-0000-000000000001' $$,
+  '42501', null, 'a direct delete is refused'
 );
 
 select throws_ok($$ truncate public.attendance_marks $$, '42501', null, 'caregiver cannot truncate attendance_marks');
+
+-- The functions run as their owner, so they check the caller themselves.
+select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+
+select throws_ok(
+  $$ select public.set_attendance_at('51000000-0000-0000-0000-000000000001', '31000000-0000-0000-0000-000000000001', 'present', now()) $$,
+  '42501', 'staff_only', 'a caller without a user id cannot mark'
+);
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}', true);
 
 -- Queued taps: set_attendance_at records a mark for the day it was tapped; the later tap wins.
 select is(

@@ -3,15 +3,19 @@ import { CalendarPlus, CalendarMinus, Check, UsersRound } from "lucide-react";
 import RotationGrid from "@/components/admin/RotationGrid";
 import RotationWorkshops from "@/components/admin/RotationWorkshops";
 import AppShell from "@/components/AppShell.astro";
+import Flash from "@/components/Flash.astro";
 import Notice from "@/components/Notice.astro";
+import { Select } from "@/components/ui/select";
 import WeekReminder from "@/components/WeekReminder.astro";
 import Layout from "@/layouts/Layout.astro";
 import { takeFlash } from "@/lib/flash";
-import { romanWeek } from "@/lib/rotation";
+import { plural } from "@/lib/plural";
+import { facilityToday, nextMonday, nextWeek, romanWeek } from "@/lib/rotation";
 import { listGroups } from "@/lib/services/groups";
 import { listRooms } from "@/lib/services/rooms";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
 
 const flash = takeFlash(Astro.cookies);
 const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -42,113 +46,168 @@ const lastWeekInUse =
 
 const secondaryButton =
   "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40";
-const sectionTitle = "mb-1 text-base font-bold";
-const hint = "text-muted-foreground mb-4 text-sm";
+const sectionTitle = "mb-0.5 text-base font-bold";
+const stepBadge =
+  "bg-accent text-accent-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold";
+const hint = "text-muted-foreground mb-3 text-sm";
 ---
 
 <Layout title="Plan zajęć">
   <AppShell title="Plan zajęć" subtitle="Rotacja grup po pracowniach, tydzień po tygodniu">
-    <div class="flex max-w-5xl flex-col gap-4">
-      <Notice notice={flash.notice} error={flash.error ?? loadError} />
+    <div class="flex flex-col gap-3">
+      <Flash notice={flash.notice} error={flash.error} />
+      <Notice error={loadError} />
 
       {rotation && (
         <>
-          <section class="glass rounded-3xl p-5" aria-labelledby="current-week">
-            <h2 id="current-week" class:list={sectionTitle}>
-              Bieżący tydzień
-            </h2>
-            <p class:list={hint}>Ustaw w każdy poniedziałek, który tydzień rotacji właśnie trwa.</p>
-            <div class="flex flex-col gap-3">
-              <WeekReminder rotation={rotation} />
-              <form
-                method="POST"
-                action="/api/admin/schedule/week"
-                class="flex flex-wrap items-end gap-2"
-                data-submit-once
-              >
-                <label class="flex flex-col gap-1.5">
-                  <span class="text-label text-[13px] font-semibold">Tydzień</span>
-                  <select
-                    name="week"
-                    class="bg-input-bg border-input text-foreground focus:ring-ring/40 h-11 min-w-32 rounded-sm border px-3 text-[15px] focus:ring-2 focus:outline-none"
-                  >
-                    {rotation.currentWeek === null && <option value="">— wybierz —</option>}
-                    {rotation.weeks.map((week) => (
-                      <option value={week} selected={week === rotation.currentWeek}>
-                        {romanWeek(week)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button type="submit" class:list={secondaryButton}>
-                  <Check className="size-4" aria-hidden="true" />
-                  Ustaw tydzień
-                </button>
-              </form>
-            </div>
-          </section>
-
-          <section class="glass rounded-3xl p-5" aria-labelledby="plan-grid">
-            <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
-              <h2 id="plan-grid" class="text-base font-bold">
-                Plan
+          <section
+            class="glass flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-3xl px-5 py-4"
+            aria-labelledby="current-week"
+          >
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <h2 id="current-week" class="text-base font-bold">
+                Bieżący tydzień:{" "}
+                <span class="text-primary">
+                  {rotation.currentWeek === null ? "nie ustawiony" : romanWeek(rotation.currentWeek)}
+                </span>
               </h2>
-              <a
-                href="/admin/groups"
-                class="text-link focus-visible:ring-ring inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
-              >
-                <UsersRound className="size-4" aria-hidden="true" />
-                Grupy · {groups.length}
-              </a>
+              <p class="text-muted-foreground text-sm">
+                {rotation.currentWeek === null
+                  ? "Ustaw, który tydzień rotacji trwa teraz. Potem tydzień zmienia się sam w każdy poniedziałek."
+                  : `Zmienia się sam w każdy poniedziałek. Od ${nextMonday(facilityToday())}: tydzień ${romanWeek(nextWeek(rotation.weeks, rotation.currentWeek))}. Popraw tylko, jeśli rotacja się przesunęła, np. po przerwie.`}
+              </p>
             </div>
-            <p class:list={hint}>
-              W każdej komórce: grupa, która cały tydzień spędza w tej pracowni. Zajęcia z fizjoterapeutą i psychologiem
-              odbywają się codziennie według ich grafiku i nie są częścią planu.
-            </p>
-            <RotationGrid
-              client:load
-              weeks={rotation.weeks}
-              workshops={rotation.workshops}
-              groups={groups}
-              cells={rotation.cells}
-              currentWeek={rotation.currentWeek}
-            />
-            <div class="border-border mt-4 flex flex-wrap gap-2 border-t pt-4">
-              <form method="POST" action="/api/admin/schedule/weeks-add" data-submit-once>
-                <button type="submit" class:list={secondaryButton} disabled={rotation.weeks.length >= 12}>
-                  <CalendarPlus className="size-4" aria-hidden="true" />
-                  Dodaj tydzień
-                </button>
-              </form>
-              {lastWeek !== undefined && (
-                <form
-                  method="POST"
-                  action="/api/admin/schedule/weeks-remove"
-                  data-submit-once
-                  onsubmit={
-                    lastWeekInUse
-                      ? `return confirm('Usunąć tydzień ${romanWeek(lastWeek)}? Jego komórki w planie zostaną wyczyszczone${rotation.currentWeek === lastWeek ? ", a bieżący tydzień trzeba będzie ustawić ponownie" : ""}.')`
-                      : undefined
-                  }
-                >
-                  <button type="submit" class:list={secondaryButton}>
-                    <CalendarMinus className="size-4" aria-hidden="true" />
-                    Usuń tydzień {romanWeek(lastWeek)}
-                  </button>
-                </form>
-              )}
+            <form method="POST" action="/api/admin/schedule/week" class="flex items-center gap-2" data-submit-once>
+              <label class="sr-only" for="week">
+                {rotation.currentWeek === null ? "Tydzień, który trwa teraz" : "Popraw bieżący tydzień"}
+              </label>
+              <Select
+                client:load
+                id="week"
+                name="week"
+                size="sm"
+                className="h-10 min-w-36 px-3"
+                placeholder="— wybierz —"
+                defaultValue={rotation.currentWeek === null ? "" : String(rotation.currentWeek)}
+                options={rotation.weeks.map((week) => ({ value: String(week), label: `Tydzień ${romanWeek(week)}` }))}
+              />
+              <button type="submit" class:list={cn(secondaryButton, "min-h-10")}>
+                <Check className="size-4" aria-hidden="true" />
+                {rotation.currentWeek === null ? "Ustaw" : "Popraw"}
+              </button>
+            </form>
+            <div class="w-full empty:hidden">
+              <WeekReminder rotation={rotation} />
             </div>
           </section>
 
-          <section class="glass rounded-3xl p-5" aria-labelledby="plan-workshops">
-            <h2 id="plan-workshops" class:list={sectionTitle}>
-              Pracownie w planie
+          <section
+            class="glass flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl px-4 py-3"
+            aria-labelledby="step-groups"
+          >
+            <span class:list={stepBadge}>1</span>
+            <h2 id="step-groups" class="text-base font-bold">
+              Grupy uczestników
             </h2>
-            <p class:list={hint}>
-              Zaznacz pracownie, przez które rotują grupy, i ustaw ich kolejność (kolumny planu). Pracowni z planu nie
-              można zarchiwizować.
-            </p>
-            <RotationWorkshops client:load workshops={pickerWorkshops} selected={columnIds} cellCounts={cellCounts} />
+            {groups.length === 0 ? (
+              <p class="text-muted-foreground min-w-0 flex-1 text-sm">
+                Zacznij od dodania grup, np. 1, 2, 3. Uczestników przypisujesz do grup w ich karcie.
+              </p>
+            ) : (
+              <ul
+                class="flex min-w-0 flex-1 flex-wrap gap-1.5"
+                aria-label={`${groups.length} ${plural(groups.length, "grupa", "grupy", "grup")}`}
+              >
+                {groups.map((group) => (
+                  <li class="bg-accent text-accent-foreground rounded-full px-2.5 py-0.5 text-sm font-semibold">
+                    {group.name}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <a href="/admin/groups" class:list={cn(secondaryButton, "min-h-10")}>
+              <UsersRound className="size-4" aria-hidden="true" />
+              {groups.length === 0 ? "Dodaj grupy" : "Zarządzaj grupami"}
+            </a>
+          </section>
+
+          <section class="glass rounded-3xl p-4" aria-labelledby="plan-workshops">
+            <div class="flex items-start gap-3">
+              <span class:list={stepBadge}>2</span>
+              <div class="min-w-0 flex-1">
+                <h2 id="plan-workshops" class:list={sectionTitle}>
+                  Pracownie w rotacji
+                </h2>
+                <p class:list={hint}>
+                  Zaznacz pracownie, przez które przechodzą grupy, i ustaw strzałkami ich kolejność: od góry do dołu to
+                  kolumny planu od lewej do prawej. Fizjoterapeuta i psycholog nie należą do planu.
+                </p>
+                <RotationWorkshops
+                  client:load
+                  workshops={pickerWorkshops}
+                  selected={columnIds}
+                  cellCounts={cellCounts}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section class="glass rounded-3xl p-4" aria-labelledby="plan-grid">
+            <div class="flex items-start gap-3">
+              <span class:list={stepBadge}>3</span>
+              <div class="min-w-0 flex-1">
+                <h2 id="plan-grid" class:list={sectionTitle}>
+                  Plan tydzień po tygodniu
+                </h2>
+                <p class:list={hint}>
+                  W każdej komórce: grupa, która cały tydzień spędza w tej pracowni. Najprościej „Wypełnij
+                  automatycznie”, popraw, co trzeba, i zapisz.
+                </p>
+                <RotationGrid
+                  client:load
+                  weeks={rotation.weeks}
+                  workshops={rotation.workshops}
+                  groups={groups}
+                  cells={rotation.cells}
+                  currentWeek={rotation.currentWeek}
+                />
+                <div class="border-border mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+                  <span class="text-muted-foreground mr-1 text-sm">
+                    Tygodni w rotacji: <strong class="text-foreground">{rotation.weeks.length}</strong>
+                  </span>
+                  <form method="POST" action="/api/admin/schedule/weeks-add" data-submit-once>
+                    <button
+                      type="submit"
+                      class:list={cn(secondaryButton, "min-h-10")}
+                      disabled={rotation.weeks.length >= 12}
+                    >
+                      <CalendarPlus className="size-4" aria-hidden="true" />
+                      Dodaj tydzień
+                    </button>
+                  </form>
+                  {lastWeek !== undefined && (
+                    <form
+                      method="POST"
+                      action="/api/admin/schedule/weeks-remove"
+                      data-submit-once
+                      onsubmit={
+                        lastWeekInUse
+                          ? `return confirm('Usunąć tydzień ${romanWeek(lastWeek)}? Jego komórki w planie zostaną wyczyszczone${rotation.currentWeek === lastWeek ? ", a bieżący tydzień trzeba będzie ustawić ponownie" : ""}.')`
+                          : undefined
+                      }
+                    >
+                      <button type="submit" class:list={cn(secondaryButton, "min-h-10")}>
+                        <CalendarMinus className="size-4" aria-hidden="true" />
+                        Usuń tydzień {romanWeek(lastWeek)}
+                      </button>
+                    </form>
+                  )}
+                  <span class="text-muted-foreground text-xs">
+                    Najpierw zapisz plan: zmiana liczby tygodni nie zapisuje zmian w tabeli.
+                  </span>
+                </div>
+              </div>
+            </div>
           </section>
         </>
       )}

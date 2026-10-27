@@ -2,9 +2,11 @@ import type { APIContext, AstroCookies } from "astro";
 
 // Admin forms post natively and redirect back. The outcome (and, after a failed save,
 // what was typed) rides in a one-shot cookie instead of the URL, so participant names
-// and dates never reach browser history or request logs.
+// and dates never reach browser history or request logs. The cookie is scoped to the pages
+// that read it: /admin, or ACCOUNT_PATH for "Moje konto".
 const COOKIE = "sds_flash";
 const PATH = "/admin";
+export const ACCOUNT_PATH = "/account";
 
 export interface Flash {
   notice?: string;
@@ -13,9 +15,9 @@ export interface Flash {
   values?: Record<string, string>;
 }
 
-export function setFlash(context: Pick<APIContext, "cookies" | "url">, flash: Flash) {
+export function setFlash(context: Pick<APIContext, "cookies" | "url">, flash: Flash, path = PATH) {
   context.cookies.set(COOKIE, flash, {
-    path: PATH,
+    path,
     httpOnly: true,
     sameSite: "lax",
     secure: context.url.protocol === "https:",
@@ -24,10 +26,10 @@ export function setFlash(context: Pick<APIContext, "cookies" | "url">, flash: Fl
 }
 
 /** Reads the flash once and clears it. Call from page frontmatter, before rendering starts. */
-export function takeFlash(cookies: AstroCookies): Flash {
+export function takeFlash(cookies: AstroCookies, path = PATH): Flash {
   const cookie = cookies.get(COOKIE);
   if (!cookie) return {};
-  cookies.delete(COOKIE, { path: PATH });
+  cookies.delete(COOKIE, { path });
 
   let parsed: unknown;
   try {

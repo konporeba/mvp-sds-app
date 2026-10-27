@@ -4,6 +4,7 @@ import { setFlash } from "@/lib/flash";
 import { idSchema } from "@/lib/schemas/id";
 import { roomSchema } from "@/lib/schemas/rooms";
 import { updateRoom } from "@/lib/services/rooms";
+import { ROOM_NOUNS } from "@/types";
 
 // Updates a room's name and kind.
 export const POST: APIRoute = async (context) => {
@@ -20,7 +21,10 @@ export const POST: APIRoute = async (context) => {
 
   return adminAction(context, {
     run: (supabase, roomId) => updateRoom(supabase, roomId, parsed.data),
-    done: (room) => ({ path: "/admin/rooms", notice: `Zapisano zmiany w pokoju „${room.name}”.` }),
+    done: (room) => ({
+      path: "/admin/rooms",
+      notice: `Zapisano zmiany: ${ROOM_NOUNS[room.kind].nominative.toLocaleLowerCase("pl")} „${room.name}”.`,
+    }),
     failurePath: (roomId) => `/admin/rooms/${roomId}`,
   });
 };
