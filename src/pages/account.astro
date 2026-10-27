@@ -3,6 +3,7 @@
 // email, and what the account is (email, role, workshop), which only the admin can change.
 import { BriefcaseBusiness, Mail, ShieldCheck } from "lucide-react";
 import OwnNameForm from "@/components/account/OwnNameForm";
+import OwnPasswordForm from "@/components/account/OwnPasswordForm";
 import AppShell from "@/components/AppShell.astro";
 import Flash from "@/components/Flash.astro";
 import Notice from "@/components/Notice.astro";
@@ -29,7 +30,7 @@ const initial = flash.values
 
 <Layout title="Moje konto">
   <AppShell title="Moje konto" subtitle="Twoje imię i nazwisko widoczne w aplikacji">
-    <Flash notice={flash.notice} error={flash.values ? undefined : flash.error} />
+    <Flash notice={flash.notice} />
     <Notice error={loadError} />
 
     {profile && (
@@ -55,6 +56,12 @@ const initial = flash.values
           </div>
           <div class="border-border border-t pt-4">
             <OwnNameForm client:load initial={initial} serverError={flash.values ? flash.error : undefined} />
+          </div>
+          <div class="border-border flex flex-col gap-3 border-t pt-4">
+            <h3 id="password-title" class="text-base font-bold">
+              Zmiana hasła
+            </h3>
+            <OwnPasswordForm client:load serverError={flash.values ? undefined : flash.error} />
           </div>
         </section>
 

@@ -1,5 +1,5 @@
 ---
-import { ArrowLeft, KeyRound, Mail } from "lucide-react";
+import { ArrowLeft, KeyRound, Mail, Trash2 } from "lucide-react";
 import AccountForm from "@/components/admin/AccountForm";
 import AppShell from "@/components/AppShell.astro";
 import Flash from "@/components/Flash.astro";
@@ -95,6 +95,29 @@ const title = account ? accountName(account) : "Konto";
               </button>
             </form>
           </details>
+        </section>
+      )}
+
+      {account && (
+        <section class="glass flex flex-col gap-3 rounded-3xl p-5" aria-label="Usuwanie konta">
+          <h2 class="text-label text-[13px] font-semibold">Usuń konto</h2>
+          <p class="text-[15px]">
+            Konto i dostęp do aplikacji znikną na stałe. Zapisane obecności i przeniesienia zostają, tylko bez autora.
+            Usunięcia nie można cofnąć.
+          </p>
+          <form
+            method="post"
+            action={`/api/admin/accounts/${account.id}/delete`}
+            onsubmit="return confirm('Usunąć to konto na stałe? Tej operacji nie można cofnąć.')"
+          >
+            <button
+              type="submit"
+              class="bg-danger-soft text-danger focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border border-current/25 px-4 text-sm font-semibold hover:brightness-95 focus-visible:ring-2 focus-visible:outline-none"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              Usuń konto
+            </button>
+          </form>
         </section>
       )}
     </div>

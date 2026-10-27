@@ -17,6 +17,7 @@ const NOT_CONFIGURED =
   "Tworzenie kont i resetowanie haseł nie jest skonfigurowane (klucz serwisowy lub wysyłka e-maili).";
 const EMAIL_TAKEN = "Konto z tym adresem e-mail już istnieje.";
 const NOT_ALLOWED = "Tylko administrator może tworzyć konta.";
+const DELETE_NOT_ALLOWED = "Tylko administrator może usuwać konta.";
 const RESET_NOT_ALLOWED = "Tylko administrator może resetować hasła.";
 const RESET_INCOMPLETE = "Nie udało się dokończyć resetu hasła. Zresetuj hasło ponownie.";
 const RESET_EMAIL_FAILED =
@@ -125,7 +126,11 @@ export async function updateCaregiver(
  * they are the admin: the route guard must not be the only line of defence. Also checks that
  * the service key and email are configured.
  */
-async function requireAdmin(supabase: SupabaseClient, notAllowed: string): Promise<ServiceResult<SupabaseClient>> {
+async function requireAdmin(
+  supabase: SupabaseClient,
+  notAllowed: string,
+  { needsEmail = true }: { needsEmail?: boolean } = {},
+): Promise<ServiceResult<SupabaseClient>> {
   const roleCheck: { data: unknown; error: PostgrestError | null } = await supabase.rpc("is_admin");
   if (roleCheck.error) {
     logError("account_admin_check_failed", { code: roleCheck.error.code, message: roleCheck.error.message });
@@ -136,7 +141,7 @@ async function requireAdmin(supabase: SupabaseClient, notAllowed: string): Promi
   }
 
   const admin = createAdminClient();
-  if (!admin || !emailConfigured()) {
+  if (!admin || (needsEmail && !emailConfigured())) {
     logError("account_not_configured", { serviceRole: Boolean(admin), email: emailConfigured() });
     return { ok: false, message: NOT_CONFIGURED };
   }
@@ -262,6 +267,28 @@ export async function resetCaregiverPassword({
     return { ok: false, message: RESET_EMAIL_FAILED };
   }
 
+  return success(account);
+}
+
+/**
+ * Removes a caregiver's account for good: the login, the profile and their "seen" marker. What
+ * they recorded stays (attendance marks, moves and calendar events only lose the author link).
+ * Only caregivers can be removed: the lookup is by role, so the admin account is untouchable.
+ */
+export async function deleteCaregiver(supabase: SupabaseClient, id: string): Promise<ServiceResult<CaregiverAccount>> {
+  const checked = await requireAdmin(supabase, DELETE_NOT_ALLOWED, { needsEmail: false });
+  if (!checked.ok) return checked;
+
+  const found = await getCaregiver(supabase, id);
+  if (!found.ok) return { ok: false, message: SAVE_FAILED };
+  const account = found.data;
+  if (!account) return { ok: false, message: NOT_FOUND };
+
+  const { error } = await checked.data.auth.admin.deleteUser(id);
+  if (error) {
+    logError("account_delete_failed", { userId: id, code: error.code, status: error.status });
+    return { ok: false, message: SAVE_FAILED };
+  }
   return success(account);
 }
 
