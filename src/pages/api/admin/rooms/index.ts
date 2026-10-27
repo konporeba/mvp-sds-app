@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { setFlash } from "@/lib/flash";
 import { roomSchema } from "@/lib/schemas/rooms";
 import { createRoom } from "@/lib/services/rooms";
+import { ROOM_NOUNS } from "@/types";
 import { createClient } from "@/lib/supabase";
 
 const LIST = "/admin/rooms";
@@ -34,6 +35,6 @@ export const POST: APIRoute = async (context) => {
   if (!result.ok) {
     return fail(result.message);
   }
-  setFlash(context, { notice: `Dodano pokój „${result.data.name}”.` });
+  setFlash(context, { notice: `Dodano ${ROOM_NOUNS[result.data.kind].accusative} „${result.data.name}”.` });
   return context.redirect(LIST);
 };

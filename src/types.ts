@@ -20,6 +20,12 @@ export const ROOM_KIND_LABELS: Record<RoomKind, string> = {
   specialist: "Specjalista",
 };
 
+/** A room in a sentence ("Dodano pracownię „X”", "Edycja pokoju specjalisty"): what it is for its kind. */
+export const ROOM_NOUNS: Record<RoomKind, { nominative: string; accusative: string; genitive: string }> = {
+  workshop: { nominative: "Pracownia", accusative: "pracownię", genitive: "pracowni" },
+  specialist: { nominative: "Pokój specjalisty", accusative: "pokój specjalisty", genitive: "pokoju specjalisty" },
+};
+
 export interface Room {
   id: string;
   name: string;
@@ -117,13 +123,16 @@ export interface RotationCell {
   groupId: string;
 }
 
-/** The whole plan plus the hand-set current week (`setAt` is an ISO timestamp). */
+/**
+ * The whole plan plus today's week, counted by the database from the anchor ("week N started on
+ * Monday `since`", YYYY-MM-DD); both null until the admin sets a week.
+ */
 export interface Rotation {
   weeks: number[];
   workshops: RotationWorkshop[];
   cells: RotationCell[];
   currentWeek: number | null;
-  setAt: string | null;
+  since: string | null;
 }
 
 /** A caregiver's account (public.profiles). Names are null for accounts made outside the app. */
@@ -182,6 +191,8 @@ export interface WorkshopVisitor {
 
 /** One workshop's attendance screen: who belongs there this rotation week, with today's marks. */
 export interface WorkshopAttendance {
+  /** When the server read it (ISO): tells an older copy kept by the service worker from fresh data. */
+  asOf: string;
   room: { id: string; name: string };
   week: number | null;
   weekStale: boolean;
@@ -219,6 +230,8 @@ export interface LocationEntry {
 
 /** The all-participants overview: everyone active and where they are now. */
 export interface LiveLocations {
+  /** When the server read it (ISO), as in WorkshopAttendance. */
+  asOf: string;
   week: number | null;
   weekStale: boolean;
   rooms: PickerRoom[];

@@ -28,19 +28,26 @@ export const POST: APIRoute = async (context) => {
     return context.redirect(page);
   }
 
+  // The previous announcement tells whether this save re-announced the event; without it a
+  // title edit could email everyone, so nothing is saved.
   const before = await getEvent(supabase, id.data);
+  if (!before.ok) {
+    setFlash(context, { error: before.message });
+    return context.redirect(page);
+  }
   const result = await updateEvent(supabase, id.data, parsed.data);
   if (!result.ok) {
     setFlash(context, { error: result.message });
     return context.redirect(page);
   }
 
+  // Back to the event's day on the month grid.
+  const day = `/admin/calendar?day=${result.data.startsOn}`;
   const saved = `Zapisano zmiany w wydarzeniu „${result.data.title}”.`;
-  const reannounced =
-    result.data.announcedAt !== null && (!before.ok || before.data?.announcedAt !== result.data.announcedAt);
+  const reannounced = result.data.announcedAt !== null && before.data?.announcedAt !== result.data.announcedAt;
   if (!reannounced) {
     setFlash(context, { notice: saved });
-    return context.redirect("/admin/calendar");
+    return context.redirect(day);
   }
   const announced = await announceEvent(supabase, result.data);
   if (!announced.ok) {
@@ -50,5 +57,5 @@ export const POST: APIRoute = async (context) => {
   } else {
     setFlash(context, { notice: `${saved} ${announcementNotice(announced.data.sent, 0)}` });
   }
-  return context.redirect("/admin/calendar");
+  return context.redirect(day);
 };

@@ -10,6 +10,7 @@ import { idSchema } from "@/lib/schemas/id";
 import { getWorkshopAttendance, listWorkshops } from "@/lib/services/attendance";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient, getRealtimeConfig } from "@/lib/supabase";
+import { linkButton } from "@/lib/ui";
 
 // The attendance screen for one workshop: who is here this rotation week, and today's marks.
 const parsed = idSchema.safeParse(Astro.params.roomId);
@@ -34,16 +35,16 @@ const rooms = workshops?.ok ? workshops.data : [];
     <Notice error={loadError} />
 
     {!loadError && !data && (
-      <div class="flex max-w-2xl flex-col gap-3">
+      <div class="flex flex-col gap-3">
         <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Nie znaleziono pracowni.</p>
-        <a href="/workshop" class="text-link text-sm font-semibold underline underline-offset-2">
+        <a href="/workshop" class:list={linkButton}>
           Wybierz pracownię
         </a>
       </div>
     )}
 
     {data && Astro.locals.user && (
-      <div class="flex max-w-2xl flex-col gap-4">
+      <div class="flex flex-col gap-4">
         {rotation?.ok && <WeekReminder rotation={rotation.data} audience="staff" />}
         <AttendanceList client:load initial={data} userId={Astro.locals.user.id} realtime={getRealtimeConfig()}>
           <WorkshopSwitcher slot="switcher" current={roomId} workshops={rooms} />

@@ -1,16 +1,16 @@
 ---
-// Outcome of a redirected admin form post (?notice= / ?error=): colour, icon and words together.
-import { CircleAlert, CircleCheck } from "lucide-react";
+// A problem that lasts while the page is open (it did not load, a setting is missing): shown in the
+// page, next to what it is about. The outcome of an action is a toast instead (Flash.astro).
+import { CircleAlert } from "lucide-react";
 
 interface Props {
-  notice?: string | null;
   error?: string | null;
 }
 
-const { notice, error } = Astro.props;
+const { error } = Astro.props;
 ---
 
-{error ? (
+{error && (
   <p
     role="alert"
     class="bg-danger-soft text-danger mb-4 flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
@@ -18,14 +18,4 @@ const { notice, error } = Astro.props;
     <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
     {error}
   </p>
-) : (
-  notice && (
-    <p
-      role="status"
-      class="bg-success-soft text-success mb-4 flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
-    >
-      <CircleCheck className="mt-px size-4 shrink-0" aria-hidden="true" />
-      {notice}
-    </p>
-  )
 )}

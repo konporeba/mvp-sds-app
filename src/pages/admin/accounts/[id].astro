@@ -2,6 +2,7 @@
 import { ArrowLeft, KeyRound, Mail } from "lucide-react";
 import AccountForm from "@/components/admin/AccountForm";
 import AppShell from "@/components/AppShell.astro";
+import Flash from "@/components/Flash.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { idSchema } from "@/lib/schemas/id";
@@ -10,6 +11,8 @@ import { accountFormFromFlash, accountFormInitial } from "@/lib/schemas/accounts
 import { accountName, getCaregiver } from "@/lib/services/accounts";
 import { listRooms } from "@/lib/services/rooms";
 import { createClient } from "@/lib/supabase";
+import { linkButton } from "@/lib/ui";
+import { cn } from "@/lib/utils";
 
 const NOT_FOUND = "Nie znaleziono konta.";
 
@@ -38,16 +41,14 @@ const title = account ? accountName(account) : "Konto";
 
 <Layout title={title}>
   <AppShell title={title} subtitle="Edycja konta pracownika">
-    <div class="flex max-w-2xl flex-col gap-4">
-      <a
-        href="/admin/accounts"
-        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
-      >
+    <div class="flex flex-col gap-4">
+      <a href="/admin/accounts" class:list={linkButton}>
         <ArrowLeft className="size-4" aria-hidden="true" />
         Wszystkie konta
       </a>
 
-      <Notice notice={flash.notice} error={pageError ?? loadError} />
+      <Flash notice={flash.notice} error={pageError} />
+      <Notice error={loadError} />
 
       {account && (
         <section class="glass flex flex-col gap-5 rounded-3xl p-5" aria-label="Dane pracownika">
@@ -80,7 +81,7 @@ const title = account ? accountName(account) : "Konto";
             tego, gdy pracownik zgubił telefon lub odchodzi.
           </p>
           <details class="group">
-            <summary class="text-link focus-visible:ring-ring inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none group-open:hidden">
+            <summary class:list={cn(linkButton, "list-none group-open:hidden [&::-webkit-details-marker]:hidden")}>
               <KeyRound className="size-4" aria-hidden="true" />
               Zresetuj hasło…
             </summary>

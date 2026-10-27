@@ -1,5 +1,5 @@
 ---
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
@@ -27,15 +27,7 @@ const navOff = "flex size-11 shrink-0 items-center justify-center rounded-sm bor
 
 <Layout title="Frekwencja">
   <AppShell title="Frekwencja" subtitle="Dni obecności uczestników w miesiącu">
-    <div class="flex max-w-2xl flex-col gap-4">
-      <a
-        href="/admin"
-        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Administracja
-      </a>
-
+    <div class="flex flex-col gap-4">
       <Notice error={loadError} />
 
       <nav class="flex items-center justify-between gap-3" aria-label="Miesiąc">

@@ -6,6 +6,7 @@ import { BellRing, CalendarDays } from "lucide-react";
 import { eventWhen } from "@/lib/calendar";
 import { plural } from "@/lib/plural";
 import type { CalendarEvent } from "@/types";
+import { linkButton } from "@/lib/ui";
 
 interface Props {
   newEvents: CalendarEvent[];
@@ -52,10 +53,7 @@ const count = newEvents.length;
     </ul>
   )}
 
-  <a
-    href="/calendar"
-    class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
-  >
+  <a href="/calendar" class:list={linkButton}>
     Otwórz kalendarz
   </a>
 </section>

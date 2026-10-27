@@ -143,6 +143,7 @@ export async function getLocations(supabase: SupabaseClient): Promise<ServiceRes
   const statusByParticipant = new Map(marks.data.map((row) => [row.participant_id, row.status]));
 
   return success({
+    asOf: new Date().toISOString(),
     week,
     weekStale: isWeekStale(rotation.data),
     rooms: rooms.data,

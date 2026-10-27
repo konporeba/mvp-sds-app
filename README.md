@@ -175,7 +175,7 @@ The facility plans its year as a rotation: participants belong to groups (I A â€
 
 - `/admin/groups`: the groups (add, rename, delete while unused). Each participant gets one group on the participant form.
 - `/admin/schedule`: the plan as a grid, with weeks Iâ€“VI (more can be added) as rows and the workshops taking part as columns. Each cell holds the group that spends that week there; a group can have only one workshop per week. A workshop in the plan can't be archived until it is removed from the plan.
-- **The current week is set by hand** on `/admin/schedule`. Nothing moves it on automatically, so a closed week simply isn't advanced. From the next Monday (Warsaw time) until it is set again, the plan page and the admin's Pulpit show a reminder.
+- **The current week moves on by itself** every Monday (Warsaw time), wrapping from the last week back to week I, and keeps counting through closures. The admin sets it once on `/admin/schedule` and corrects it there only if the rotation should shift (for example after a break). `public.current_rotation_week()` counts it from the anchor in `rotation_state` ("week N started on Monday D"); setting the week re-anchors it to this Monday, and adding or removing a week keeps today's week. While no week is set, the plan page and the Pulpit show a reminder.
 
 A participant's workshop for the day is their group's cell in the current week. Physiotherapy and psychology sessions are not part of the plan: they happen daily by appointment, and S-05 will record them as moves. `participants.home_room_id` from S-01 is deprecated and no longer read or written.
 

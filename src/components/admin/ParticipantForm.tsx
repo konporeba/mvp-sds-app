@@ -1,11 +1,13 @@
 import React, { useState } from "react";
-import { CalendarCheck, Check, User } from "lucide-react";
+import { Check, User } from "lucide-react";
+import { DateField } from "@/components/forms/DateField";
 import { FormField } from "@/components/forms/FormField";
 import { SelectField } from "@/components/forms/SelectField";
 import { ServerError } from "@/components/forms/ServerError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { useSubmitting } from "@/components/hooks/useSubmitting";
 import { participantSchema, type ParticipantFormValues } from "@/lib/schemas/participants";
+import { linkButton } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { DECISION_KIND_LABELS, DECISION_KINDS } from "@/types";
 
@@ -92,6 +94,15 @@ export default function ParticipantForm({ action, submitLabel, initial, groups, 
         onChange={set("groupId")}
         options={[{ value: "", label: "— bez grupy —" }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
         error={errors.groupId}
+        hint={
+          <p className="text-muted-foreground text-xs">
+            {groups.length === 0 ? "Nie ma jeszcze grup. " : "Brakuje grupy? "}
+            <a href="/admin/groups" className="text-link font-semibold hover:underline">
+              Dodaj grupę
+            </a>
+            . Grupa decyduje, w której pracowni uczestnik jest w danym tygodniu.
+          </p>
+        }
       />
 
       <div className="border-border border-t pt-4">
@@ -103,11 +114,7 @@ export default function ParticipantForm({ action, submitLabel, initial, groups, 
               decyzji.
             </p>
             {hasDecision && (
-              <button
-                type="button"
-                onClick={clearDecision}
-                className="text-link focus-visible:ring-ring -mt-3 min-h-11 shrink-0 rounded-sm px-2 text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
-              >
+              <button type="button" onClick={clearDecision} className={cn(linkButton, "-mt-1")}>
                 Wyczyść decyzję
               </button>
             )}
@@ -124,21 +131,21 @@ export default function ParticipantForm({ action, submitLabel, initial, groups, 
             error={errors.decisionKind}
           />
           <div className="grid gap-3.5 sm:grid-cols-2">
-            <FormField
+            <DateField
               id="decisionStart"
               label="Obowiązuje od"
-              type="date"
               value={values.decisionStart}
               onChange={set("decisionStart")}
               error={errors.decisionStart}
+              clearable
             />
-            <FormField
+            <DateField
               id="decisionEnd"
               label="Obowiązuje do"
-              type="date"
               value={values.decisionEnd}
               onChange={set("decisionEnd")}
               error={errors.decisionEnd}
+              clearable
             />
           </div>
         </fieldset>
@@ -147,14 +154,13 @@ export default function ParticipantForm({ action, submitLabel, initial, groups, 
       <div className="border-border border-t pt-4">
         <fieldset className="flex flex-col gap-3.5">
           <legend className={cn(sectionTitle, "mb-1")}>Ocena planu</legend>
-          <FormField
+          <DateField
             id="planEvaluationDue"
             label="Następna ocena planu do"
-            type="date"
             value={values.planEvaluationDue}
             onChange={set("planEvaluationDue")}
             error={errors.planEvaluationDue}
-            icon={<CalendarCheck />}
+            clearable
           />
         </fieldset>
       </div>

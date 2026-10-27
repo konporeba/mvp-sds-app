@@ -1,6 +1,7 @@
 ---
 import { ChevronRight, CircleAlert, UserPlus } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
+import Flash from "@/components/Flash.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { takeFlash } from "@/lib/flash";
@@ -37,8 +38,9 @@ const noWorkshop =
     title="Konta"
     subtitle={`Pracownicy: ${accounts.length}${unassigned > 0 ? ` · bez pracowni: ${unassigned}` : ""}`}
   >
-    <div class="flex max-w-4xl flex-col gap-4">
-      <Notice notice={flash.notice} error={flash.error ?? loadError} />
+    <div class="flex flex-col gap-4">
+      <Flash notice={flash.notice} error={flash.error} />
+      <Notice error={loadError} />
 
       <div class="flex justify-end">
         <a

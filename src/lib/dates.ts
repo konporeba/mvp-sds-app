@@ -20,8 +20,16 @@ const longDay = new Intl.DateTimeFormat("pl-PL", {
   timeZone: "Europe/Warsaw",
 });
 
+/**
+ * "piątek, 23 października" or "piątek 23 października" → "Piątek, 23 października". Newer ICU
+ * data already puts the comma after the weekday, older data doesn't: add it only when missing.
+ */
+export function capitalizeLongDay(text: string) {
+  const withComma = text.replace(/^(\p{L}+),?\s+/u, "$1, ");
+  return withComma.charAt(0).toLocaleUpperCase("pl") + withComma.slice(1);
+}
+
 /** An instant as the facility's long day, e.g. "Piątek, 23 października". */
 export function formatLongDay(instant = new Date()) {
-  const text = longDay.format(instant);
-  return text.charAt(0).toLocaleUpperCase("pl") + text.slice(1).replace(" ", ", ");
+  return capitalizeLongDay(longDay.format(instant));
 }

@@ -1,0 +1,99 @@
+---
+// "Moje konto", for the admin and caregivers alike: the name shown across the app instead of the
+// email, and what the account is (email, role, workshop), which only the admin can change.
+import { BriefcaseBusiness, Mail, ShieldCheck } from "lucide-react";
+import OwnNameForm from "@/components/account/OwnNameForm";
+import AppShell from "@/components/AppShell.astro";
+import Flash from "@/components/Flash.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { ACCOUNT_PATH, takeFlash } from "@/lib/flash";
+import { fullName, getOwnProfile, initials } from "@/lib/services/profile";
+import { createClient } from "@/lib/supabase";
+import { ROLE_LABELS } from "@/types";
+
+const flash = takeFlash(Astro.cookies, ACCOUNT_PATH);
+const { user } = Astro.locals;
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const result = supabase && user ? await getOwnProfile(supabase, user.id) : null;
+const profile = result?.ok ? result.data : null;
+const loadError = result && !result.ok ? result.message : supabase ? null : "Baza danych jest chwilowo niedostępna.";
+
+const name = profile ? fullName(profile.firstName, profile.lastName) : null;
+
+// A failed save brings back what was typed; it is shown in the form, not as a page error.
+const initial = flash.values
+  ? { firstName: flash.values.firstName, lastName: flash.values.lastName }
+  : { firstName: profile?.firstName ?? "", lastName: profile?.lastName ?? "" };
+---
+
+<Layout title="Moje konto">
+  <AppShell title="Moje konto" subtitle="Twoje imię i nazwisko widoczne w aplikacji">
+    <Flash notice={flash.notice} error={flash.values ? undefined : flash.error} />
+    <Notice error={loadError} />
+
+    {profile && (
+      <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section class="glass flex flex-col gap-4 rounded-3xl p-5" aria-labelledby="name-title">
+          <div class="flex items-center gap-3.5">
+            <span
+              class="bg-hero font-display flex size-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold shadow-sm"
+              aria-hidden="true"
+            >
+              {initials(name, profile.email)}
+            </span>
+            <div class="flex min-w-0 flex-col">
+              <h2 id="name-title" class="truncate text-lg font-bold">
+                {name ?? "Bez imienia i nazwiska"}
+              </h2>
+              <p class="text-muted-foreground text-sm">
+                {name
+                  ? "To imię i nazwisko widać w aplikacji zamiast adresu e-mail."
+                  : "Uzupełnij imię i nazwisko, żeby w aplikacji widać było je zamiast adresu e-mail."}
+              </p>
+            </div>
+          </div>
+          <div class="border-border border-t pt-4">
+            <OwnNameForm client:load initial={initial} serverError={flash.values ? flash.error : undefined} />
+          </div>
+        </section>
+
+        <section class="glass flex flex-col gap-3 rounded-3xl p-5" aria-labelledby="account-title">
+          <h2 id="account-title" class="text-base font-bold">
+            Konto
+          </h2>
+          <dl class="flex flex-col gap-3 text-sm">
+            <div class="flex items-start gap-2.5">
+              <Mail className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <div class="flex min-w-0 flex-col">
+                <dt class="text-muted-foreground text-xs">E-mail (login)</dt>
+                <dd class="font-medium break-words">{profile.email ?? user?.email}</dd>
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <ShieldCheck className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <div class="flex flex-col">
+                <dt class="text-muted-foreground text-xs">Rola</dt>
+                <dd class="font-medium">{ROLE_LABELS[profile.role]}</dd>
+              </div>
+            </div>
+            {profile.role === "caregiver" && (
+              <div class="flex items-start gap-2.5">
+                <BriefcaseBusiness className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <div class="flex flex-col">
+                  <dt class="text-muted-foreground text-xs">Pracownia</dt>
+                  <dd class="font-medium">{profile.workshopName ?? "nieprzypisana"}</dd>
+                </div>
+              </div>
+            )}
+          </dl>
+          <p class="text-muted-foreground border-border border-t pt-3 text-xs">
+            {profile.role === "admin"
+              ? "Adresu e-mail nie można zmienić w aplikacji."
+              : "Adres e-mail, rolę i pracownię zmienia administrator."}
+          </p>
+        </section>
+      </div>
+    )}
+  </AppShell>
+</Layout>

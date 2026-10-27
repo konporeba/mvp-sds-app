@@ -2,12 +2,14 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
 import EventForm from "@/components/admin/EventForm";
 import AppShell from "@/components/AppShell.astro";
+import Flash from "@/components/Flash.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { takeFlash } from "@/lib/flash";
 import { idSchema } from "@/lib/schemas/id";
 import { getEvent } from "@/lib/services/calendar";
 import { createClient } from "@/lib/supabase";
+import { linkButton } from "@/lib/ui";
 
 const NOT_FOUND = "Nie znaleziono wydarzenia.";
 
@@ -26,16 +28,14 @@ const flash = takeFlash(Astro.cookies);
 
 <Layout title={event ? event.title : "Wydarzenie"}>
   <AppShell title={event?.title ?? "Wydarzenie"} subtitle="Edycja wydarzenia">
-    <div class="flex max-w-2xl flex-col gap-4">
-      <a
-        href="/admin/calendar"
-        class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center gap-1.5 rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
-      >
+    <div class="flex flex-col gap-4">
+      <a href={event ? `/admin/calendar?day=${event.startsOn}` : "/admin/calendar"} class:list={linkButton}>
         <ArrowLeft className="size-4" aria-hidden="true" />
-        Wszystkie wydarzenia
+        Wróć do kalendarza
       </a>
 
-      <Notice notice={flash.notice} error={flash.error ?? loadError} />
+      <Flash notice={flash.notice} error={flash.error} />
+      <Notice error={loadError} />
 
       {event && (
         <>

@@ -4,6 +4,7 @@ import "@fontsource/plus-jakarta-sans/600.css";
 import "@fontsource/plus-jakarta-sans/700.css";
 import "../styles/global.css";
 import Banner from "@/components/Banner.astro";
+import Toaster from "@/components/Toaster.astro";
 import { missingConfigs } from "@/lib/config-status";
 
 interface Props {
@@ -21,7 +22,9 @@ const { title } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f2f0ea" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0c120f" media="(prefers-color-scheme: dark)" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/logo.svg?v=3" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png?v=3" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
     <title>{title ? `${title} · ${APP_NAME}` : APP_NAME}</title>
   </head>
   <body>
@@ -40,6 +43,7 @@ const { title } = Astro.props;
       </Banner>
     ))}
     <slot />
+    <Toaster />
     <script>
       // Offline support (public/sw.js). A failed registration only means no offline reload.
       if ("serviceWorker" in navigator && import.meta.env.PROD) {

@@ -19,6 +19,8 @@ export default function RotationWorkshops({ workshops, selected, cellCounts }: P
   const [checked, setChecked] = useState(() => new Set(selected));
   const [submitting, setSubmitting] = useSubmitting();
   const nameOf = (id: string) => workshops.find((w) => w.id === id)?.name ?? "";
+  // The plan column a checked workshop becomes: its place among the checked rows.
+  const columnOf = (id: string) => order.filter((other) => checked.has(other)).indexOf(id) + 1;
 
   function move(index: number, by: -1 | 1) {
     setOrder((prev) => {
@@ -43,27 +45,27 @@ export default function RotationWorkshops({ workshops, selected, cellCounts }: P
   }
 
   if (workshops.length === 0) {
-    return <p className="text-muted-foreground text-sm">Nie ma aktywnych pracowni. Dodaj je w zakładce Pokoje.</p>;
+    return <p className="text-muted-foreground text-sm">Nie ma aktywnych pracowni. Dodaj je w zakładce Pracownie.</p>;
   }
 
   return (
     <form
       method="POST"
       action="/api/admin/schedule/workshops"
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3"
       onSubmit={handleSubmit}
       noValidate
     >
-      <ul className="flex flex-col gap-1.5">
+      <ol className="flex flex-col gap-1.5">
         {order.map((id, index) => (
           <li
             key={id}
             className={cn(
-              "flex min-h-12 items-center gap-2 rounded-md border px-3 py-1",
+              "flex min-h-10 items-center gap-1 rounded-md border py-0.5 pr-1 pl-3",
               checked.has(id) ? "border-primary bg-accent" : "border-input bg-input-bg",
             )}
           >
-            <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-2.5 text-sm font-semibold">
+            <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-sm font-semibold">
               <input
                 type="checkbox"
                 checked={checked.has(id)}
@@ -75,10 +77,13 @@ export default function RotationWorkshops({ workshops, selected, cellCounts }: P
                     return next;
                   });
                 }}
-                className="accent-primary size-[18px]"
+                className="accent-primary size-4 shrink-0"
               />
-              {nameOf(id)}
+              <span className="truncate">{nameOf(id)}</span>
             </label>
+            <span className="text-muted-foreground w-24 shrink-0 text-right text-xs font-medium">
+              {checked.has(id) ? `kolumna ${columnOf(id)}` : "poza planem"}
+            </span>
             {/* Only checked rows are posted, in list order. */}
             {checked.has(id) && <input type="hidden" name="roomId" value={id} />}
             <button
@@ -88,7 +93,7 @@ export default function RotationWorkshops({ workshops, selected, cellCounts }: P
                 move(index, -1);
               }}
               aria-label={`Przesuń wyżej: ${nameOf(id)}`}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-11 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-30"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-9 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-30"
             >
               <ArrowUp className="size-4" aria-hidden="true" />
             </button>
@@ -99,16 +104,21 @@ export default function RotationWorkshops({ workshops, selected, cellCounts }: P
                 move(index, 1);
               }}
               aria-label={`Przesuń niżej: ${nameOf(id)}`}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-11 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-30"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-9 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-30"
             >
               <ArrowDown className="size-4" aria-hidden="true" />
             </button>
           </li>
         ))}
-      </ul>
+      </ol>
 
-      <SubmitButton pending={submitting} pendingText="Zapisywanie…" icon={<Check className="size-[18px]" />}>
-        Zapisz pracownie w planie
+      <SubmitButton
+        pending={submitting}
+        pendingText="Zapisywanie…"
+        icon={<Check className="size-[18px]" />}
+        className="sm:w-fit sm:px-6"
+      >
+        Zapisz pracownie
       </SubmitButton>
     </form>
   );

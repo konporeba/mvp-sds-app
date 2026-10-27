@@ -23,6 +23,7 @@ export const POST: APIRoute = async (context) => {
     startTime: text("startTime"),
     endTime: text("endTime"),
     note: text("note"),
+    allDay: text("allDay"),
   };
   const fail = (error: string) => {
     setFlash(context, { error, values: typed });
@@ -44,10 +45,12 @@ export const POST: APIRoute = async (context) => {
     return fail(result.message);
   }
 
+  // Back to the event's day on the month grid.
+  const day = `${LIST}?day=${result.data.startsOn}`;
   const saved = `Dodano wydarzenie „${result.data.title}”.`;
   if (!result.data.announcedAt) {
     setFlash(context, { notice: `${saved} Data jest w przeszłości, więc nikt nie dostał powiadomienia.` });
-    return context.redirect(LIST);
+    return context.redirect(day);
   }
   const announced = await announceEvent(supabase, result.data);
   if (!announced.ok) {
@@ -57,5 +60,5 @@ export const POST: APIRoute = async (context) => {
   } else {
     setFlash(context, { notice: `${saved} ${announcementNotice(announced.data.sent, 0)}` });
   }
-  return context.redirect(LIST);
+  return context.redirect(day);
 };

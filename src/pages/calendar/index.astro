@@ -1,6 +1,7 @@
 ---
 import AppShell from "@/components/AppShell.astro";
 import CalendarAgenda from "@/components/CalendarAgenda.astro";
+import CalendarWeek from "@/components/CalendarWeek.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { groupByDay } from "@/lib/calendar";
@@ -8,6 +9,7 @@ import { logError } from "@/lib/log";
 import { facilityToday } from "@/lib/rotation";
 import { listNewEvents, listRecent, listUpcoming, markSeen, RECENT_DAYS } from "@/lib/services/calendar";
 import { createClient } from "@/lib/supabase";
+import { linkButton } from "@/lib/ui";
 
 const { role } = Astro.locals;
 const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -20,6 +22,7 @@ const upcoming = upcomingResult?.ok ? groupByDay(upcomingResult.data, today) : [
 // Newest first, so the most recent event leads under "Starsze".
 const recent = recentResult?.ok ? groupByDay(recentResult.data, today).reverse() : [];
 const newIds = new Set(newResult?.ok ? newResult.data.map((event) => event.id) : []);
+const counts = new Map(upcoming.map((group) => [group.date, group.events.length]));
 const loadError = !supabase
   ? "Baza danych jest chwilowo niedostępna."
   : upcomingResult && !upcomingResult.ok
@@ -35,22 +38,21 @@ if (supabase && upcomingResult?.ok) {
 
 <Layout title="Kalendarz">
   <AppShell title="Kalendarz" subtitle="Wydarzenia w placówce">
-    <div class="flex max-w-2xl flex-col gap-4">
+    <div class="flex flex-col gap-4">
       <Notice error={loadError} />
 
       {role === "admin" && (
-        <a
-          href="/admin/calendar"
-          class="text-link focus-visible:ring-ring inline-flex min-h-11 w-fit items-center rounded-sm text-sm font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none"
-        >
+        <a href="/admin/calendar" class:list={linkButton}>
           Zarządzaj wydarzeniami
         </a>
       )}
 
+      <CalendarWeek today={today} counts={counts} />
+
       {upcoming.length === 0 && !loadError ? (
         <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Brak nadchodzących wydarzeń.</p>
       ) : (
-        <CalendarAgenda groups={upcoming} newIds={newIds} />
+        <CalendarAgenda groups={upcoming} today={today} newIds={newIds} sections />
       )}
 
       {recent.length > 0 && (
@@ -59,7 +61,7 @@ if (supabase && upcomingResult?.ok) {
             Starsze · ostatnie {RECENT_DAYS} dni
           </summary>
           <div class="p-2">
-            <CalendarAgenda groups={recent} />
+            <CalendarAgenda groups={recent} today={today} />
           </div>
         </details>
       )}

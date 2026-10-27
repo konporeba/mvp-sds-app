@@ -124,6 +124,7 @@ export async function getWorkshopAttendance(
     collator.compare(a.lastName, b.lastName) || collator.compare(a.firstName, b.firstName);
 
   return success({
+    asOf: new Date().toISOString(),
     room: { id: room.id, name: room.name },
     week,
     weekStale: isWeekStale(rotation.data),
@@ -151,11 +152,13 @@ export async function setAttendance(
       p_tapped_at: input.tappedAt,
     });
     if (error) return failure("attendance_save_failed", error, MARK_ERRORS);
+    // The database records a tap from a fast device clock at the server's now, so its day too.
+    const tapped = new Date(Math.min(Date.parse(input.tappedAt), Date.now()));
     const stored = await supabase
       .from("attendance_marks")
       .select("status, marked_at")
       .eq("participant_id", input.participantId)
-      .eq("day", facilityToday(new Date(input.tappedAt)))
+      .eq("day", facilityToday(tapped))
       .maybeSingle<{ status: AttendanceStatus; marked_at: string }>();
     if (stored.error) return failure("attendance_save_failed", stored.error, MARK_ERRORS);
     return success(stored.data ? { status: stored.data.status, markedAt: stored.data.marked_at } : null);

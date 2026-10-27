@@ -46,7 +46,6 @@
   --grad-shadow: 0 8px 18px -10px rgba(58, 90, 64, 0.7);
   --on-grad: #ffffff;
   --hero-grad: linear-gradient(120deg, #2f473a 0%, #3a5a40 40%, #588157 80%, #8da77a 100%);
-  --logo-tile: #ffffff;
 
   /* Statuses: always paired with an icon and a word, never colour alone. */
   --info: #1c5799;
@@ -100,7 +99,6 @@
     --grad-shadow: 0 8px 20px -10px rgba(163, 177, 138, 0.55);
     --on-grad: #12201a;
     --hero-grad: linear-gradient(120deg, #1f3328 0%, #2f473a 45%, #3a5a40 100%);
-    --logo-tile: #f6f5f0;
 
     --info: #9cc4f4;
     --info-soft: rgba(138, 184, 240, 0.13);
@@ -122,13 +120,13 @@
   --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
   --font-display: "Plus Jakarta Sans", "Inter Variable", system-ui, sans-serif;
 
-  /* Canvas radii 11 · 14 · 18 · 22 · 24. */
-  --radius-sm: 11px;
-  --radius-md: 13px;
+  /* Radii 10 · 12 · 14 · 14 · 16 · 16: cards (3xl) stay calm, not pill-like. */
+  --radius-sm: 10px;
+  --radius-md: 12px;
   --radius-lg: var(--radius);
-  --radius-xl: 18px;
-  --radius-2xl: 22px;
-  --radius-3xl: 24px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 16px;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -156,7 +154,6 @@
   --color-glass-strong: var(--glass-strong);
   --color-nav-active: var(--nav-active);
   --color-on-grad: var(--on-grad);
-  --color-logo-tile: var(--logo-tile);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-warning: var(--warning);
@@ -165,6 +162,34 @@
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+}
+
+/* Toasts (Toaster.astro): rise in, slide out to the right, and a bar that runs down the time left. */
+@theme {
+  --animate-toast-in: toast-in 0.34s cubic-bezier(0.21, 1.02, 0.73, 1) both;
+  --animate-toast-out: toast-out 0.2s ease-in forwards;
+  --animate-toast-progress: toast-progress linear forwards;
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.97);
+    }
+  }
+  @keyframes toast-out {
+    to {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes toast-progress {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
 }
 
 @utility bg-app {

@@ -1,14 +1,42 @@
 ---
-import { ChevronRight, MailCheck, MailWarning, MailX, RefreshCw } from "lucide-react";
-import EventForm from "@/components/admin/EventForm";
+// The admin's calendar: a month grid with the events in the day cells, and a panel for the picked
+// day (?day=) with its events, their email status and a button that opens the add form (a dialog).
+// ?month= turns the grid without picking a day. The add form posts to /api/admin/calendar, which
+// comes back to the event's day.
+import {
+  CalendarX2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MailCheck,
+  MailWarning,
+  MailX,
+  Pencil,
+  RefreshCw,
+} from "lucide-react";
+import { z } from "zod";
+import AddEventDialog from "@/components/admin/AddEventDialog";
 import AppShell from "@/components/AppShell.astro";
+import Flash from "@/components/Flash.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
-import { eventWhen } from "@/lib/calendar";
+import {
+  addMonths,
+  dateParts,
+  dayHeading,
+  eventTime,
+  groupByDay,
+  monthHeading,
+  monthWeeks,
+  relativeDay,
+} from "@/lib/calendar";
 import { takeFlash } from "@/lib/flash";
+import { plural } from "@/lib/plural";
 import { facilityToday } from "@/lib/rotation";
+import { eventSchema } from "@/lib/schemas/calendar";
 import { listAllEvents } from "@/lib/services/calendar";
 import { createClient } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
 import type { CalendarEvent } from "@/types";
 
 const flash = takeFlash(Astro.cookies);
@@ -22,9 +50,23 @@ const events: CalendarEvent[] = result?.ok ? result.data : [];
 const loadError = result && !result.ok ? result.message : supabase ? null : "Baza danych jest chwilowo niedostępna.";
 
 const today = facilityToday();
-// The database lists newest first; upcoming reads best earliest first.
-const upcoming = events.filter((event) => event.startsOn >= today).reverse();
-const past = events.filter((event) => event.startsOn < today);
+const dayParam = eventSchema.shape.date.safeParse(Astro.url.searchParams.get("day") ?? flash.values?.date);
+const monthParam = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+  .safeParse(Astro.url.searchParams.get("month"));
+// The picked day sets the month; a bare ?month= picks today when it is in that month, else the 1st.
+const month = dayParam.success ? dayParam.data.slice(0, 7) : monthParam.success ? monthParam.data : today.slice(0, 7);
+const selected = dayParam.success ? dayParam.data : today.startsWith(month) ? today : `${month}-01`;
+
+const byDay = new Map(groupByDay(events, today).map((group) => [group.date, group.events]));
+const dayEvents = byDay.get(selected) ?? [];
+const upcoming = groupByDay(
+  events.filter((event) => event.startsOn >= today),
+  today,
+)
+  .flatMap((group) => group.events)
+  .slice(0, 5);
 
 function status(event: CalendarEvent) {
   if (!event.announcedAt) return { text: "bez powiadomienia", tone: "muted" as const, Icon: MailX, resend: false };
@@ -33,73 +75,214 @@ function status(event: CalendarEvent) {
   return { text, tone: "warn" as const, Icon: MailWarning, resend: true };
 }
 
-const groups = [
-  { title: "Nadchodzące", empty: "Brak nadchodzących wydarzeń.", list: upcoming },
-  { title: "Minione", empty: "Brak minionych wydarzeń.", list: past },
-];
+const WEEKDAYS = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
+const navButton =
+  "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-10 items-center justify-center gap-1.5 rounded-sm border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none";
 ---
 
 <Layout title="Kalendarz">
   <AppShell title="Kalendarz" subtitle="Wydarzenia widoczne dla wszystkich pracowników">
-    <div class="flex max-w-3xl flex-col gap-4">
-      <Notice notice={flash.notice} error={pageError ?? loadError} />
+    <div class="flex flex-col gap-3">
+      <Flash notice={flash.notice} error={pageError} />
+      <Notice error={loadError} />
 
-      <section class="glass rounded-3xl p-5" aria-labelledby="add-event">
-        <h2 id="add-event" class="mb-1 text-base font-bold">
-          Dodaj wydarzenie
-        </h2>
-        <p class="text-muted-foreground mb-4 text-sm">
-          Pracownicy dostaną e-mail i zobaczą wydarzenie w aplikacji. Wydarzenie z datą w przeszłości nie wysyła
-          powiadomienia.
-        </p>
-        <EventForm
-          client:load
-          action="/api/admin/calendar"
-          submitLabel="Dodaj wydarzenie"
-          initial={flash.values}
-          serverError={createError}
-        />
-      </section>
+      {/* Phones: grid, the picked day, then the next events. Desktop: the grid and the next events
+          stacked on the left (their own column, so a tall day panel never pulls them apart), the
+          day panel beside them. */}
+      <div class="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div class="contents lg:col-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
+          <section class="glass rounded-3xl p-3 sm:p-4" aria-labelledby="month-title">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="month-title" class="font-display px-1 text-lg font-bold">
+                {monthHeading(month)}
+              </h2>
+              <nav class="flex items-center gap-1.5" aria-label="Zmień miesiąc">
+                <a
+                  href={`?month=${addMonths(month, -1)}`}
+                  class:list={cn(navButton, "px-2")}
+                  aria-label="Poprzedni miesiąc"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                </a>
+                <a href="/admin/calendar" class:list={navButton}>
+                  Dziś
+                </a>
+                <a
+                  href={`?month=${addMonths(month, 1)}`}
+                  class:list={cn(navButton, "px-2")}
+                  aria-label="Następny miesiąc"
+                >
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </a>
+              </nav>
+            </div>
 
-      {groups.map(({ title, empty, list }) => (
-        <section class="glass rounded-3xl p-2" aria-label={title}>
-          <h2 class="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
-            {title} · {list.length}
-          </h2>
-          {list.length === 0 ? (
-            <p class="text-muted-foreground px-3 pb-3 text-sm">{empty}</p>
+            <div class="grid grid-cols-7 gap-1" role="grid" aria-labelledby="month-title">
+              {WEEKDAYS.map((weekday) => (
+                <div
+                  role="columnheader"
+                  class="text-muted-foreground pb-1 text-center text-[11px] font-semibold tracking-[0.06em] uppercase"
+                >
+                  {weekday}
+                </div>
+              ))}
+              {monthWeeks(month)
+                .flat()
+                .map((date) => {
+                  const list = byDay.get(date) ?? [];
+                  const inMonth = date.startsWith(month);
+                  const isToday = date === today;
+                  const isSelected = date === selected;
+                  return (
+                    <a
+                      role="gridcell"
+                      href={`?day=${date}`}
+                      aria-current={isSelected ? "date" : undefined}
+                      aria-label={`${dayHeading(date)}${list.length > 0 ? `, wydarzenia: ${list.length}` : ""}`}
+                      class:list={cn(
+                        "focus-visible:ring-ring flex min-h-14 flex-col gap-1 rounded-lg border p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none sm:min-h-24",
+                        inMonth ? "bg-input-bg/60 border-input" : "border-transparent opacity-45",
+                        isSelected ? "border-primary ring-primary/30 ring-2" : "hover:bg-nav-active",
+                        date < today && inMonth && !isSelected && "opacity-70",
+                      )}
+                    >
+                      <span
+                        class:list={cn(
+                          "flex size-6 items-center justify-center self-center rounded-full text-[13px] font-semibold tabular-nums sm:self-start",
+                          isToday && "bg-hero",
+                        )}
+                      >
+                        {Number(date.slice(8))}
+                      </span>
+                      {list.length > 0 && (
+                        <>
+                          <span class="flex justify-center gap-0.5 sm:hidden" aria-hidden="true">
+                            {list.slice(0, 3).map(() => (
+                              <span class="bg-primary size-1.5 rounded-full" />
+                            ))}
+                          </span>
+                          <span class="hidden flex-col gap-0.5 sm:flex" aria-hidden="true">
+                            {list.slice(0, 2).map((event) => (
+                              <span class="bg-accent text-accent-foreground truncate rounded px-1.5 py-0.5 text-[11px] leading-tight font-medium">
+                                {event.startsAt && <span class="tabular-nums opacity-75">{event.startsAt} </span>}
+                                {event.title}
+                              </span>
+                            ))}
+                            {list.length > 2 && (
+                              <span class="text-muted-foreground px-1 text-[11px] font-medium">
+                                +{list.length - 2} więcej
+                              </span>
+                            )}
+                          </span>
+                        </>
+                      )}
+                    </a>
+                  );
+                })}
+            </div>
+          </section>
+
+          <section class="glass order-3 rounded-3xl p-4 lg:order-none" aria-labelledby="upcoming-title">
+            <h2
+              id="upcoming-title"
+              class="text-muted-foreground mb-2 px-1 text-[11px] font-semibold tracking-[0.08em] uppercase"
+            >
+              Najbliższe wydarzenia
+            </h2>
+            {upcoming.length === 0 ? (
+              <p class="text-muted-foreground px-1 text-sm">Brak nadchodzących wydarzeń.</p>
+            ) : (
+              <ul class="flex flex-col">
+                {upcoming.map((event) => {
+                  const parts = dateParts(event.startsOn);
+                  const state = status(event);
+                  return (
+                    <li>
+                      <a
+                        href={`?day=${event.startsOn}`}
+                        class="hover:bg-nav-active focus-visible:ring-ring flex min-h-12 items-center gap-3 rounded-xl px-1.5 py-1.5 focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <span class="bg-accent text-accent-foreground flex w-11 shrink-0 flex-col items-center rounded-lg py-1 leading-none">
+                          <span class="text-[10px] font-semibold uppercase">{parts.weekday}</span>
+                          <span class="font-display text-base font-bold tabular-nums">{parts.day}</span>
+                        </span>
+                        <span class="flex min-w-0 flex-1 flex-col">
+                          <span class="truncate text-sm font-semibold">{event.title}</span>
+                          <span class="text-muted-foreground text-xs">
+                            {eventTime(event)} · {relativeDay(event.startsOn, today)}
+                          </span>
+                        </span>
+                        {state.tone === "warn" && (
+                          <MailWarning className="text-warning size-4 shrink-0" aria-label={state.text} />
+                        )}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <aside
+          class="glass order-2 flex flex-col gap-4 rounded-3xl p-4 lg:sticky lg:top-6 lg:order-none lg:col-start-2 lg:row-start-1"
+          aria-labelledby="day-title"
+        >
+          <div>
+            <h2 id="day-title" class="text-base font-bold">
+              {dayHeading(selected)}
+            </h2>
+            <p class="text-muted-foreground text-sm">
+              {relativeDay(selected, today)} ·{" "}
+              {dayEvents.length === 0
+                ? "brak wydarzeń"
+                : `${dayEvents.length} ${plural(dayEvents.length, "wydarzenie", "wydarzenia", "wydarzeń")}`}
+            </p>
+          </div>
+
+          {dayEvents.length === 0 ? (
+            <p class="border-input text-muted-foreground flex flex-col items-center gap-1.5 rounded-xl border border-dashed px-4 py-6 text-center text-sm">
+              <CalendarX2 className="size-5" aria-hidden="true" />
+              Nic nie zaplanowano na ten dzień.
+            </p>
           ) : (
-            <ul class="flex flex-col">
-              {list.map((event) => {
+            <ul class="flex flex-col gap-2">
+              {dayEvents.map((event) => {
                 const state = status(event);
                 return (
-                  <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
-                    <a
-                      href={`/admin/calendar/${event.id}`}
-                      class="hover:bg-nav-active focus-visible:ring-ring flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      <span class="flex min-w-0 flex-1 flex-col">
-                        <span class="truncate text-sm font-semibold">{event.title}</span>
-                        <span class="text-muted-foreground text-xs">{eventWhen(event)}</span>
-                        <span
-                          class:list={[
-                            "mt-0.5 flex items-center gap-1 text-xs font-medium",
-                            state.tone === "warn" ? "text-warning" : "text-muted-foreground",
-                          ]}
-                        >
-                          <state.Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                          {state.text}
-                        </span>
+                  <li class="bg-input-bg/70 border-input relative flex flex-col gap-1.5 overflow-hidden rounded-xl border py-3 pr-3 pl-4">
+                    <span class="bg-primary absolute inset-y-3 left-1.5 w-[3px] rounded-full" aria-hidden="true" />
+                    <div class="flex items-start gap-2">
+                      <span class="min-w-0 flex-1 text-[15px] leading-snug font-semibold">{event.title}</span>
+                      <a
+                        href={`/admin/calendar/${event.id}`}
+                        aria-label={`Edytuj: ${event.title}`}
+                        title="Edytuj"
+                        class="text-muted-foreground hover:bg-nav-active hover:text-foreground focus-visible:ring-ring -mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                      >
+                        <Pencil className="size-4" aria-hidden="true" />
+                      </a>
+                    </div>
+                    <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                      <span class="text-foreground inline-flex items-center gap-1 font-medium tabular-nums">
+                        <Clock className="text-muted-foreground size-3.5" aria-hidden="true" />
+                        {eventTime(event)}
                       </span>
-                      <ChevronRight className="text-muted-foreground size-[18px]" aria-label="Edytuj" />
-                    </a>
+                      <span
+                        class:list={cn(
+                          "inline-flex items-center gap-1 font-medium",
+                          state.tone === "warn" ? "text-warning" : "text-muted-foreground",
+                        )}
+                      >
+                        <state.Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                        {state.text}
+                      </span>
+                    </span>
+                    {event.note && <span class="text-muted-foreground text-sm whitespace-pre-line">{event.note}</span>}
                     {state.resend && (
-                      <form method="POST" action={`/api/admin/calendar/${event.id}/resend`}>
-                        <button
-                          type="submit"
-                          class="bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center gap-1.5 rounded-sm border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
-                        >
-                          <RefreshCw className="size-4" aria-hidden="true" />
+                      <form method="POST" action={`/api/admin/calendar/${event.id}/resend`} class="mt-1">
+                        <button type="submit" class:list={cn(navButton, "min-h-9")}>
+                          <RefreshCw className="size-3.5" aria-hidden="true" />
                           Wyślij ponownie
                         </button>
                       </form>
@@ -109,8 +292,18 @@ const groups = [
               })}
             </ul>
           )}
-        </section>
-      ))}
+
+          <AddEventDialog
+            client:load
+            date={selected}
+            dayHeading={dayHeading(selected)}
+            past={selected < today}
+            initial={flash.values}
+            serverError={createError}
+            openOnLoad={Astro.url.searchParams.has("add")}
+          />
+        </aside>
+      </div>
     </div>
   </AppShell>
 </Layout>

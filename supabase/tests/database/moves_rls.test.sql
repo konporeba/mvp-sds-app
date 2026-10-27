@@ -6,7 +6,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(33);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -175,6 +175,16 @@ select is(
   (select max(tapped_at) from public.participant_moves where participant_id = '52000000-0000-0000-0000-000000000003'),
   now(),
   'a tap time later than the server clock is set to the server clock'
+);
+
+insert into public.participant_moves (participant_id, room_id, tapped_at, moved_at)
+values ('52000000-0000-0000-0000-000000000003', null, now() - interval '2 hours', now() + interval '1 day');
+
+select is(
+  (select moved_at from public.participant_moves
+    where participant_id = '52000000-0000-0000-0000-000000000003' and tapped_at = now() - interval '2 hours'),
+  now(),
+  'moved_at is the server''s time, whatever the caller sends'
 );
 
 select lives_ok(

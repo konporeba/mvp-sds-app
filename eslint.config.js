@@ -105,6 +105,8 @@ const serviceWorkerConfig = defineConfig({
       caches: true,
       fetch: true,
       URL: true,
+      Headers: true,
+      Response: true,
       Set: true,
       Promise: true,
       AbortController: true,

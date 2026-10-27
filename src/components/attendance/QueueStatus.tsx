@@ -1,11 +1,11 @@
 import { CircleAlert, Clock, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { plural } from "@/lib/plural";
+import { useEffect, useRef } from "react";
 import type { QueueItem } from "@/lib/offline-queue";
+import { plural } from "@/lib/plural";
+import { showToast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 const time = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" });
-
-const SAVED_SHOWN_MS = 4_000;
 
 const noteClass = "flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium";
 
@@ -24,26 +24,18 @@ interface Props {
 
 /** The queue's state for a screen: what is waiting to be sent, what was sent, what was refused. */
 export default function QueueStatus({ pending, sending, durable, foreign, rejected, onDismiss }: Props) {
-  // "Wszystko zapisane" for a few seconds after the last waiting tap has been sent.
-  const [justSaved, setJustSaved] = useState(false);
+  // A toast once the last waiting tap has been sent.
   const before = useRef(pending);
   useEffect(() => {
     const wasWaiting = before.current > 0;
     before.current = pending;
-    if (!(wasWaiting && pending === 0)) return;
-    setJustSaved(true);
-    const timer = setTimeout(() => {
-      setJustSaved(false);
-    }, SAVED_SHOWN_MS);
-    return () => {
-      clearTimeout(timer);
-    };
+    if (wasWaiting && pending === 0) showToast({ tone: "success", text: "Wszystko zapisane." });
   }, [pending]);
 
   return (
     <>
       {pending > 0 && (
-        <p role="status" className={`${noteClass} bg-warning-soft text-warning`}>
+        <p role="status" className={cn(noteClass, "bg-warning-soft text-warning")}>
           <Clock className="mt-px size-4 shrink-0" aria-hidden="true" />
           <span>
             {sending
@@ -53,13 +45,8 @@ export default function QueueStatus({ pending, sending, durable, foreign, reject
           </span>
         </p>
       )}
-      {pending === 0 && justSaved && (
-        <p role="status" className={`${noteClass} bg-success-soft text-success`}>
-          Wszystko zapisane.
-        </p>
-      )}
       {foreign > 0 && (
-        <p role="status" className={`${noteClass} bg-warning-soft text-warning`}>
+        <p role="status" className={cn(noteClass, "bg-warning-soft text-warning")}>
           <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
           <span>
             Na tym urządzeniu {plural(foreign, "czeka", "czekają", "czeka")} {foreign}{" "}

@@ -4,7 +4,9 @@ import MoveActions from "@/components/attendance/MoveActions";
 import QueueStatus, { QueuedBadge } from "@/components/attendance/QueueStatus";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
 import { useWriteQueue } from "@/components/hooks/useWriteQueue";
+import { attendanceForToday, isOlder } from "@/lib/live-snapshot";
 import { plural } from "@/lib/plural";
+import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type {
   AttendanceMark,
@@ -61,9 +63,9 @@ const toggleBase =
   "flex h-11 w-11 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60";
 
 export default function AttendanceList({ initial, userId, realtime = null, switcher }: Props) {
-  const [data, setData] = useState(initial);
+  // The page may come from the service worker's cache, made on an earlier day.
+  const [data, setData] = useState(() => attendanceForToday(initial));
   const [pending, setPending] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [expired, setExpired] = useState(false);
   // When the last write finished: a poll that started before it may carry the old state.
   const lastWriteAt = useRef(0);
@@ -78,17 +80,22 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
       if (startedAt < lastWriteAt.current) return;
       setExpired(false);
       const held = [...pendingRef.current, ...queuedRef.current];
-      setData((current) => ({
-        ...fresh,
-        // Rows with a tap not yet at the server keep what the person just tapped.
-        participants: fresh.participants.map((p) =>
-          held.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
-        ),
-        visitors: [
-          ...fresh.visitors.filter((v) => !held.includes(v.id)),
-          ...current.visitors.filter((v) => held.includes(v.id)),
-        ],
-      }));
+      setData((current) => {
+        // A cached copy older than the screen would take back what others have marked since.
+        if (isOlder(fresh, current)) return current;
+        const today = attendanceForToday(fresh);
+        return {
+          ...today,
+          // Rows with a tap not yet at the server keep what the person just tapped.
+          participants: today.participants.map((p) =>
+            held.includes(p.id) ? (current.participants.find((c) => c.id === p.id) ?? p) : p,
+          ),
+          visitors: [
+            ...today.visitors.filter((v) => !held.includes(v.id)),
+            ...current.visitors.filter((v) => held.includes(v.id)),
+          ],
+        };
+      });
     },
     onUnauthorized: () => {
       setExpired(true);
@@ -115,7 +122,6 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
 
   // The one place a mark leaves the screen: it goes into the offline queue, which sends it.
   async function send(participant: WorkshopParticipant, status: AttendanceStatus | null) {
-    setError(null);
     setPendingIds([...pendingRef.current, participant.id]);
     try {
       const item = await queue.enqueue({
@@ -125,7 +131,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
       });
       setMark(participant.id, status ? { status, markedAt: item.tappedAt } : null);
     } catch {
-      setError(SAVE_ON_DEVICE_FAILED);
+      showToast({ tone: "error", text: SAVE_ON_DEVICE_FAILED });
     } finally {
       lastWriteAt.current = Date.now();
       setPendingIds(pendingRef.current.filter((id) => id !== participant.id));
@@ -135,7 +141,6 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
   // The other thing that leaves the screen through the queue.
   async function sendMove(person: { id: string; firstName: string; lastName: string }, roomId: string | null) {
     const room = roomId ? data.rooms.find((r) => r.id === roomId) : undefined;
-    setError(null);
     setPendingIds([...pendingRef.current, person.id]);
     try {
       const item = await queue.enqueue({
@@ -149,7 +154,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
           : null;
       setAway(person.id, away, null);
     } catch {
-      setError(SAVE_ON_DEVICE_FAILED);
+      showToast({ tone: "error", text: SAVE_ON_DEVICE_FAILED });
     } finally {
       lastWriteAt.current = Date.now();
       setPendingIds(pendingRef.current.filter((id) => id !== person.id));
@@ -180,8 +185,9 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
       : "W tym tygodniu w tej pracowni nie ma żadnej grupy.";
 
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
-      <section className="bg-hero relative overflow-hidden rounded-3xl p-4 shadow-lg">
+    <div className="flex flex-col gap-4">
+      {/* Not overflow-hidden: the workshop switcher's list opens past the card's edge. */}
+      <section className="bg-hero relative z-10 rounded-3xl p-4 shadow-lg">
         <div className="relative flex items-center gap-4">
           <div className="relative size-20 shrink-0">
             <svg width="80" height="80" viewBox="0 0 80 80" aria-hidden="true" className="-rotate-90">
@@ -244,15 +250,6 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
               Zaloguj się ponownie
             </a>
           </span>
-        </p>
-      )}
-      {error && (
-        <p
-          role="alert"
-          className="bg-danger-soft text-danger flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium"
-        >
-          <CircleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
-          {error}
         </p>
       )}
 

@@ -28,7 +28,7 @@ const audience = Astro.locals.role === "admin" ? "admin" : "staff";
 
 <Layout title="Uczestnicy">
   <AppShell title="Uczestnicy" subtitle={`${weekLabel} · ${count === 1 ? "1 uczestnik" : `${count} uczestników`}`}>
-    <div class="flex max-w-3xl flex-col gap-4">
+    <div class="flex flex-col gap-4">
       <Notice error={loadError} />
       {rotation && <WeekReminder rotation={rotation} audience={audience} link={audience === "admin"} />}
       {locations && Astro.locals.user && (
