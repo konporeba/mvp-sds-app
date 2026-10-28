@@ -60,12 +60,7 @@ export default function OwnNameForm({ initial, serverError }: Props) {
         />
       </div>
       <ServerError message={serverError} />
-      <SubmitButton
-        pending={submitting}
-        pendingText="Zapisywanie…"
-        icon={<Check className="size-[18px]" />}
-        className="sm:w-fit sm:px-8"
-      >
+      <SubmitButton pending={submitting} pendingText="Zapisywanie…" icon={<Check className="size-[18px]" />}>
         Zapisz
       </SubmitButton>
     </form>

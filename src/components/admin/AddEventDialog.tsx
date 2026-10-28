@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import EventForm from "@/components/admin/EventForm";
+import { primaryButton } from "@/lib/ui";
+import { cn } from "@/lib/utils";
 
 interface Props {
   /** The day picked on the month grid, YYYY-MM-DD. */
@@ -26,7 +28,7 @@ export default function AddEventDialog({ date, dayHeading, past, initial, server
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger className="bg-grad focus-visible:ring-ring flex min-h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold transition hover:brightness-105 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none">
+      <Dialog.Trigger data-tour="calendar-add" className={cn(primaryButton, "w-full text-sm")}>
         <Plus className="size-[18px]" aria-hidden="true" />
         Dodaj wydarzenie
       </Dialog.Trigger>

@@ -5,6 +5,7 @@ import {
   CalendarRange,
   CalendarDays,
   ChartColumn,
+  CircleHelp,
   ClipboardCheck,
   ChevronRight,
   Crown,
@@ -17,9 +18,12 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
+import Tour from "@/components/Tour.astro";
 import { listNewEvents } from "@/lib/services/calendar";
 import { initials } from "@/lib/services/profile";
+import { listFinishedTours } from "@/lib/services/tours";
 import { createClient } from "@/lib/supabase";
+import { tourForPath } from "@/lib/tours";
 import { cn } from "@/lib/utils";
 import { ROLE_LABELS } from "@/types";
 
@@ -37,8 +41,12 @@ const { pathname } = Astro.url;
 
 // A dot on the calendar item while events announced since the user last opened it are waiting.
 // The admin wrote them, so there is nothing new for the admin; a failed query just hides the dot.
-const supabase = role === "caregiver" ? createClient(Astro.request.headers, Astro.cookies) : null;
-const newEvents = supabase ? await listNewEvents(supabase) : null;
+const supabase = role ? createClient(Astro.request.headers, Astro.cookies) : null;
+// The guide: this screen's tour, and which tours the user has finished (null when unknown).
+const tourPage = role ? tourForPath(pathname, role) : null;
+const [newEvents, finishedTours] = supabase
+  ? await Promise.all([role === "caregiver" ? listNewEvents(supabase) : null, listFinishedTours(supabase)])
+  : [null, null];
 const hasNewEvents = newEvents?.ok === true && newEvents.data.length > 0;
 
 interface NavItem {
@@ -121,7 +129,7 @@ const barActive = "bg-grad text-on-grad font-semibold";
       </span>
     </a>
 
-    <nav aria-label="Menu główne" class="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
+    <nav aria-label="Menu główne" data-tour="nav" class="-mx-1 flex min-h-0 flex-col gap-4 overflow-y-auto px-1">
       {sections.map((section) => (
         <div class="flex flex-col gap-0.5">
           <span class="text-muted-foreground px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase">
@@ -183,28 +191,43 @@ const barActive = "bg-grad text-on-grad font-semibold";
         <h1 class="text-xl font-bold sm:text-[26px]">{title}</h1>
         {subtitle && <p class="text-muted-foreground text-sm">{subtitle}</p>}
       </div>
-      <a
-        href="/account"
-        aria-label={`Moje konto: ${displayName}`}
-        class:list={cn(
-          "glass hover:bg-nav-active focus-visible:ring-ring flex shrink-0 items-center gap-2 rounded-full py-1 pr-1 pl-1 transition-colors focus-visible:ring-2 focus-visible:outline-none sm:pr-3",
-          isActive("/account") && "bg-nav-active",
+      <div class="flex shrink-0 items-center gap-2">
+        {tourPage && (
+          <button
+            type="button"
+            data-tour="help"
+            data-tour-help
+            title="Przewodnik po tym ekranie"
+            class="glass hover:bg-nav-active focus-visible:ring-ring text-muted-foreground hover:text-foreground flex size-10 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <CircleHelp className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            <span class="sr-only">Przewodnik po tym ekranie</span>
+          </button>
         )}
-      >
-        <span
-          class="bg-hero font-display flex size-8 items-center justify-center rounded-full text-xs font-bold"
-          aria-hidden="true"
+        <a
+          href="/account"
+          data-tour="account"
+          aria-label={`Moje konto: ${displayName}`}
+          class:list={cn(
+            "glass hover:bg-nav-active focus-visible:ring-ring flex shrink-0 items-center gap-2 rounded-full py-1 pr-1 pl-1 transition-colors focus-visible:ring-2 focus-visible:outline-none sm:pr-3",
+            isActive("/account") && "bg-nav-active",
+          )}
         >
-          {userInitials}
-        </span>
-        <span class="hidden max-w-48 flex-col leading-tight sm:flex">
-          <span class="truncate text-[13px] font-semibold">{displayName}</span>
-          <span class="text-accent-foreground flex items-center gap-1 text-[11px] font-semibold">
-            {role === "admin" && <Crown className="size-3" aria-hidden="true" />}
-            {role && ROLE_LABELS[role]}
+          <span
+            class="bg-hero font-display flex size-8 items-center justify-center rounded-full text-xs font-bold"
+            aria-hidden="true"
+          >
+            {userInitials}
           </span>
-        </span>
-      </a>
+          <span class="hidden max-w-48 flex-col leading-tight sm:flex">
+            <span class="truncate text-[13px] font-semibold">{displayName}</span>
+            <span class="text-accent-foreground flex items-center gap-1 text-[11px] font-semibold">
+              {role === "admin" && <Crown className="size-3" aria-hidden="true" />}
+              {role && ROLE_LABELS[role]}
+            </span>
+          </span>
+        </a>
+      </div>
     </header>
     <main>
       <slot />
@@ -213,6 +236,7 @@ const barActive = "bg-grad text-on-grad font-semibold";
 
   <nav
     aria-label="Menu główne"
+    data-tour="nav"
     class="bg-glass-strong fixed inset-x-4 bottom-4 z-10 flex gap-1 rounded-[18px] border border-[var(--glass-border)] p-1.5 shadow-lg backdrop-blur-xl lg:hidden"
   >
     {barItems.map(({ href, label, Icon, active, dot }) => (
@@ -269,6 +293,8 @@ const barActive = "bg-grad text-on-grad font-semibold";
     </form>
   </nav>
 </div>
+
+{role && <Tour role={role} page={tourPage} finished={finishedTours?.ok ? finishedTours.data : null} />}
 
 <script>
   // The phone bar's "Więcej" menu closes on a tap outside it and on Escape, like other menus.

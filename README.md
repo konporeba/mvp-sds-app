@@ -57,6 +57,7 @@ npm run dev
 - `npm run format` - Run Prettier
 - `npm run smoke` - Smoke test sign-in, the sign-up lock-down, the role guard and admin management (rooms, participants, caregiver accounts, the rotation plan) against a running server (`BASE_URL`, defaults to `http://localhost:4321`) — see [Smoke test](#smoke-test)
 - `npm run create-admin -- <email>` - Create the single admin account — see [Creating the admin account](#creating-the-admin-account)
+- `npm run reset-admin -- <email>` - Set a new password for the admin account, printed once
 - `npx supabase test db` - Run the database (RLS) tests in `supabase/tests/database/`
 
 ## Project Structure
@@ -188,6 +189,8 @@ npm run create-admin -- natalia@example.com
 ```
 
 It needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (from `.env` or the environment; for the local stack the key is `SERVICE_ROLE_KEY` in `npx supabase status -o env`). It refuses to run if an admin already exists or the email is taken, and prints a generated password once — hand it to the admin in person.
+
+If the admin's password is lost, nobody can reset it in the app. Set a new one with `npm run reset-admin -- <admin's email>` (production: `node --env-file=.env.production scripts/reset-admin.mjs <admin's email>`, with the service-role key added to `.env.production` only for the run, as in step 3 of [Hosted Supabase setup](#hosted-supabase-setup)). It changes nothing unless the email is the admin's, and prints the new password once.
 
 Caregiver accounts are created by the admin in the app (**Konta**), not with a script: the app generates the password and emails it to the caregiver (see [Email (Resend)](#email-resend)). The service-role key bypasses RLS; in the app only `src/lib/supabase-admin.ts` reads it, to create, update the password of and delete auth users.
 

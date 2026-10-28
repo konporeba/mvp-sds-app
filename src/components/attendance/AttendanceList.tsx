@@ -187,7 +187,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
   return (
     <div className="flex flex-col gap-4">
       {/* Not overflow-hidden: the workshop switcher's list opens past the card's edge. */}
-      <section className="bg-hero relative z-10 rounded-3xl p-4 shadow-lg">
+      <section data-tour="workshop-summary" className="bg-hero relative z-10 rounded-3xl p-4 shadow-lg">
         <div className="relative flex items-center gap-4">
           <div className="relative size-20 shrink-0">
             <svg width="80" height="80" viewBox="0 0 80 80" aria-hidden="true" className="-rotate-90">
@@ -272,7 +272,11 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
             const isAbsent = p.mark?.status === "absent";
             const isAway = state === "away";
             return (
-              <li key={p.id} className="glass flex items-center gap-3 rounded-xl py-2 pr-2 pl-2.5">
+              <li
+                key={p.id}
+                data-tour="attendance-row"
+                className="glass flex items-center gap-3 rounded-xl py-2 pr-2 pl-2.5"
+              >
                 <span
                   className={cn(
                     "bg-grad flex size-[38px] shrink-0 items-center justify-center rounded-[12px] text-[13px] font-semibold",
@@ -300,7 +304,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                   disabled={busy}
                   onMove={(roomId) => void sendMove(p, roomId)}
                 />
-                <div className="bg-muted flex gap-0.5 rounded-[14px] p-[3px]">
+                <div data-tour="attendance-toggles" className="bg-muted flex gap-0.5 rounded-[14px] p-[3px]">
                   <button
                     type="button"
                     aria-label={`Obecny: ${p.firstName} ${p.lastName}`}

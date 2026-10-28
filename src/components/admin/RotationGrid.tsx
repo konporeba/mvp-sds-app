@@ -97,6 +97,7 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
+          data-tour="schedule-autofill"
           onClick={fillRotation}
           className="bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-10 items-center gap-2 rounded-sm border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
         >
@@ -190,12 +191,7 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
 
       <ServerError message={serverError} />
 
-      <SubmitButton
-        pending={submitting}
-        pendingText="Zapisywanie…"
-        icon={<Check className="size-[18px]" />}
-        className="sm:w-fit sm:px-8"
-      >
+      <SubmitButton pending={submitting} pendingText="Zapisywanie…" icon={<Check className="size-[18px]" />}>
         Zapisz plan
       </SubmitButton>
     </form>

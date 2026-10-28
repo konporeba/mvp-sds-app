@@ -91,7 +91,7 @@ const navButton =
           day panel beside them. */}
       <div class="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div class="contents lg:col-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
-          <section class="glass rounded-3xl p-3 sm:p-4" aria-labelledby="month-title">
+          <section class="glass rounded-3xl p-3 sm:p-4" aria-labelledby="month-title" data-tour="calendar-month">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 id="month-title" class="font-display px-1 text-lg font-bold">
                 {monthHeading(month)}
@@ -227,6 +227,7 @@ const navButton =
         <aside
           class="glass order-2 flex flex-col gap-4 rounded-3xl p-4 lg:sticky lg:top-6 lg:order-none lg:col-start-2 lg:row-start-1"
           aria-labelledby="day-title"
+          data-tour="calendar-day"
         >
           <div>
             <h2 id="day-title" class="text-base font-bold">

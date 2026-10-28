@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { primaryButton } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 interface SubmitButtonProps {
@@ -8,17 +9,13 @@ interface SubmitButtonProps {
   pendingText: string;
   icon: ReactNode;
   children: ReactNode;
-  /** Extra classes, e.g. a narrower button in a dense layout. */
+  /** Extra classes, e.g. a full-width button on the sign-in card. */
   className?: string;
 }
 
 export function SubmitButton({ pending, pendingText, icon, children, className }: SubmitButtonProps) {
   return (
-    <Button
-      type="submit"
-      disabled={pending}
-      className={cn("bg-grad h-12 w-full rounded-lg text-[15px] font-semibold hover:brightness-105", className)}
-    >
+    <Button type="submit" disabled={pending} className={cn(primaryButton, "h-11 w-full sm:w-fit sm:px-8", className)}>
       {pending ? (
         <span className="flex items-center gap-2">
           <span className="size-4 animate-spin rounded-full border-2 border-current/30 border-t-current" />

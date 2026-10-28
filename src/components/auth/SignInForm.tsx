@@ -84,7 +84,12 @@ export default function SignInForm({ serverError }: Props) {
 
       <ServerError message={serverError} />
 
-      <SubmitButton pending={submitting} pendingText="Logowanie…" icon={<ArrowRight className="size-[18px]" />}>
+      <SubmitButton
+        pending={submitting}
+        pendingText="Logowanie…"
+        icon={<ArrowRight className="size-[18px]" />}
+        className="sm:w-full"
+      >
         Zaloguj się
       </SubmitButton>
     </form>

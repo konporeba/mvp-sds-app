@@ -11,7 +11,7 @@ import { accountFormFromFlash, accountFormInitial } from "@/lib/schemas/accounts
 import { accountName, getCaregiver } from "@/lib/services/accounts";
 import { listRooms } from "@/lib/services/rooms";
 import { createClient } from "@/lib/supabase";
-import { linkButton } from "@/lib/ui";
+import { linkButton, primaryButton } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 const NOT_FOUND = "Nie znaleziono konta.";
@@ -87,10 +87,7 @@ const title = account ? accountName(account) : "Konto";
             </summary>
             <form method="post" action={`/api/admin/accounts/${account.id}/reset-password`} class="flex flex-col gap-3">
               <p class="text-[15px] font-semibold">Na pewno zresetować hasło dla {title}?</p>
-              <button
-                type="submit"
-                class="bg-grad focus-visible:ring-ring h-12 w-full rounded-lg text-[15px] font-semibold text-white hover:brightness-105 focus-visible:ring-2 focus-visible:outline-none"
-              >
+              <button type="submit" class:list={cn(primaryButton, "w-full")}>
                 Tak, zresetuj i wyślij nowe hasło
               </button>
             </form>

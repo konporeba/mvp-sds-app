@@ -57,7 +57,7 @@ const iconButton =
       <Flash notice={flash.notice} error={pageError} />
       <Notice error={loadError} />
 
-      <section class="glass rounded-3xl p-5" aria-labelledby="add-group">
+      <section class="glass rounded-3xl p-5" aria-labelledby="add-group" data-tour="groups-add">
         <h2 id="add-group" class="mb-4 text-base font-bold">
           Dodaj grupę
         </h2>
@@ -69,7 +69,7 @@ const iconButton =
         />
       </section>
 
-      <section class="glass rounded-3xl p-2" aria-label="Grupy">
+      <section class="glass rounded-3xl p-2" aria-label="Grupy" data-tour="groups-list">
         <h2 class="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
           Grupy · {groups.length}
         </h2>

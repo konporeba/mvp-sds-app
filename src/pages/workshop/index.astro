@@ -59,7 +59,7 @@ if (supabase && user) {
         (workshops.length === 0 ? (
           <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Nie ma jeszcze żadnej pracowni.</p>
         ) : (
-          <ul class="glass flex flex-col rounded-3xl p-2">
+          <ul class="glass flex flex-col rounded-3xl p-2" data-tour="workshop-list">
             {workshops.map((w) => (
               <li class="border-border border-t first:border-t-0">
                 <a

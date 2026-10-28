@@ -16,7 +16,7 @@ const { today, counts } = Astro.props;
 const week = shownWeek(today);
 ---
 
-<nav aria-label={week.label} class="glass grid grid-cols-7 gap-1 rounded-3xl p-1.5">
+<nav aria-label={week.label} data-tour="calendar-week" class="glass grid grid-cols-7 gap-1 rounded-3xl p-1.5">
   {week.days.map((date) => {
     const parts = dateParts(date);
     const count = counts.get(date) ?? 0;

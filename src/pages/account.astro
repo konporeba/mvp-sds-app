@@ -1,7 +1,7 @@
 ---
 // "Moje konto", for the admin and caregivers alike: the name shown across the app instead of the
 // email, and what the account is (email, role, workshop), which only the admin can change.
-import { BriefcaseBusiness, Mail, ShieldCheck } from "lucide-react";
+import { BriefcaseBusiness, Compass, Mail, ShieldCheck } from "lucide-react";
 import OwnNameForm from "@/components/account/OwnNameForm";
 import OwnPasswordForm from "@/components/account/OwnPasswordForm";
 import AppShell from "@/components/AppShell.astro";
@@ -9,8 +9,11 @@ import Flash from "@/components/Flash.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { ACCOUNT_PATH, takeFlash } from "@/lib/flash";
+import { landingPath } from "@/lib/landing";
 import { fullName, getOwnProfile, initials } from "@/lib/services/profile";
 import { createClient } from "@/lib/supabase";
+import { linkButton } from "@/lib/ui";
+import { cn } from "@/lib/utils";
 import { ROLE_LABELS } from "@/types";
 
 const flash = takeFlash(Astro.cookies, ACCOUNT_PATH);
@@ -35,7 +38,11 @@ const initial = flash.values
 
     {profile && (
       <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section class="glass flex flex-col gap-4 rounded-3xl p-5" aria-labelledby="name-title">
+        <section
+          class="glass flex flex-col gap-4 rounded-3xl p-5"
+          aria-labelledby="name-title"
+          data-tour="account-name"
+        >
           <div class="flex items-center gap-3.5">
             <span
               class="bg-hero font-display flex size-14 shrink-0 items-center justify-center rounded-2xl text-lg font-bold shadow-sm"
@@ -57,7 +64,7 @@ const initial = flash.values
           <div class="border-border border-t pt-4">
             <OwnNameForm client:load initial={initial} serverError={flash.values ? flash.error : undefined} />
           </div>
-          <div class="border-border flex flex-col gap-3 border-t pt-4">
+          <div class="border-border flex flex-col gap-3 border-t pt-4" data-tour="account-password">
             <h3 id="password-title" class="text-base font-bold">
               Zmiana hasła
             </h3>
@@ -99,6 +106,15 @@ const initial = flash.values
               ? "Adresu e-mail nie można zmienić w aplikacji."
               : "Adres e-mail, rolę i pracownię zmienia administrator."}
           </p>
+          <button
+            type="button"
+            data-tour="tour-reset"
+            data-tour-reset={landingPath(profile.role)}
+            class:list={cn(linkButton, "w-full")}
+          >
+            <Compass className="size-4" aria-hidden="true" />
+            Pokaż przewodnik od nowa
+          </button>
         </section>
       </div>
     )}

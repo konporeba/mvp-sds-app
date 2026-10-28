@@ -170,7 +170,12 @@ export default function LocationList({ initial, userId, realtime = null }: Props
       )}
 
       {chips.length > 0 && (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filtr pokoi">
+        <div
+          data-tour="location-filter"
+          className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+          role="group"
+          aria-label="Filtr pokoi"
+        >
           <button
             type="button"
             aria-pressed={activeFilter === ALL}
@@ -204,7 +209,7 @@ export default function LocationList({ initial, userId, realtime = null }: Props
           {data.participants.length === 0 ? "Nie ma jeszcze uczestników." : "Nikogo tu teraz nie ma."}
         </p>
       ) : (
-        <ul className="glass flex flex-col rounded-3xl p-2">
+        <ul data-tour="location-list" className="glass flex flex-col rounded-3xl p-2">
           {visible.map((p) => {
             const where = whereText(p);
             return (
