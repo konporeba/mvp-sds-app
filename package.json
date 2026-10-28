@@ -12,7 +12,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "smoke": "node --env-file-if-exists=.env scripts/smoke.mjs",
-    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.mjs"
+    "create-admin": "node --env-file-if-exists=.env scripts/create-admin.mjs",
+    "reset-admin": "node --env-file-if-exists=.env scripts/reset-admin.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.10",
