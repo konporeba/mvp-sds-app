@@ -34,7 +34,8 @@ describe("email template", () => {
     expect(html).toContain("<!doctype html>");
     expect(html).toContain("Nowe hasło");
     expect(html).toContain('href="https://sds.example/auth/signin"');
-    expect(html).toContain("#a3221b");
+    expect(html).toContain('bgcolor="#a3221b"');
+    expect(html).toContain("linear-gradient(120deg,#6e1611 0%,#a3221b 45%,#d4553a 100%)");
   });
 });
 
