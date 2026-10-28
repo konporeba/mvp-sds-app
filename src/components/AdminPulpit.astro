@@ -6,11 +6,13 @@ import {
   ArrowRight,
   BellRing,
   CalendarDays,
+  Check,
   ChartColumn,
   CircleAlert,
   CircleCheck,
   Clock,
   DoorOpen,
+  ListChecks,
   MailWarning,
   Plus,
   UserCog,
@@ -21,7 +23,7 @@ import { currentMonth, monthLabel } from "@/lib/attendance-months";
 import { dateParts, daysBetween, dayHeading, eventTime, groupByDay, weekOf } from "@/lib/calendar";
 import { formatDate, formatLongDay } from "@/lib/dates";
 import { plural } from "@/lib/plural";
-import { calendarDays, todayCounts, workshopsToday } from "@/lib/pulpit";
+import { calendarDays, setupSteps, todayCounts, workshopsToday } from "@/lib/pulpit";
 import { daysUntil, dueDeadlines, reminderLabel } from "@/lib/reminders";
 import { facilityToday, isWeekStale, romanWeek } from "@/lib/rotation";
 import { accountName, listCaregivers } from "@/lib/services/accounts";
@@ -34,7 +36,7 @@ import { getReminderHealth, listOpenReminders } from "@/lib/services/reminders";
 import { getRotation } from "@/lib/services/rotation";
 import { listRooms } from "@/lib/services/rooms";
 import { createClient } from "@/lib/supabase";
-import { linkButton } from "@/lib/ui";
+import { linkButton, primaryButton } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
@@ -199,6 +201,20 @@ function dayLabel(date: string) {
   return dayHeading(date).split(",")[0];
 }
 
+// "Pierwsze kroki": shown only while something is left and every count it needs has loaded.
+const setup =
+  roomsResult?.ok && groupsResult?.ok && rotationResult?.ok && participantsResult?.ok && caregiversResult?.ok
+    ? setupSteps({
+        rooms: rooms.length,
+        groups: groups.length,
+        rotation,
+        participants: participantsResult.data.length,
+        caregivers: caregivers.length,
+      })
+    : [];
+const setupDone = setup.filter((step) => step.done).length;
+const nextSetupStep = setup.find((step) => !step.done);
+
 const card = "glass rounded-3xl p-5";
 const cardTitle = "flex items-center gap-2 text-base font-bold";
 const facility = [
@@ -227,6 +243,7 @@ const facility = [
     </div>
     <a
       href="/admin/schedule"
+      data-tour="rotation-week"
       class="flex min-h-11 items-center gap-2 rounded-sm border border-white/30 bg-white/15 px-3.5 text-sm font-semibold hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
     >
       {week === null ? "Tydzień rotacji nie ustawiony" : `Tydzień rotacji ${romanWeek(week)}`}
@@ -234,8 +251,70 @@ const facility = [
     </a>
   </section>
 
+  {nextSetupStep && (
+    <section class:list={card} aria-labelledby="setup-title" data-tour="setup-checklist">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="setup-title" class:list={cardTitle}>
+          <ListChecks className="size-[18px] shrink-0" aria-hidden="true" />
+          Pierwsze kroki
+        </h2>
+        <span class="text-muted-foreground text-sm tabular-nums">
+          {setupDone} z {setup.length} gotowe
+        </span>
+      </div>
+      <div
+        class="bg-muted mt-3 h-1.5 overflow-hidden rounded-full"
+        role="progressbar"
+        aria-label="Postęp konfiguracji"
+        aria-valuemin={0}
+        aria-valuemax={setup.length}
+        aria-valuenow={setupDone}
+      >
+        <div class="bg-primary h-full rounded-full" style={`width:${(setupDone / setup.length) * 100}%`}></div>
+      </div>
+      <ol class="mt-3 flex flex-col">
+        {setup.map((step, index) => (
+          <li class="border-border flex items-center gap-3 border-t py-2.5 first:border-t-0">
+            <span
+              class:list={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums",
+                step.done
+                  ? "bg-success-soft text-success"
+                  : step === nextSetupStep
+                    ? "bg-grad"
+                    : "bg-muted text-muted-foreground",
+              )}
+              aria-hidden="true"
+            >
+              {step.done ? <Check className="size-4" strokeWidth={2.5} /> : index + 1}
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class:list={cn("text-sm font-semibold", step.done && "text-muted-foreground line-through")}>
+                {step.label}
+                {step.done && <span class="sr-only"> (gotowe)</span>}
+              </span>
+              {!step.done && <span class="text-muted-foreground text-xs">{step.hint}</span>}
+            </span>
+            {step === nextSetupStep ? (
+              <a href={step.href} class:list={cn(primaryButton, "min-h-10 px-4 text-sm")}>
+                Zacznij
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </a>
+            ) : (
+              !step.done && (
+                <a href={step.href} class:list={linkButton}>
+                  Otwórz
+                </a>
+              )
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )}
+
   {counts && (
-    <section class="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Obecność dziś">
+    <section class="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Obecność dziś" data-tour="pulpit-stats">
       {[
         { label: "Obecni dziś", value: `${counts.present}`, of: `/${counts.total}`, tone: "primary" },
         { label: "Nieobecni", value: `${counts.absent}`, of: "", tone: "plain" },
@@ -269,7 +348,7 @@ const facility = [
 
   <div class="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
     <div class="flex flex-col gap-3">
-      <section class:list={card} aria-labelledby="attention-title">
+      <section class:list={card} aria-labelledby="attention-title" data-tour="pulpit-attention">
         <h2 id="attention-title" class:list={cardTitle}>
           <BellRing className="size-[18px] shrink-0" aria-hidden="true" />
           Wymaga uwagi
@@ -320,7 +399,7 @@ const facility = [
         )}
       </section>
 
-      <section class:list={card} aria-labelledby="workshops-title">
+      <section class:list={card} aria-labelledby="workshops-title" data-tour="pulpit-workshops">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="workshops-title" class:list={cardTitle}>
             <DoorOpen className="size-[18px] shrink-0" aria-hidden="true" />
@@ -410,7 +489,7 @@ const facility = [
           </a>
         </section>
 
-        <section class:list={card} aria-labelledby="pulpit-facility-title">
+        <section class:list={card} aria-labelledby="pulpit-facility-title" data-tour="pulpit-facility">
           <h2 id="pulpit-facility-title" class:list={cardTitle}>
             Placówka
           </h2>
@@ -439,6 +518,7 @@ const facility = [
     <section
       class:list={cn(card, "relative flex flex-col lg:min-h-[32rem] lg:p-0")}
       aria-labelledby="pulpit-calendar-title"
+      data-tour="pulpit-calendar"
     >
       <div class="flex flex-col gap-4 lg:absolute lg:inset-0 lg:p-5">
         <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">

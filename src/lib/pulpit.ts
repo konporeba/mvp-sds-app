@@ -80,3 +80,61 @@ export function calendarDays(today: string, eventDates: Set<string>, count: numb
   }
   return days;
 }
+
+export interface SetupStep {
+  key: "rooms" | "groups" | "schedule" | "participants" | "accounts";
+  label: string;
+  hint: string;
+  href: string;
+  done: boolean;
+}
+
+/**
+ * "Pierwsze kroki" on the admin's Pulpit: setting up the facility in the order things depend on.
+ * Each step is done once the data exists; the schedule needs workshops in the rotation and a cell.
+ */
+export function setupSteps(counts: {
+  rooms: number;
+  groups: number;
+  rotation: Pick<Rotation, "workshops" | "cells"> | null;
+  participants: number;
+  caregivers: number;
+}): SetupStep[] {
+  return [
+    {
+      key: "rooms",
+      label: "Dodaj pracownie",
+      hint: "Pracownie i pokoje specjalistów, do których chodzą uczestnicy.",
+      href: "/admin/rooms",
+      done: counts.rooms > 0,
+    },
+    {
+      key: "groups",
+      label: "Utwórz grupy",
+      hint: "Grupy przechodzą razem przez pracownie, np. 1A, 1B.",
+      href: "/admin/groups",
+      done: counts.groups > 0,
+    },
+    {
+      key: "schedule",
+      label: "Ułóż plan zajęć",
+      hint: "Która grupa jest w której pracowni w każdym tygodniu rotacji.",
+      href: "/admin/schedule",
+      done: (counts.rotation?.workshops.length ?? 0) > 0 && (counts.rotation?.cells.length ?? 0) > 0,
+    },
+    {
+      key: "participants",
+      label: "Dodaj uczestników",
+      hint: "Imię, nazwisko, grupa oraz daty decyzji i oceny planu.",
+      href: "/admin/participants",
+      done: counts.participants > 0,
+    },
+    {
+      key: "accounts",
+      label: "Załóż konta opiekunów",
+      hint: "Hasło trafi na e-mail opiekuna; przypisz mu pracownię.",
+      href: "/admin/accounts",
+      done: counts.caregivers > 0,
+    },
+  ];
+}

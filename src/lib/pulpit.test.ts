@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarDays, todayCounts, workshopsToday } from "@/lib/pulpit";
+import { calendarDays, setupSteps, todayCounts, workshopsToday } from "@/lib/pulpit";
 import type { LocationEntry, Rotation } from "@/types";
 
 const art = { id: "r-art", name: "Pracownia Plastyczna", kind: "workshop" as const };
@@ -107,5 +107,35 @@ describe("calendarDays", () => {
     ]);
     expect(calendarDays("2026-11-01", new Set(), 2)).toEqual(["2026-11-02", "2026-11-03"]);
     expect(calendarDays("2026-11-01", new Set(["2026-11-01"]), 1)).toEqual(["2026-11-01", "2026-11-02"]);
+  });
+});
+
+describe("setupSteps", () => {
+  const none: Parameters<typeof setupSteps>[0] = {
+    rooms: 0,
+    groups: 0,
+    rotation: null,
+    participants: 0,
+    caregivers: 0,
+  };
+
+  it("lists the setup in dependency order, nothing done on an empty facility", () => {
+    const steps = setupSteps(none);
+    expect(steps.map((s) => s.key)).toEqual(["rooms", "groups", "schedule", "participants", "accounts"]);
+    expect(steps.every((s) => !s.done)).toBe(true);
+  });
+
+  it("ticks each step from the data; the schedule needs workshops and a cell", () => {
+    const workshopsOnly = { workshops: [{ roomId: art.id, name: art.name }], cells: [] };
+    const filled = { ...workshopsOnly, cells: [{ week: 1, roomId: art.id, groupId: "g1" }] };
+    const done = (counts: Partial<typeof none>) =>
+      setupSteps({ ...none, ...counts })
+        .filter((s) => s.done)
+        .map((s) => s.key);
+
+    expect(done({ rooms: 2, groups: 1 })).toEqual(["rooms", "groups"]);
+    expect(done({ rotation: workshopsOnly })).toEqual([]);
+    expect(done({ rotation: filled })).toEqual(["schedule"]);
+    expect(done({ participants: 3, caregivers: 1 })).toEqual(["participants", "accounts"]);
   });
 });

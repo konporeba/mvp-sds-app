@@ -39,7 +39,7 @@ const groups = [
       <Flash notice={flash.notice} error={pageError} />
       <Notice error={loadError} />
 
-      <section class="glass rounded-3xl p-5" aria-labelledby="add-room">
+      <section class="glass rounded-3xl p-5" aria-labelledby="add-room" data-tour="rooms-add">
         <h2 id="add-room" class="mb-4 text-base font-bold">
           Dodaj pracownię lub specjalistę
         </h2>
@@ -55,7 +55,7 @@ const groups = [
       </section>
 
       {groups.map(({ title, empty, rooms: groupRooms, Icon }) => (
-        <section class="glass rounded-3xl p-2" aria-label={title}>
+        <section class="glass rounded-3xl p-2" aria-label={title} data-tour="rooms-list">
           <h2 class="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
             {title} · {groupRooms.length}
           </h2>

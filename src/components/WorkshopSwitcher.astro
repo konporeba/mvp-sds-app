@@ -13,7 +13,7 @@ interface Props {
 const { current, workshops } = Astro.props;
 ---
 
-<details class="group relative self-start">
+<details class="group relative self-start" data-tour="workshop-switcher">
   <summary class="flex h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm border border-white/30 bg-white/15 px-3 text-sm font-semibold backdrop-blur-md focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none [&::-webkit-details-marker]:hidden">
     {workshops.find((w) => w.id === current)?.name}
     <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />

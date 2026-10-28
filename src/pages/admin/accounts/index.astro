@@ -7,6 +7,7 @@ import Layout from "@/layouts/Layout.astro";
 import { takeFlash } from "@/lib/flash";
 import { accountName, listCaregivers } from "@/lib/services/accounts";
 import { createClient } from "@/lib/supabase";
+import { primaryButton } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import type { CaregiverAccount } from "@/types";
 
@@ -45,7 +46,8 @@ const noWorkshop =
       <div class="flex justify-end">
         <a
           href="/admin/accounts/new"
-          class="bg-grad focus-visible:ring-ring flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none sm:w-auto"
+          data-tour="accounts-add"
+          class:list={cn(primaryButton, "w-full text-sm sm:w-auto")}
         >
           <UserPlus className="size-[18px]" aria-hidden="true" />
           Dodaj konto
@@ -60,7 +62,7 @@ const noWorkshop =
         <>
           {/* Desktop: a table. */}
           <div class="glass hidden overflow-x-auto rounded-3xl p-2 md:block">
-            <table class="w-full text-left text-sm">
+            <table class="w-full text-left text-sm" data-tour="accounts-list">
               <thead>
                 <tr class:list={cn("text-[11px] font-semibold tracking-[0.08em] uppercase", muted)}>
                   <th scope="col" class="px-3 py-2 font-semibold">
@@ -116,7 +118,7 @@ const noWorkshop =
           </div>
 
           {/* Phone and small tablet: cards. */}
-          <ul class="flex flex-col gap-2 md:hidden">
+          <ul class="flex flex-col gap-2 md:hidden" data-tour="accounts-list">
             {accounts.map((a) => (
               <li class="glass rounded-xl p-3.5">
                 <a

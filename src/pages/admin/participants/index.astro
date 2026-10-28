@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/dates";
 import { takeFlash } from "@/lib/flash";
 import { fullName, listParticipants } from "@/lib/services/participants";
 import { createClient } from "@/lib/supabase";
+import { primaryButton } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { DECISION_KIND_LABELS, type Participant } from "@/types";
 
@@ -52,7 +53,11 @@ const muted = "text-muted-foreground";
       <Notice error={loadError} />
 
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav aria-label="Lista uczestników" class="glass flex gap-0.5 rounded-lg p-[3px] sm:w-80">
+        <nav
+          aria-label="Lista uczestników"
+          data-tour="participants-tabs"
+          class="glass flex gap-0.5 rounded-lg p-[3px] sm:w-80"
+        >
           {tabs.map((tab) => (
             <a
               href={tab.href}
@@ -63,10 +68,7 @@ const muted = "text-muted-foreground";
             </a>
           ))}
         </nav>
-        <a
-          href="/admin/participants/new"
-          class="bg-grad focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
-        >
+        <a href="/admin/participants/new" data-tour="participants-add" class:list={cn(primaryButton, "text-sm")}>
           <UserPlus className="size-[18px]" aria-hidden="true" />
           Dodaj uczestnika
         </a>
@@ -80,7 +82,7 @@ const muted = "text-muted-foreground";
         <>
           {/* Desktop: a table. */}
           <div class="glass hidden overflow-x-auto rounded-3xl p-2 md:block">
-            <table class="w-full text-left text-sm">
+            <table class="w-full text-left text-sm" data-tour="participants-list">
               <thead>
                 <tr class:list={cn("text-[11px] font-semibold tracking-[0.08em] uppercase", muted)}>
                   <th scope="col" class="px-3 py-2 font-semibold">
@@ -147,7 +149,7 @@ const muted = "text-muted-foreground";
           </div>
 
           {/* Phone and small tablet: cards. */}
-          <ul class="flex flex-col gap-2 md:hidden">
+          <ul class="flex flex-col gap-2 md:hidden" data-tour="participants-list">
             {participants.map((p) => (
               <li class="glass flex flex-col gap-2 rounded-xl p-3.5">
                 <a

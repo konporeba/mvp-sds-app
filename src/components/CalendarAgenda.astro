@@ -21,7 +21,7 @@ const blocks = sections ? agendaSections(groups, today) : [{ label: null, groups
 const showRelative = (label: string | null) => label !== "Dziś" && label !== "Jutro";
 ---
 
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5" data-tour="calendar-agenda">
   {blocks.map((block) => (
     <section class="flex flex-col gap-2" aria-label={block.label ?? undefined}>
       {block.label && (

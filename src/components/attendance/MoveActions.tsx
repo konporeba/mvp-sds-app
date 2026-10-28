@@ -46,6 +46,7 @@ export default function MoveActions({ name, mode, rooms, currentRoomId, disabled
       <button
         type="button"
         aria-label={`Przenieś: ${name}`}
+        data-tour="move"
         disabled={disabled}
         onClick={() => {
           setOpen(true);

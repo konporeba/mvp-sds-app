@@ -32,6 +32,7 @@
     "astro": "^7.3.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "driver.js": "~1.9.0",
     "lucide-react": "^1.14.0",
     "oxc-transform-react": "^0.145.0",
     "radix-ui": "^1.8.1",

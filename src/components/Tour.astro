@@ -1,0 +1,165 @@
+---
+// The first-sign-in guide (src/lib/tours.ts), rendered by AppShell on every signed-in screen.
+// It starts on its own when the user has not finished the welcome or this screen's tour; the
+// header's "?" ([data-tour-help]) replays the screen's tour and "Pokaż przewodnik od nowa"
+// ([data-tour-reset]) starts them all again. `finished` is null when it could not be loaded:
+// then nothing starts on its own, so a database hiccup never replays the guide.
+import type { TourKey } from "@/lib/tours";
+import type { UserRole } from "@/types";
+
+interface Props {
+  role: UserRole;
+  page: TourKey | null;
+  finished: string[] | null;
+}
+
+const { role, page, finished } = Astro.props;
+---
+
+<div hidden data-tour-config={JSON.stringify({ role, page, finished })}></div>
+<script>
+  import type { Config, DriveStep } from "driver.js";
+  import { TOURS, toursFor, welcomeSteps, type TourKey, type TourStep } from "@/lib/tours";
+  import type { UserRole } from "@/types";
+
+  interface TourConfig {
+    role: UserRole;
+    page: TourKey | null;
+    finished: string[] | null;
+  }
+
+  // Tours finished on this device, in case saving them failed (offline): they do not start again here.
+  const LOCAL_KEY = "sds-tours-finished";
+
+  function localFinished(): string[] {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "[]");
+      return Array.isArray(value) ? value.filter((key): key is string => typeof key === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function remember(tours: TourKey[]) {
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify([...new Set([...localFinished(), ...tours])]));
+    } catch {
+      // Storage blocked: the server copy is enough.
+    }
+    void fetch("/api/tours", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tours }),
+    }).catch(() => {});
+  }
+
+  /** The first element with this mark that is on screen (the sidebar or the phone bar, whichever shows). */
+  function visibleTarget(target: string): Element | undefined {
+    return [...document.querySelectorAll(`[data-tour="${target}"]`)].find(
+      (element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden",
+    );
+  }
+
+  function toDriveSteps(steps: TourStep[]): DriveStep[] {
+    return steps.flatMap((step) => {
+      const popover = { title: step.title, description: step.text, side: step.side };
+      if (!step.target) return [{ popover }];
+      const element = visibleTarget(step.target);
+      return element ? [{ element, popover }] : [];
+    });
+  }
+
+  async function run(steps: DriveStep[], tours: TourKey[], skipAll?: TourKey[]) {
+    if (steps.length === 0) return;
+    // Nothing to go back to on the first card.
+    steps[0].popover = { ...steps[0].popover, showButtons: ["next", "close"] };
+    const [{ driver }] = await Promise.all([import("driver.js"), import("driver.js/dist/driver.css")]);
+    const config: Config = {
+      steps,
+      showProgress: steps.length > 1,
+      progressText: "{{current}} z {{total}}",
+      nextBtnText: "Dalej",
+      prevBtnText: "Wstecz",
+      doneBtnText: "Gotowe",
+      closeBtnLabel: "Zamknij przewodnik",
+      popoverClass: "sds-tour",
+      overlayColor: "#16201a",
+      overlayOpacity: 0.55,
+      stagePadding: 6,
+      stageRadius: 16,
+      onDestroyed: () => {
+        if (tours.length > 0) remember(tours);
+      },
+      onPopoverRender: (popover, { state }) => {
+        // The welcome card: the logo above the title, and a way out of the whole guide.
+        if (!skipAll || state.activeIndex !== 0) return;
+        const logo = document.createElement("img");
+        logo.src = "/logo.svg";
+        logo.alt = "";
+        logo.className = "sds-tour-logo";
+        popover.title.before(logo);
+        const skip = document.createElement("button");
+        skip.type = "button";
+        skip.className = "sds-tour-skip";
+        skip.textContent = "Pomiń przewodnik";
+        skip.addEventListener("click", () => {
+          remember(skipAll);
+          tour.destroy();
+        });
+        popover.footer.prepend(skip);
+      },
+    };
+    const tour = driver(config);
+    tour.drive();
+  }
+
+  function start() {
+    const element = document.querySelector<HTMLElement>("[data-tour-config]");
+    if (!element?.dataset.tourConfig) return;
+    const { role, page, finished } = JSON.parse(element.dataset.tourConfig) as TourConfig;
+    const pageSteps = page && page !== "welcome" ? TOURS[page] : [];
+
+    document.querySelector("[data-tour-help]")?.addEventListener("click", () => {
+      void run(
+        toDriveSteps(
+          pageSteps.length > 0
+            ? pageSteps
+            : [{ title: "Przewodnik", text: "Na tym ekranie nie ma dodatkowych wskazówek." }],
+        ),
+        [],
+      );
+    });
+
+    document.querySelector<HTMLButtonElement>("[data-tour-reset]")?.addEventListener("click", (event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      button.disabled = true;
+      try {
+        localStorage.removeItem(LOCAL_KEY);
+      } catch {
+        // Nothing stored.
+      }
+      void fetch("/api/tours", { method: "DELETE" })
+        .then((response) => {
+          if (!response.ok) throw new Error(String(response.status));
+          window.location.assign(button.dataset.tourReset ?? "/dashboard");
+        })
+        .catch(() => {
+          button.disabled = false;
+        });
+    });
+
+    if (finished === null) return;
+    const done = new Set([...finished, ...localFinished()]);
+    const needWelcome = !done.has("welcome");
+    const needPage = page !== null && page !== "welcome" && !done.has(page) && pageSteps.length > 0;
+    if (!needWelcome && !needPage) return;
+
+    const steps = toDriveSteps([...(needWelcome ? welcomeSteps(role) : []), ...(needPage ? pageSteps : [])]);
+    const tours: TourKey[] = [...(needWelcome ? (["welcome"] as const) : []), ...(needPage && page ? [page] : [])];
+    void run(steps, tours, needWelcome ? toursFor(role) : undefined);
+  }
+
+  // After the page (and its islands) has settled, so every mark is in place and measured.
+  if (document.readyState === "complete") setTimeout(start, 400);
+  else window.addEventListener("load", () => setTimeout(start, 400), { once: true });
+</script>

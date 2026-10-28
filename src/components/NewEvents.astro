@@ -17,7 +17,7 @@ const { newEvents, upcoming } = Astro.props;
 const count = newEvents.length;
 ---
 
-<section class="glass flex flex-col gap-3 rounded-3xl p-5" aria-labelledby="calendar-card-title">
+<section class="glass flex flex-col gap-3 rounded-3xl p-5" aria-labelledby="calendar-card-title" data-tour="new-events">
   <h2 id="calendar-card-title" class="flex items-center gap-2 text-lg font-bold">
     <CalendarDays className="size-5 shrink-0" aria-hidden="true" />
     Kalendarz
