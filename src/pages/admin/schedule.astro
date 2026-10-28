@@ -46,7 +46,8 @@ const lastWeekInUse =
 
 const secondaryButton =
   "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none disabled:opacity-40";
-const sectionTitle = "mb-0.5 text-base font-bold";
+// Phones: the step number sits in the title line, so the step's content gets the full width.
+const sectionTitle = "mb-2 flex items-center gap-2.5 text-base font-bold sm:mb-0.5 sm:block";
 const stepBadge =
   "bg-accent text-accent-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold";
 const hint = "text-muted-foreground mb-3 text-sm";
@@ -102,8 +103,9 @@ const hint = "text-muted-foreground mb-3 text-sm";
             </div>
           </section>
 
+          {/* Phones: the number and title, then the groups, then the button, each on its own row. */}
           <section
-            class="glass flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl px-4 py-3"
+            class="glass grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 rounded-3xl p-4 sm:flex sm:flex-wrap sm:gap-x-4 sm:py-3"
             aria-labelledby="step-groups"
             data-tour="schedule-groups"
           >
@@ -112,12 +114,12 @@ const hint = "text-muted-foreground mb-3 text-sm";
               Grupy uczestników
             </h2>
             {groups.length === 0 ? (
-              <p class="text-muted-foreground min-w-0 flex-1 text-sm">
+              <p class="text-muted-foreground col-span-2 min-w-0 text-sm sm:flex-1">
                 Zacznij od dodania grup, np. 1, 2, 3. Uczestników przypisujesz do grup w ich karcie.
               </p>
             ) : (
               <ul
-                class="flex min-w-0 flex-1 flex-wrap gap-1.5"
+                class="col-span-2 flex min-w-0 flex-wrap gap-1.5 sm:flex-1"
                 aria-label={`${groups.length} ${plural(groups.length, "grupa", "grupy", "grup")}`}
               >
                 {groups.map((group) => (
@@ -127,7 +129,7 @@ const hint = "text-muted-foreground mb-3 text-sm";
                 ))}
               </ul>
             )}
-            <a href="/admin/groups" class:list={cn(secondaryButton, "min-h-10")}>
+            <a href="/admin/groups" class:list={cn(secondaryButton, "col-span-2 min-h-10 w-fit")}>
               <UsersRound className="size-4" aria-hidden="true" />
               {groups.length === 0 ? "Dodaj grupy" : "Zarządzaj grupami"}
             </a>
@@ -135,9 +137,10 @@ const hint = "text-muted-foreground mb-3 text-sm";
 
           <section class="glass rounded-3xl p-4" aria-labelledby="plan-workshops" data-tour="schedule-workshops">
             <div class="flex items-start gap-3">
-              <span class:list={stepBadge}>2</span>
+              <span class:list={cn(stepBadge, "hidden sm:flex")}>2</span>
               <div class="min-w-0 flex-1">
                 <h2 id="plan-workshops" class:list={sectionTitle}>
+                  <span class:list={cn(stepBadge, "sm:hidden")}>2</span>
                   Pracownie w rotacji
                 </h2>
                 <p class:list={hint}>
@@ -156,9 +159,10 @@ const hint = "text-muted-foreground mb-3 text-sm";
 
           <section class="glass rounded-3xl p-4" aria-labelledby="plan-grid" data-tour="schedule-grid">
             <div class="flex items-start gap-3">
-              <span class:list={stepBadge}>3</span>
+              <span class:list={cn(stepBadge, "hidden sm:flex")}>3</span>
               <div class="min-w-0 flex-1">
                 <h2 id="plan-grid" class:list={sectionTitle}>
+                  <span class:list={cn(stepBadge, "sm:hidden")}>3</span>
                   Plan tydzień po tygodniu
                 </h2>
                 <p class:list={hint}>

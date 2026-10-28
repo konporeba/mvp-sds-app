@@ -1,7 +1,7 @@
 ---
 // "Moje konto", for the admin and caregivers alike: the name shown across the app instead of the
 // email, and what the account is (email, role, workshop), which only the admin can change.
-import { BriefcaseBusiness, Compass, Mail, ShieldCheck } from "lucide-react";
+import { BriefcaseBusiness, Compass, LogOut, Mail, ShieldCheck } from "lucide-react";
 import OwnNameForm from "@/components/account/OwnNameForm";
 import OwnPasswordForm from "@/components/account/OwnPasswordForm";
 import AppShell from "@/components/AppShell.astro";
@@ -115,6 +115,12 @@ const initial = flash.values
             <Compass className="size-4" aria-hidden="true" />
             Pokaż przewodnik od nowa
           </button>
+          <form method="POST" action="/api/auth/signout" class="lg:hidden">
+            <button type="submit" class:list={cn(linkButton, "w-full")}>
+              <LogOut className="size-4" aria-hidden="true" />
+              Wyloguj się
+            </button>
+          </form>
         </section>
       </div>
     )}

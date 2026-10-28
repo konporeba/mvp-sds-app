@@ -82,7 +82,7 @@ const shared = {
   account: {
     target: "account",
     title: "Moje konto",
-    text: "Tu zmienisz swoje imię i nazwisko oraz hasło.",
+    text: "Tu zmienisz swoje imię i nazwisko oraz hasło. Na telefonie tu też się wylogujesz.",
   },
 } satisfies Record<string, TourStep>;
 

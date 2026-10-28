@@ -211,15 +211,27 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <span className="text-[11px] font-semibold tracking-[0.08em] uppercase opacity-75">Obecni w pracowni</span>
             {switcher}
-            <div className="flex flex-wrap gap-1.5 text-[11.5px] font-medium">
-              <span className="rounded-full bg-white/15 px-2 py-0.5">
-                {absent} {plural(absent, "nieobecny", "nieobecnych", "nieobecnych")}
-              </span>
-              <span className="rounded-full bg-white/15 px-2 py-0.5">{awayCount} u specjalisty</span>
-              <span className="rounded-full bg-amber-200/30 px-2 py-0.5">{unmarked} do sprawdzenia</span>
-            </div>
           </div>
         </div>
+        <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3.5">
+          {[
+            { value: absent, label: plural(absent, "nieobecny", "nieobecni", "nieobecnych") },
+            { value: awayCount, label: "u specjalisty" },
+            { value: unmarked, label: "do sprawdzenia", attention: unmarked > 0 },
+          ].map(({ value, label, attention }) => (
+            <div key={label} className="flex min-w-0 flex-col-reverse gap-1">
+              <dt className="truncate text-[11.5px] font-medium opacity-80">{label}</dt>
+              <dd
+                className={cn(
+                  "font-display text-xl leading-none font-bold tabular-nums",
+                  attention && "text-amber-200",
+                )}
+              >
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       {stale && (
@@ -275,11 +287,12 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
               <li
                 key={p.id}
                 data-tour="attendance-row"
-                className="glass flex items-center gap-3 rounded-xl py-2 pr-2 pl-2.5"
+                className="glass flex items-center gap-2 rounded-xl py-2 pr-2 pl-2.5 sm:gap-3"
               >
                 <span
                   className={cn(
-                    "bg-grad flex size-[38px] shrink-0 items-center justify-center rounded-[12px] text-[13px] font-semibold",
+                    // Decorative: hidden on the narrowest phones, where the name and status need the room.
+                    "bg-grad flex size-[38px] shrink-0 items-center justify-center rounded-[12px] text-[13px] font-semibold max-[389px]:hidden",
                     (isAbsent || isAway) && "opacity-50",
                   )}
                   aria-hidden="true"
@@ -287,12 +300,12 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                   {initials(p)}
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-[14.5px] font-semibold">
+                  <span className="line-clamp-2 text-[14.5px] leading-snug font-semibold break-words">
                     {p.firstName} {p.lastName}
                   </span>
-                  <span className={cn("flex items-center gap-1.5 text-xs", sub.tone)}>
-                    <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                    {sub.text}
+                  <span className={cn("flex min-w-0 items-center gap-1.5 text-xs", sub.tone)}>
+                    <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+                    <span className="truncate">{sub.text}</span>
                     {queued.includes(p.id) && <QueuedBadge />}
                   </span>
                 </span>

@@ -79,9 +79,15 @@ export default function RotationWorkshops({ workshops, selected, cellCounts }: P
                 }}
                 className="accent-primary size-4 shrink-0"
               />
-              <span className="truncate">{nameOf(id)}</span>
+              {/* Phones: the column goes under the name, which then gets the row's width. */}
+              <span className="flex min-w-0 flex-col py-1">
+                <span className="truncate">{nameOf(id)}</span>
+                <span className="text-muted-foreground text-xs font-medium sm:hidden">
+                  {checked.has(id) ? `kolumna ${columnOf(id)}` : "poza planem"}
+                </span>
+              </span>
             </label>
-            <span className="text-muted-foreground w-24 shrink-0 text-right text-xs font-medium">
+            <span className="text-muted-foreground hidden w-24 shrink-0 text-right text-xs font-medium sm:block">
               {checked.has(id) ? `kolumna ${columnOf(id)}` : "poza planem"}
             </span>
             {/* Only checked rows are posted, in list order. */}

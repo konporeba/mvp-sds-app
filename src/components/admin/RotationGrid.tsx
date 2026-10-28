@@ -110,8 +110,9 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
       </div>
 
       {/* Fixed layout: every column gets the same width and long workshop names wrap onto two lines,
-          so the whole plan fits without scrolling sideways (phones still scroll). */}
-      <div className="border-border overflow-x-auto rounded-xl border">
+          so the whole plan fits without scrolling sideways (phones still scroll). Positioned, so it also
+          clips each Select's hidden native select (position: absolute), which would widen the page. */}
+      <div className="border-border relative overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[560px] table-fixed border-collapse text-left text-sm">
           <colgroup>
             <col className="w-20" />
