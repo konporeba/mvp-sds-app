@@ -434,7 +434,8 @@ const facility = [
 
     {/* Desktop: the card is as tall as the left column (its content is laid out inside, so it never
         makes the row taller); the days scroll between the pinned header and footer if they do not fit.
-        Phones: natural height. */}
+        Phones: natural height. The scroller is positioned so it also clips the days' sr-only labels
+        (position: absolute); otherwise they escape it and stretch the page below the sidebar. */}
     <section
       class:list={cn(card, "relative flex flex-col lg:min-h-[32rem] lg:p-0")}
       aria-labelledby="pulpit-calendar-title"
@@ -447,7 +448,7 @@ const facility = [
           </h2>
         </div>
 
-        <div class="flex flex-col gap-5 lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:pb-6 lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
+        <div class="flex flex-col gap-5 lg:relative lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:pb-6 lg:[mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]">
           {calendarWeeks.map((week) => (
             <section class="flex flex-col gap-1.5" aria-label={week.label}>
               <h3 class="text-muted-foreground border-border border-b pb-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase">
