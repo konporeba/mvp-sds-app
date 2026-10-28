@@ -15,6 +15,7 @@ import {
   LogOut,
   Shapes,
   UserCog,
+  UserRound,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -61,8 +62,6 @@ const isActive = (href: string) => pathname === href || pathname.startsWith(`${h
 const dashboard: NavItem = { href: "/dashboard", label: "Pulpit", Icon: LayoutDashboard };
 const adminCalendar: NavItem = { href: "/admin/calendar", label: "Kalendarz", Icon: CalendarDays };
 const adminSchedule: NavItem = { href: "/admin/schedule", label: "Plan zajęć", Icon: CalendarRange };
-// The phone bar is narrow: one short word per item.
-const barLabels: Record<string, string> = { "/admin/schedule": "Plan" };
 const attendance: NavItem = { href: "/workshop", label: "Obecność", Icon: ClipboardCheck };
 
 // The sidebar: the everyday screens, then (admin) every administration page.
@@ -94,23 +93,25 @@ const sections: { label: string; items: NavItem[] }[] =
         },
       ];
 
-// The phone bar has room for five: the admin's other pages open from "Więcej", a menu above the bar.
-const barBase: NavItem[] = role === "admin" ? [dashboard, attendance, adminSchedule, adminCalendar] : sections[0].items;
-const barItems = barBase.map((item) => ({
-  ...item,
-  label: barLabels[item.href] ?? item.label,
-  active: isActive(item.href),
-}));
+// The phone bar keeps four items: the everyday screens. The admin's other pages, "Moje konto" and
+// signing out open from "Więcej", a menu above the bar; a caregiver signs out on "Moje konto".
+const barBase: NavItem[] = role === "admin" ? [dashboard, attendance, adminCalendar] : sections[0].items;
+const barItems = barBase.map((item) => ({ ...item, active: isActive(item.href) }));
 const moreItems =
   role === "admin" ? sections.flatMap((section) => section.items).filter((item) => !barBase.includes(item)) : [];
-const moreActive = moreItems.some((item) => isActive(item.href));
+const moreActive = moreItems.some((item) => isActive(item.href)) || (role === "admin" && isActive("/account"));
 
 const sideLink =
   "flex min-h-11 items-center gap-2.5 rounded-sm px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 const sideActive = "bg-nav-active font-semibold text-foreground shadow-nav-active";
+// A bar item: the icon sits in a small pill that fills in for the current page.
 const barLink =
-  "flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[11px] font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
-const barActive = "bg-grad text-on-grad font-semibold";
+  "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 pt-1.5 pb-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const barActive = "font-semibold text-foreground";
+const barIcon = "relative flex h-8 w-14 items-center justify-center rounded-full transition-colors";
+const barIconActive = "bg-accent text-primary";
+const menuLink =
+  "hover:bg-nav-active focus-visible:ring-ring flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm focus-visible:ring-2 focus-visible:outline-none";
 ---
 
 <div class="min-h-screen lg:flex lg:gap-6 lg:p-6">
@@ -237,60 +238,69 @@ const barActive = "bg-grad text-on-grad font-semibold";
   <nav
     aria-label="Menu główne"
     data-tour="nav"
-    class="bg-glass-strong fixed inset-x-4 bottom-4 z-10 flex gap-1 rounded-[18px] border border-[var(--glass-border)] p-1.5 shadow-lg backdrop-blur-xl lg:hidden"
+    class="bg-glass-strong fixed inset-x-3 bottom-3 z-10 flex rounded-2xl border border-[var(--glass-border)] px-1.5 py-1 shadow-lg backdrop-blur-xl lg:hidden"
   >
     {barItems.map(({ href, label, Icon, active, dot }) => (
-      <a
-        href={href}
-        aria-current={active ? "page" : undefined}
-        class:list={cn(barLink, "relative", active && barActive)}
-      >
-        <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
+      <a href={href} aria-current={active ? "page" : undefined} class:list={cn(barLink, active && barActive)}>
+        <span class:list={cn(barIcon, active && barIconActive)}>
+          <Icon className="size-5" strokeWidth={active ? 2 : 1.75} aria-hidden="true" />
+          {dot && <span class="bg-primary absolute top-1 right-3.5 size-2 rounded-full" aria-hidden="true" />}
+        </span>
         {label}
-        {dot && <span class="bg-primary absolute top-1.5 right-3 size-2 rounded-full" aria-hidden="true" />}
         {dot && <span class="sr-only">nowe wydarzenia</span>}
       </a>
     ))}
     {moreItems.length > 0 && (
-      <details class="relative flex-1" data-more-menu>
+      <details class="group relative flex flex-1" data-more-menu>
         <summary
           class:list={cn(
             barLink,
-            "h-full w-full cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+            "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
             moreActive && barActive,
           )}
         >
-          <Ellipsis className="size-5" strokeWidth={1.75} aria-hidden="true" />
+          <span class:list={cn(barIcon, (moreActive && barIconActive) || "group-open:bg-muted")}>
+            <Ellipsis className="size-5" strokeWidth={moreActive ? 2 : 1.75} aria-hidden="true" />
+          </span>
           Więcej
         </summary>
-        <ul
-          class="bg-popover text-popover-foreground absolute right-0 bottom-full mb-3 flex w-56 flex-col gap-1 rounded-xl border p-1.5 shadow-lg"
-          aria-label="Administracja"
-        >
-          {moreItems.map(({ href, label, Icon }) => (
-            <li>
-              <a
-                href={href}
-                aria-current={isActive(href) ? "page" : undefined}
-                class:list={cn(
-                  "hover:bg-nav-active focus-visible:ring-ring flex min-h-11 items-center gap-2.5 rounded-sm px-3 text-sm focus-visible:ring-2 focus-visible:outline-none",
-                  isActive(href) && "bg-nav-active font-semibold",
-                )}
-              >
-                <Icon className="text-muted-foreground size-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div class="bg-popover text-popover-foreground absolute right-0 bottom-full mb-2.5 w-64 rounded-2xl border p-1.5 shadow-lg">
+          <p class="text-muted-foreground px-3 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            Administracja
+          </p>
+          <ul class="flex flex-col" aria-label="Administracja">
+            {moreItems.map(({ href, label, Icon }) => (
+              <li>
+                <a
+                  href={href}
+                  aria-current={isActive(href) ? "page" : undefined}
+                  class:list={cn(menuLink, isActive(href) && "bg-nav-active font-semibold")}
+                >
+                  <Icon className="text-muted-foreground size-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div class="border-border mt-1.5 flex flex-col border-t pt-1.5">
+            <a
+              href="/account"
+              aria-current={isActive("/account") ? "page" : undefined}
+              class:list={cn(menuLink, isActive("/account") && "bg-nav-active font-semibold")}
+            >
+              <UserRound className="text-muted-foreground size-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              Moje konto
+            </a>
+            <form method="POST" action="/api/auth/signout">
+              <button type="submit" class:list={cn(menuLink, "cursor-pointer")}>
+                <LogOut className="text-muted-foreground size-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                Wyloguj się
+              </button>
+            </form>
+          </div>
+        </div>
       </details>
     )}
-    <form method="POST" action="/api/auth/signout" class="flex flex-1">
-      <button type="submit" class:list={barLink}>
-        <LogOut className="size-5" strokeWidth={1.75} aria-hidden="true" />
-        Wyloguj
-      </button>
-    </form>
   </nav>
 </div>
 

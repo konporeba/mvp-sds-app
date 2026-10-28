@@ -85,7 +85,7 @@ const iconButton =
                 <form
                   method="POST"
                   action={`/api/admin/groups/${group.id}`}
-                  class="flex min-w-0 flex-1 items-center gap-2"
+                  class="flex min-w-48 flex-1 items-center gap-2"
                 >
                   <label class="sr-only" for={`group-${group.id}`}>
                     Nazwa grupy {group.name}
@@ -103,7 +103,7 @@ const iconButton =
                     <Check className="size-4" aria-hidden="true" />
                   </button>
                 </form>
-                <span class="text-muted-foreground w-28 text-xs">
+                <span class="text-muted-foreground flex-1 pl-11 text-xs sm:w-28 sm:flex-none sm:pl-0">
                   {members(counts.get(group.id) ?? { active: 0, archived: 0 })}
                 </span>
                 <form

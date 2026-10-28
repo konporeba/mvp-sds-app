@@ -108,13 +108,13 @@ export default function ParticipantForm({ action, submitLabel, initial, groups, 
       <div className="border-border border-t pt-4">
         <fieldset className="flex flex-col gap-3.5">
           <legend className={cn(sectionTitle, "mb-1")}>Decyzja</legend>
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
             <p className="text-muted-foreground text-xs">
               Bieżąca decyzja. Przy przedłużeniu wpisz nowy okres i daty. Zostaw puste, jeśli uczestnik nie ma jeszcze
               decyzji.
             </p>
             {hasDecision && (
-              <button type="button" onClick={clearDecision} className={cn(linkButton, "-mt-1")}>
+              <button type="button" onClick={clearDecision} className={cn(linkButton, "sm:-mt-1")}>
                 Wyczyść decyzję
               </button>
             )}

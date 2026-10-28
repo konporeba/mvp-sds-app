@@ -235,8 +235,13 @@ export default function LocationList({ initial, userId, realtime = null }: Props
                       {p.groupName ? `Grupa ${p.groupName}` : "Bez grupy"}
                       {queued.includes(p.id) && <QueuedBadge />}
                     </span>
+                    {/* Phones: where the participant is goes under the name, which keeps the row's width. */}
+                    <span className="text-[13px] font-semibold sm:hidden">
+                      {where.text}
+                      {where.detail && <span className="text-muted-foreground font-normal"> · {where.detail}</span>}
+                    </span>
                   </span>
-                  <span className="flex flex-col items-end text-right">
+                  <span className="hidden max-w-[45%] shrink-0 flex-col items-end text-right sm:flex">
                     <span className="text-sm font-semibold">{where.text}</span>
                     {where.detail && <span className="text-muted-foreground text-[11px]">{where.detail}</span>}
                   </span>
