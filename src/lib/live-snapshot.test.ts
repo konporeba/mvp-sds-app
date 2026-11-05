@@ -21,6 +21,7 @@ function attendance(asOf: string): WorkshopAttendance {
         firstName: "Anna",
         lastName: "Nowak",
         groupName: "I A",
+        workshop: { id: workshop.id, name: workshop.name },
         mark: { status: "present", markedAt: MORNING },
         away: { roomId: psychologist.id, roomName: psychologist.name, roomKind: "specialist", movedAt: MORNING },
       },

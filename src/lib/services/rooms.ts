@@ -10,7 +10,7 @@ const ROOM_ERRORS = {
   "23503":
     "Nie można usunąć — jest w użyciu (w planie zajęć, u pracowników albo w historii). Zarchiwizuj go albo najpierw usuń z planu.",
   room_archive_in_rotation: "Ta pracownia jest w planie zajęć. Najpierw usuń ją z planu.",
-  room_kind_in_rotation: "Ta pracownia jest w planie zajęć, więc nie może zostać pokojem specjalisty.",
+  room_kind_in_rotation: "Ta pracownia jest w planie zajęć, więc nie może zmienić rodzaju.",
   room_kind_assigned: "Ta pracownia jest przypisana pracownikom. Najpierw zmień ich pracownię.",
 };
 

@@ -48,13 +48,21 @@ function awayText(away: AwayInfo) {
   return away.roomKind === "specialist" ? `u specjalisty · ${away.roomName}` : `w: ${away.roomName}`;
 }
 
-function subtitle(p: WorkshopParticipant) {
+function statusText(p: WorkshopParticipant) {
   const state = stateOf(p);
   if (state === "away" && p.away) return { text: awayText(p.away), tone: "text-muted-foreground" };
   if (state === "absent") return { text: "Nieobecny dziś", tone: "text-muted-foreground" };
   if (state === "present" && p.mark)
     return { text: `Obecny · od ${time.format(new Date(p.mark.markedAt))}`, tone: "text-success" };
   return { text: "Do sprawdzenia", tone: "text-warning" };
+}
+
+/** In a hall, where everyone is listed together, the status also names the participant's own workshop. */
+function subtitle(p: WorkshopParticipant, hall: boolean) {
+  const sub = statusText(p);
+  if (!hall || p.away) return sub;
+  if (!p.workshop) return { text: "Brak pracowni w tym tygodniu", tone: "text-muted-foreground" };
+  return { ...sub, text: `${sub.text} · ${p.workshop.name}` };
 }
 
 const SAVE_ON_DEVICE_FAILED = "Nie udało się zapisać zmiany na tym urządzeniu. Spróbuj ponownie.";
@@ -65,6 +73,9 @@ const toggleBase =
 export default function AttendanceList({ initial, userId, realtime = null, switcher }: Props) {
   // The page may come from the service worker's cache, made on an earlier day.
   const [data, setData] = useState(() => attendanceForToday(initial));
+  const hall = initial.room.kind === "general";
+  /** Where a participant's mark is stored and where a move counts as being at home: their own workshop. */
+  const homeOf = (p: WorkshopParticipant) => (hall ? (p.workshop?.id ?? null) : initial.room.id);
   const [pending, setPending] = useState<string[]>([]);
   const [expired, setExpired] = useState(false);
   // When the last write finished: a poll that started before it may carry the old state.
@@ -122,12 +133,14 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
 
   // The one place a mark leaves the screen: it goes into the offline queue, which sends it.
   async function send(participant: WorkshopParticipant, status: AttendanceStatus | null) {
+    const roomId = homeOf(participant);
+    if (!roomId) return;
     setPendingIds([...pendingRef.current, participant.id]);
     try {
       const item = await queue.enqueue({
         name: `${participant.firstName} ${participant.lastName}`,
         summary: status === "present" ? "Obecny" : status === "absent" ? "Nieobecny" : "Oznaczenie usunięte",
-        payload: { kind: "mark", participantId: participant.id, roomId: initial.room.id, status },
+        payload: { kind: "mark", participantId: participant.id, roomId, status },
       });
       setMark(participant.id, status ? { status, markedAt: item.tappedAt } : null);
     } catch {
@@ -138,8 +151,12 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
     }
   }
 
-  // The other thing that leaves the screen through the queue.
-  async function sendMove(person: { id: string; firstName: string; lastName: string }, roomId: string | null) {
+  // The other thing that leaves the screen through the queue. `homeRoomId` is the person's own workshop.
+  async function sendMove(
+    person: { id: string; firstName: string; lastName: string },
+    roomId: string | null,
+    homeRoomId: string | null,
+  ) {
     const room = roomId ? data.rooms.find((r) => r.id === roomId) : undefined;
     setPendingIds([...pendingRef.current, person.id]);
     try {
@@ -149,7 +166,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
         payload: { kind: "move", participantId: person.id, roomId },
       });
       const away: AwayInfo | null =
-        room && room.id !== initial.room.id
+        room && room.id !== homeRoomId
           ? { roomId: room.id, roomName: room.name, roomKind: room.kind, movedAt: item.tappedAt }
           : null;
       setAway(person.id, away, null);
@@ -179,8 +196,9 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
   const here = listed - awayCount;
   const filled = here === 0 ? 0 : (CIRCUMFERENCE * present) / here;
 
-  const emptyText =
-    data.week === null
+  const emptyText = hall
+    ? "Nie ma jeszcze żadnych uczestników."
+    : data.week === null
       ? "Tydzień rotacji nie jest ustawiony — nie wiadomo, kto jest w tej pracowni."
       : "W tym tygodniu w tej pracowni nie ma żadnej grupy.";
 
@@ -209,7 +227,9 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
             </div>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase opacity-75">Obecni w pracowni</span>
+            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase opacity-75">
+              {hall ? "Obecni na sali" : "Obecni w pracowni"}
+            </span>
             {switcher}
           </div>
         </div>
@@ -277,8 +297,9 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
       ) : (
         <ul className="flex flex-col gap-2">
           {data.participants.map((p) => {
-            const sub = subtitle(p);
+            const sub = subtitle(p, hall);
             const busy = pending.includes(p.id);
+            const home = homeOf(p);
             const state = stateOf(p);
             const isPresent = p.mark?.status === "present";
             const isAbsent = p.mark?.status === "absent";
@@ -313,16 +334,16 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                   name={`${p.firstName} ${p.lastName}`}
                   mode={state === "absent" ? "none" : isAway ? "return" : "move"}
                   rooms={data.rooms}
-                  currentRoomId={p.away?.roomId ?? initial.room.id}
+                  currentRoomId={p.away?.roomId ?? home}
                   disabled={busy}
-                  onMove={(roomId) => void sendMove(p, roomId)}
+                  onMove={(roomId) => void sendMove(p, roomId, home)}
                 />
                 <div data-tour="attendance-toggles" className="bg-muted flex gap-0.5 rounded-[14px] p-[3px]">
                   <button
                     type="button"
                     aria-label={`Obecny: ${p.firstName} ${p.lastName}`}
                     aria-pressed={isPresent}
-                    disabled={busy || isAway}
+                    disabled={busy || isAway || !home}
                     onClick={() => void send(p, isPresent ? null : "present")}
                     className={cn(toggleBase, isPresent ? "bg-grad" : "text-muted-foreground")}
                   >
@@ -332,7 +353,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                     type="button"
                     aria-label={`Nieobecny: ${p.firstName} ${p.lastName}`}
                     aria-pressed={isAbsent}
-                    disabled={busy || isAway}
+                    disabled={busy || isAway || !home}
                     onClick={() => void send(p, isAbsent ? null : "absent")}
                     className={cn(toggleBase, isAbsent ? "bg-foreground text-background" : "text-muted-foreground")}
                   >
@@ -374,7 +395,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                   rooms={data.rooms}
                   currentRoomId={initial.room.id}
                   disabled={pending.includes(v.id)}
-                  onMove={(roomId) => void sendMove(v, roomId)}
+                  onMove={(roomId) => void sendMove(v, roomId, null)}
                 />
               </li>
             ))}
