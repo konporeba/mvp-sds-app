@@ -7,7 +7,7 @@ import WorkshopSwitcher from "@/components/WorkshopSwitcher.astro";
 import Layout from "@/layouts/Layout.astro";
 import { formatLongDay } from "@/lib/dates";
 import { idSchema } from "@/lib/schemas/id";
-import { getWorkshopAttendance, listWorkshops } from "@/lib/services/attendance";
+import { getWorkshopAttendance, listAttendanceRooms } from "@/lib/services/attendance";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient, getRealtimeConfig } from "@/lib/supabase";
 import { linkButton } from "@/lib/ui";
@@ -21,7 +21,7 @@ if (!parsed.success) {
 
 const supabase = parsed.success ? createClient(Astro.request.headers, Astro.cookies) : null;
 const [attendance, workshops, rotation] = supabase
-  ? await Promise.all([getWorkshopAttendance(supabase, roomId), listWorkshops(supabase), getRotation(supabase)])
+  ? await Promise.all([getWorkshopAttendance(supabase, roomId), listAttendanceRooms(supabase), getRotation(supabase)])
   : [null, null, null];
 
 const failed = [attendance, workshops, rotation].flatMap((r) => (r && !r.ok ? [r.message] : []));

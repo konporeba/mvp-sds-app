@@ -9,8 +9,10 @@ import { getRotation } from "@/lib/services/rotation";
 import { listRooms } from "@/lib/services/rooms";
 import type {
   AttendanceMark,
+  AttendanceRoomKind,
   AttendanceStatus,
   Room,
+  RoomKind,
   WorkshopAttendance,
   WorkshopParticipant,
   WorkshopVisitor,
@@ -18,7 +20,7 @@ import type {
 
 // Today's attendance. Marks are one row per participant per day, written only through
 // set_attendance() for today and for the participant's current rotation workshop (the
-// database enforces both); every user reads them.
+// database enforces both), also when tapped in a general hall; every user reads them.
 
 export const ROOM_CHANGED = "Plan zajęć się zmienił — odśwież listę.";
 export const PARTICIPANT_ARCHIVED = "Ten uczestnik jest zarchiwizowany.";
@@ -53,17 +55,27 @@ interface MarkRow {
 
 const collator = new Intl.Collator("pl");
 
-/** Active workshops by name: the switcher and the picker. */
-export async function listWorkshops(supabase: SupabaseClient): Promise<ServiceResult<Room[]>> {
+function hasAttendanceScreen<T extends { kind: RoomKind }>(room: T): room is T & { kind: AttendanceRoomKind } {
+  return room.kind === "workshop" || room.kind === "general";
+}
+
+/** Active rooms with an attendance screen, for the switcher and the picker: halls first, then workshops, by name. */
+export async function listAttendanceRooms(supabase: SupabaseClient): Promise<ServiceResult<Room[]>> {
   const result = await listRooms(supabase);
   if (!result.ok) return result;
-  return success(result.data.filter((room) => room.kind === "workshop" && room.archivedAt === null));
+  return success(
+    result.data
+      .filter((room) => hasAttendanceScreen(room) && room.archivedAt === null)
+      .sort((a, b) => Number(b.kind === "general") - Number(a.kind === "general")),
+  );
 }
 
 /**
- * One workshop's list: participants whose group the plan puts in the room in the current week,
- * with today's marks. Null when the room is not an active workshop. A stale week still lists
- * the last set week (the database accepts marks for it); with no week set the list is empty.
+ * One room's list with today's marks. A workshop lists participants whose group the plan puts in
+ * the room in the current week; a general hall lists every active participant, each with their
+ * own workshop, where their mark is stored. Null when the room is neither, or not active. A stale
+ * week still uses the last set week (the database accepts marks for it); with no week set a
+ * workshop's list is empty and nobody in the hall can be marked.
  */
 export async function getWorkshopAttendance(
   supabase: SupabaseClient,
@@ -86,8 +98,9 @@ export async function getWorkshopAttendance(
   if (!moves.ok) return moves;
   if (marks.error) return failure("attendance_list_failed", marks.error);
 
-  const room = rooms.data.find((r) => r.id === roomId && r.kind === "workshop");
+  const room = rooms.data.filter(hasAttendanceScreen).find((r) => r.id === roomId);
   if (!room) return success(null);
+  const hall = room.kind === "general";
 
   const week = rotation.data.currentWeek;
   const roomsById = new Map(rooms.data.map((r) => [r.id, r]));
@@ -108,8 +121,18 @@ export async function getWorkshopAttendance(
       rooms: roomsById,
       status: mark?.status ?? null,
     });
-    if (homeRoomId === roomId) {
-      listed.push({ id: p.id, firstName: p.firstName, lastName: p.lastName, groupName: p.groupName, mark, away });
+    if (hall || homeRoomId === roomId) {
+      const home = homeRoomId ? roomsById.get(homeRoomId) : undefined;
+      const workshop = home ? { id: home.id, name: home.name } : null;
+      listed.push({
+        id: p.id,
+        firstName: p.firstName,
+        lastName: p.lastName,
+        groupName: p.groupName,
+        workshop,
+        mark,
+        away,
+      });
     } else if (location.roomId === roomId && mark?.status !== "absent" && location.movedAt) {
       visitors.push({
         id: p.id,
@@ -125,7 +148,7 @@ export async function getWorkshopAttendance(
 
   return success({
     asOf: new Date().toISOString(),
-    room: { id: room.id, name: room.name },
+    room: { id: room.id, name: room.name, kind: room.kind },
     week,
     weekStale: isWeekStale(rotation.data),
     participants: listed.sort(byName),

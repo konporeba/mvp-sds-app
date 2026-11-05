@@ -1,5 +1,5 @@
 ---
-import { ChevronRight, RotateCcw, Shapes, Stethoscope } from "lucide-react";
+import { ChevronRight, Coffee, RotateCcw, Shapes, Stethoscope } from "lucide-react";
 import RoomForm from "@/components/admin/RoomForm";
 import AppShell from "@/components/AppShell.astro";
 import Flash from "@/components/Flash.astro";
@@ -30,18 +30,24 @@ const groups = [
     rooms: active.filter((r) => r.kind === "specialist"),
     Icon: Stethoscope,
   },
+  {
+    title: "Sale ogólne",
+    empty: "Brak sali ogólnej.",
+    rooms: active.filter((r) => r.kind === "general"),
+    Icon: Coffee,
+  },
 ];
 ---
 
 <Layout title="Pracownie">
-  <AppShell title="Pracownie" subtitle="Pracownie i pokoje specjalistów">
+  <AppShell title="Pracownie" subtitle="Pracownie, pokoje specjalistów i sale ogólne">
     <div class="flex flex-col gap-4">
       <Flash notice={flash.notice} error={pageError} />
       <Notice error={loadError} />
 
       <section class="glass rounded-3xl p-5" aria-labelledby="add-room" data-tour="rooms-add">
         <h2 id="add-room" class="mb-4 text-base font-bold">
-          Dodaj pracownię lub specjalistę
+          Dodaj pracownię, specjalistę lub salę ogólną
         </h2>
         <RoomForm
           client:load

@@ -11,19 +11,21 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 // Mirrors the public.room_kind enum.
-export type RoomKind = "workshop" | "specialist";
+export type RoomKind = "workshop" | "specialist" | "general";
 
-export const ROOM_KINDS = ["workshop", "specialist"] as const satisfies readonly RoomKind[];
+export const ROOM_KINDS = ["workshop", "specialist", "general"] as const satisfies readonly RoomKind[];
 
 export const ROOM_KIND_LABELS: Record<RoomKind, string> = {
   workshop: "Pracownia",
   specialist: "Specjalista",
+  general: "Sala ogólna",
 };
 
 /** A room in a sentence ("Dodano pracownię „X”", "Edycja pokoju specjalisty"): what it is for its kind. */
 export const ROOM_NOUNS: Record<RoomKind, { nominative: string; accusative: string; genitive: string }> = {
   workshop: { nominative: "Pracownia", accusative: "pracownię", genitive: "pracowni" },
   specialist: { nominative: "Pokój specjalisty", accusative: "pokój specjalisty", genitive: "pokoju specjalisty" },
+  general: { nominative: "Sala ogólna", accusative: "salę ogólną", genitive: "sali ogólnej" },
 };
 
 export interface Room {
@@ -156,6 +158,9 @@ export interface AttendanceMark {
   markedAt: string;
 }
 
+/** The rooms with an attendance screen. */
+export type AttendanceRoomKind = Exclude<RoomKind, "specialist">;
+
 /** An active room as the move picker lists it. */
 export interface PickerRoom {
   id: string;
@@ -176,6 +181,8 @@ export interface WorkshopParticipant {
   firstName: string;
   lastName: string;
   groupName: string | null;
+  /** Their own workshop this rotation week, where the mark is stored; null when the plan has none. */
+  workshop: { id: string; name: string } | null;
   mark: AttendanceMark | null;
   away: AwayInfo | null;
 }
@@ -189,11 +196,15 @@ export interface WorkshopVisitor {
   movedAt: string;
 }
 
-/** One workshop's attendance screen: who belongs there this rotation week, with today's marks. */
+/**
+ * One room's attendance screen with today's marks: for a workshop, who belongs there this rotation
+ * week; for a general hall, every active participant.
+ */
 export interface WorkshopAttendance {
   /** When the server read it (ISO): tells an older copy kept by the service worker from fresh data. */
   asOf: string;
-  room: { id: string; name: string };
+  /** `kind` may be missing from a copy cached before halls existed: treat that as a workshop. */
+  room: { id: string; name: string; kind?: AttendanceRoomKind };
   week: number | null;
   weekStale: boolean;
   participants: WorkshopParticipant[];

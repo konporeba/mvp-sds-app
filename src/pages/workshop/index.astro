@@ -1,10 +1,10 @@
 ---
-import { CircleAlert, ChevronRight, Shapes } from "lucide-react";
+import { CircleAlert, ChevronRight, Coffee, Shapes } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { getOwnWorkshop } from "@/lib/services/accounts";
-import { listWorkshops } from "@/lib/services/attendance";
+import { listAttendanceRooms } from "@/lib/services/attendance";
 import { createClient } from "@/lib/supabase";
 import type { Room } from "@/types";
 
@@ -30,7 +30,7 @@ if (supabase && user) {
     }
   }
   if (!loadError && Astro.response.status !== 302) {
-    const result = await listWorkshops(supabase);
+    const result = await listAttendanceRooms(supabase);
     if (result.ok) {
       workshops = result.data;
     } else {
@@ -67,7 +67,11 @@ if (supabase && user) {
                   class="hover:bg-nav-active focus-visible:ring-ring flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <span class="bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm">
-                    <Shapes className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                    {w.kind === "general" ? (
+                      <Coffee className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <Shapes className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                    )}
                   </span>
                   <span class="flex-1 text-[14.5px] font-semibold">{w.name}</span>
                   <ChevronRight className="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" />
