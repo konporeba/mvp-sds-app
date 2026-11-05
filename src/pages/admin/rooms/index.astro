@@ -31,8 +31,8 @@ const groups = [
     Icon: Stethoscope,
   },
   {
-    title: "Sale ogólne",
-    empty: "Brak sali ogólnej.",
+    title: "Zajęcia wspólne",
+    empty: "Brak zajęć wspólnych.",
     rooms: active.filter((r) => r.kind === "general"),
     Icon: Coffee,
   },
@@ -40,14 +40,14 @@ const groups = [
 ---
 
 <Layout title="Pracownie">
-  <AppShell title="Pracownie" subtitle="Pracownie, pokoje specjalistów i sale ogólne">
+  <AppShell title="Pracownie" subtitle="Pracownie, pokoje specjalistów i zajęcia wspólne">
     <div class="flex flex-col gap-4">
       <Flash notice={flash.notice} error={pageError} />
       <Notice error={loadError} />
 
       <section class="glass rounded-3xl p-5" aria-labelledby="add-room" data-tour="rooms-add">
         <h2 id="add-room" class="mb-4 text-base font-bold">
-          Dodaj pracownię, specjalistę lub salę ogólną
+          Dodaj pracownię, specjalistę lub zajęcia wspólne
         </h2>
         <RoomForm
           client:load

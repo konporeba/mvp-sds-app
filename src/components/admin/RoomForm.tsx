@@ -11,7 +11,7 @@ import { ROOM_KIND_LABELS, ROOM_KINDS, type RoomKind } from "@/types";
 const KIND_HINTS: Record<RoomKind, string> = {
   workshop: "Zajęcia grupowe, np. plastyczna",
   specialist: "Np. psycholog, fizjoterapeuta",
-  general: "Wspólna sala, np. śniadanie; obecność wszystkich",
+  general: "Np. sala ogólna, śniadanie; obecność wszystkich",
 };
 
 const KIND_ICONS: Record<RoomKind, typeof Shapes> = { workshop: Shapes, specialist: Stethoscope, general: Coffee };
