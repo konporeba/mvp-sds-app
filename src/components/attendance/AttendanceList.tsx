@@ -228,7 +228,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <span className="text-[11px] font-semibold tracking-[0.08em] uppercase opacity-75">
-              {hall ? "Obecni na sali" : "Obecni w pracowni"}
+              {hall ? "Obecni na zajęciach" : "Obecni w pracowni"}
             </span>
             {switcher}
           </div>

@@ -18,14 +18,14 @@ export const ROOM_KINDS = ["workshop", "specialist", "general"] as const satisfi
 export const ROOM_KIND_LABELS: Record<RoomKind, string> = {
   workshop: "Pracownia",
   specialist: "Specjalista",
-  general: "Sala ogólna",
+  general: "Zajęcia wspólne",
 };
 
 /** A room in a sentence ("Dodano pracownię „X”", "Edycja pokoju specjalisty"): what it is for its kind. */
 export const ROOM_NOUNS: Record<RoomKind, { nominative: string; accusative: string; genitive: string }> = {
   workshop: { nominative: "Pracownia", accusative: "pracownię", genitive: "pracowni" },
   specialist: { nominative: "Pokój specjalisty", accusative: "pokój specjalisty", genitive: "pokoju specjalisty" },
-  general: { nominative: "Sala ogólna", accusative: "salę ogólną", genitive: "sali ogólnej" },
+  general: { nominative: "Zajęcia wspólne", accusative: "zajęcia wspólne", genitive: "zajęć wspólnych" },
 };
 
 export interface Room {
