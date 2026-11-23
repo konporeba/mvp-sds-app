@@ -1,11 +1,18 @@
 import { CircleAlert, Clock, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { useDelayedFlag } from "@/components/hooks/useDelayedFlag";
 import type { QueueItem } from "@/lib/offline-queue";
 import { plural } from "@/lib/plural";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 const time = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Every tap goes through the queue, and a tap with a connection is sent in a moment: the "waiting"
+ * notices show only when something has been waiting this long, so they do not flash on every tap.
+ */
+export const QUEUE_NOTICE_DELAY_MS = 3000;
 
 const noteClass = "flex items-start gap-2 rounded-md border border-current/20 px-3.5 py-3 text-sm font-medium";
 
@@ -31,10 +38,11 @@ export default function QueueStatus({ pending, sending, durable, foreign, reject
     before.current = pending;
     if (wasWaiting && pending === 0) showToast({ tone: "success", text: "Wszystko zapisane." });
   }, [pending]);
+  const waitingLong = useDelayedFlag(pending > 0, QUEUE_NOTICE_DELAY_MS);
 
   return (
     <>
-      {pending > 0 && (
+      {waitingLong && (
         <p role="status" className={cn(noteClass, "bg-warning-soft text-warning")}>
           <Clock className="mt-px size-4 shrink-0" aria-hidden="true" />
           <span>

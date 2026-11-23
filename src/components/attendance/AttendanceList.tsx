@@ -2,7 +2,8 @@ import { Check, CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import AbsenceMenu, { ABSENCE_STYLES, AbsenceIcon, absenceText } from "@/components/attendance/AbsenceMenu";
 import MoveActions from "@/components/attendance/MoveActions";
-import QueueStatus, { QueuedBadge } from "@/components/attendance/QueueStatus";
+import QueueStatus, { QUEUE_NOTICE_DELAY_MS, QueuedBadge } from "@/components/attendance/QueueStatus";
+import { useDelayedFlag } from "@/components/hooks/useDelayedFlag";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
 import { useWriteQueue } from "@/components/hooks/useWriteQueue";
 import { attendanceForToday, isOlder } from "@/lib/live-snapshot";
@@ -140,6 +141,8 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
 
   const queue = useWriteQueue({ userId, onFlushed: () => void refresh() });
   const queued = queue.pending.map((item) => item.payload.participantId);
+  // The rows' "czeka na wysłanie" shows only when a tap has been waiting a while (see QueueStatus).
+  const showQueued = useDelayedFlag(queued.length > 0, QUEUE_NOTICE_DELAY_MS);
   useEffect(() => {
     queuedRef.current = queued;
   });
@@ -355,7 +358,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                       <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
                     )}
                     <span className="truncate">{sub.text}</span>
-                    {queued.includes(p.id) && <QueuedBadge />}
+                    {showQueued && queued.includes(p.id) && <QueuedBadge />}
                   </span>
                 </span>
                 <MoveActions
@@ -416,7 +419,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                   </span>
                   <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
                     W tej pracowni od {time.format(new Date(v.movedAt))}
-                    {queued.includes(v.id) && <QueuedBadge />}
+                    {showQueued && queued.includes(v.id) && <QueuedBadge />}
                   </span>
                 </span>
                 <MoveActions

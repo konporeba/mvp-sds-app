@@ -2,7 +2,8 @@ import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AbsenceIcon, absenceText } from "@/components/attendance/AbsenceMenu";
 import MoveActions from "@/components/attendance/MoveActions";
-import QueueStatus, { QueuedBadge } from "@/components/attendance/QueueStatus";
+import QueueStatus, { QUEUE_NOTICE_DELAY_MS, QueuedBadge } from "@/components/attendance/QueueStatus";
+import { useDelayedFlag } from "@/components/hooks/useDelayedFlag";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
 import { useWriteQueue } from "@/components/hooks/useWriteQueue";
 import { isOlder, locationsForToday } from "@/lib/live-snapshot";
@@ -93,6 +94,8 @@ export default function LocationList({ initial, userId, realtime = null }: Props
 
   const queue = useWriteQueue({ userId, onFlushed: () => void refresh() });
   const queued = queue.pending.map((item) => item.payload.participantId);
+  // The rows' "czeka na wysłanie" shows only when a tap has been waiting a while (see QueueStatus).
+  const showQueued = useDelayedFlag(queued.length > 0, QUEUE_NOTICE_DELAY_MS);
   useEffect(() => {
     queuedRef.current = queued;
   });
@@ -234,7 +237,7 @@ export default function LocationList({ initial, userId, realtime = null }: Props
                     </span>
                     <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
                       {p.groupName ? `Grupa ${p.groupName}` : "Bez grupy"}
-                      {queued.includes(p.id) && <QueuedBadge />}
+                      {showQueued && queued.includes(p.id) && <QueuedBadge />}
                     </span>
                     {/* Phones: where the participant is goes under the name, which keeps the row's width. */}
                     <span className="flex flex-wrap items-center gap-x-1 text-[13px] font-semibold sm:hidden">
