@@ -22,7 +22,9 @@ export const eventSchema = z
       .max(120, "Tytuł może mieć najwyżej 120 znaków"),
     date: z
       .string({ error: "Podaj datę wydarzenia" })
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Podaj datę wydarzenia")
+      .min(1, "Podaj datę wydarzenia")
+      // A date typed by hand that is not one reaches here as the typed text.
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Podaj poprawną datę")
       .refine((value) => !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value), {
         error: "Podaj poprawną datę",
       }),

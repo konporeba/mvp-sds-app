@@ -2,14 +2,16 @@ import * as React from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { addDays, addMonths, dayHeading, monthHeading, monthWeeks } from "@/lib/calendar";
-import { formatDate } from "@/lib/dates";
+import { autoDotDateInput, formatDate, parseDateInput } from "@/lib/dates";
 import { facilityToday } from "@/lib/rotation";
 import { cn } from "@/lib/utils";
 
 // A date field in the app's style, in place of the browser's date input (small, styled by the
-// browser, and in Safari it shows today's date in an empty field). Dates are "YYYY-MM-DD"; the
-// value is posted through a hidden input. The calendar opens on the chosen month (else today's),
-// and the month title switches to a month-and-year view for dates far away.
+// browser, and in Safari it shows today's date in an empty field). The date is typed as
+// "dd.mm.rrrr" (a date years away is quicker typed than clicked to), or picked from the calendar
+// behind the icon on the right, which opens on the chosen month (else today's); its month title
+// switches to a month-and-year view. Dates are "YYYY-MM-DD" and posted through a hidden input. Text
+// that is not a date is passed on as typed, so the form's check rejects it instead of dropping it.
 
 const WEEKDAYS = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
 const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
@@ -37,43 +39,111 @@ export function DatePicker({
   value,
   onChange,
   invalid,
-  placeholder = "Wybierz datę",
+  placeholder = "dd.mm.rrrr",
   clearable = false,
   ...aria
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
+  const [text, setText] = React.useState(() => display(value));
+  const input = React.useRef<HTMLInputElement>(null);
+  // The value this field last sent up: any other value was set from outside and is shown anew.
+  const sent = React.useRef(value);
+  // Set by the press that focuses the field, so its mouseup does not undo the select-all.
+  const keepSelection = React.useRef(false);
+  const date = parseDateInput(value);
 
-  function pick(date: string) {
-    onChange(date);
+  React.useEffect(() => {
+    if (value === sent.current) return;
+    sent.current = value;
+    setText(display(value));
+  }, [value]);
+
+  function send(typed: string) {
+    const trimmed = typed.trim();
+    const next = trimmed === "" ? "" : (parseDateInput(trimmed) ?? trimmed);
+    sent.current = next;
+    onChange(next);
+  }
+
+  function pick(picked: string) {
+    setText(display(picked));
+    send(picked);
     setOpen(false);
   }
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
-      <PopoverPrimitive.Trigger asChild>
-        <button
-          type="button"
-          id={id}
-          aria-invalid={invalid ? true : undefined}
-          aria-haspopup="dialog"
-          {...aria}
+      <PopoverPrimitive.Anchor asChild>
+        <div
+          // A press on the field around the text (the weekday, the padding) still lands in the text.
+          onMouseDown={(event) => {
+            const target = event.target as HTMLElement;
+            if (target.closest("button")) return;
+            if (target === input.current) {
+              keepSelection.current = document.activeElement !== input.current;
+              return;
+            }
+            event.preventDefault();
+            input.current?.focus();
+          }}
           className={cn(
-            "bg-input-bg flex h-[46px] w-full items-center gap-2.5 rounded-md border px-3.5 text-left text-[15px] transition-colors focus:ring-2 focus:outline-none",
-            invalid ? "border-danger focus:ring-danger/40" : "border-input focus:ring-ring/40",
+            "bg-input-bg flex h-[46px] w-full cursor-text items-center rounded-md border text-[15px] transition-colors focus-within:ring-2",
+            invalid ? "border-danger focus-within:ring-danger/40" : "border-input focus-within:ring-ring/40",
             open && !invalid && "border-primary ring-ring/40 ring-2",
           )}
         >
-          <CalendarDays className="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" />
-          {value ? (
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className="text-foreground tabular-nums">{formatDate(value)}</span>
-              <span className="text-muted-foreground truncate text-[13px]">{dayHeading(value).split(",")[0]}</span>
-            </span>
-          ) : (
-            <span className="text-muted-foreground/70">{placeholder}</span>
-          )}
-        </button>
-      </PopoverPrimitive.Trigger>
+          <input
+            ref={input}
+            id={id}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={placeholder}
+            value={text}
+            aria-invalid={invalid ? true : undefined}
+            {...aria}
+            onChange={(event) => {
+              const next = autoDotDateInput(text, event.target.value);
+              setText(next);
+              send(next);
+            }}
+            // Entering the field selects the date, so typing replaces it; a second press places the cursor.
+            onFocus={(event) => {
+              event.currentTarget.select();
+            }}
+            onMouseUp={(event) => {
+              if (keepSelection.current) event.preventDefault();
+              keepSelection.current = false;
+            }}
+            onBlur={() => {
+              // "1.3.29" reads back as "01.03.2029", so a typo in the year shows.
+              const typed = parseDateInput(text);
+              if (typed) setText(formatDate(typed));
+            }}
+            onKeyDown={(event) => {
+              if (event.altKey && event.key === "ArrowDown") {
+                event.preventDefault();
+                setOpen(true);
+              }
+            }}
+            className="text-foreground placeholder:text-muted-foreground/70 h-full w-[12ch] min-w-0 shrink-0 bg-transparent pl-3.5 tabular-nums outline-none"
+          />
+          <span className="text-muted-foreground min-w-0 flex-1 truncate px-2 text-[13px]" aria-hidden="true">
+            {date && dayHeading(date).split(",")[0]}
+          </span>
+          <PopoverPrimitive.Trigger asChild>
+            <button
+              type="button"
+              aria-label="Wybierz datę z kalendarza"
+              aria-haspopup="dialog"
+              className={cn(navButton, "mr-1 size-10 shrink-0 rounded-md", open && "bg-muted text-foreground")}
+            >
+              <CalendarDays className="size-[18px]" aria-hidden="true" />
+            </button>
+          </PopoverPrimitive.Trigger>
+        </div>
+      </PopoverPrimitive.Anchor>
       {name && <input type="hidden" name={name} value={value} />}
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
@@ -87,7 +157,7 @@ export function DatePicker({
           }}
           className="bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 z-50 w-[328px] max-w-[calc(100vw-24px)] rounded-2xl border p-3 shadow-[0_24px_48px_-20px_rgba(28,42,35,0.5)] focus:outline-none"
         >
-          <Calendar value={value} onPick={pick} />
+          <Calendar value={date ?? ""} onPick={pick} />
           <div className="border-border mt-2 flex items-center justify-between border-t pt-2">
             {clearable && value ? (
               <button
@@ -301,6 +371,12 @@ function Calendar({ value, onPick }: { value: string; onPick: (date: string) => 
       </div>
     </div>
   );
+}
+
+/** A value as the field shows it: a date the Polish way, anything else (a rejected entry) as typed. */
+function display(value: string) {
+  const date = parseDateInput(value);
+  return date && /^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(date) : value;
 }
 
 /** The same day of the month `months` away, kept inside that month (31 Jan + 1 → 28/29 Feb). */
