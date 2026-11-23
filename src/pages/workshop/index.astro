@@ -1,5 +1,5 @@
 ---
-import { CircleAlert, ChevronRight, Coffee, Shapes } from "lucide-react";
+import { CircleAlert, ChevronRight, Coffee, MapPin, Shapes } from "lucide-react";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
@@ -69,6 +69,8 @@ if (supabase && user) {
                   <span class="bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm">
                     {w.kind === "general" ? (
                       <Coffee className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                    ) : w.kind === "outside" ? (
+                      <MapPin className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
                     ) : (
                       <Shapes className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
                     )}

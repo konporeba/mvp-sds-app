@@ -1,4 +1,4 @@
-import type { AttendanceStatus } from "@/types";
+import type { AbsenceReason, AttendanceStatus } from "@/types";
 
 // The on-device queue for attendance marks and moves (S-06). Every tap is stored here first
 // and sent to the server in tap order, one at a time, whenever there is a connection; an item
@@ -7,7 +7,14 @@ import type { AttendanceStatus } from "@/types";
 // network: it takes a store and a `send` function, so it is tested without a browser.
 
 export type QueuePayload =
-  | { kind: "mark"; participantId: string; roomId: string; status: AttendanceStatus | null }
+  // `absenceReason` is missing from marks queued before absence types existed.
+  | {
+      kind: "mark";
+      participantId: string;
+      roomId: string;
+      status: AttendanceStatus | null;
+      absenceReason?: AbsenceReason | null;
+    }
   | { kind: "move"; participantId: string; roomId: string | null };
 
 export interface QueueItem {
@@ -242,7 +249,13 @@ export async function sendQueued(item: QueueItem, doFetch: typeof fetch = fetch)
   const { payload } = item;
   const isMark = payload.kind === "mark";
   const body = isMark
-    ? { participantId: payload.participantId, roomId: payload.roomId, status: payload.status, tappedAt: item.tappedAt }
+    ? {
+        participantId: payload.participantId,
+        roomId: payload.roomId,
+        status: payload.status,
+        absenceReason: payload.absenceReason ?? null,
+        tappedAt: item.tappedAt,
+      }
     : {
         participantId: payload.participantId,
         roomId: payload.roomId,

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Check, Coffee, DoorOpen, Shapes, Stethoscope } from "lucide-react";
+import { Check, Coffee, DoorOpen, MapPin, Shapes, Stethoscope } from "lucide-react";
 import { FormField } from "@/components/forms/FormField";
 import { ServerError } from "@/components/forms/ServerError";
 import { SubmitButton } from "@/components/forms/SubmitButton";
@@ -12,9 +12,15 @@ const KIND_HINTS: Record<RoomKind, string> = {
   workshop: "Zajęcia grupowe, np. plastyczna",
   specialist: "Np. psycholog, fizjoterapeuta",
   general: "Np. sala ogólna, śniadanie; obecność wszystkich",
+  outside: "Np. basen, wycieczka; obecność tych, którzy wyszli",
 };
 
-const KIND_ICONS: Record<RoomKind, typeof Shapes> = { workshop: Shapes, specialist: Stethoscope, general: Coffee };
+const KIND_ICONS: Record<RoomKind, typeof Shapes> = {
+  workshop: Shapes,
+  specialist: Stethoscope,
+  general: Coffee,
+  outside: MapPin,
+};
 
 interface Props {
   action: string;
@@ -82,7 +88,7 @@ export default function RoomForm({
 
       <fieldset className="flex flex-col gap-1.5" aria-describedby={errors.kind ? "kind-error" : undefined}>
         <legend className="text-label mb-1.5 text-[13px] font-semibold">Rodzaj</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid gap-2 sm:grid-cols-2">
           {ROOM_KINDS.map((value) => {
             const Icon = KIND_ICONS[value];
             const checked = kind === value;

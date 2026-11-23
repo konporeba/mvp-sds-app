@@ -211,7 +211,22 @@ describe("sendQueued", () => {
       participantId: "p1",
       roomId: "r1",
       status: "present",
+      absenceReason: null,
       tappedAt: "2026-10-25T08:00:00.000Z",
+    });
+  });
+
+  it("posts an absence with its type", async () => {
+    const doFetch = reply(200, { mark: null });
+    const absent: NewQueueItem = {
+      name: "Jan Kowalski",
+      summary: "Nieobecny · Chorobowe",
+      payload: { kind: "mark", participantId: "p1", roomId: "r1", status: "absent", absenceReason: "sick" },
+    };
+    await sendQueued(item(absent), doFetch);
+    expect(JSON.parse(doFetch.mock.calls[0][1]?.body as string)).toMatchObject({
+      status: "absent",
+      absenceReason: "sick",
     });
   });
 

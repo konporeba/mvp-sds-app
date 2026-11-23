@@ -8,7 +8,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Who is being moved, for the title. */
   name: string;
-  /** Active rooms, specialists first. */
+  /** Active rooms; shown grouped by kind (halls are not listed: nobody is moved to one). */
   rooms: PickerRoom[];
   /** The room the participant is in now, marked in the list. */
   currentRoomId: string | null;
@@ -17,6 +17,7 @@ interface Props {
 
 const GROUPS = [
   { kind: "specialist", label: "Specjaliści" },
+  { kind: "outside", label: "Zajęcia poza ŚDS" },
   { kind: "workshop", label: "Pracownie" },
 ] as const;
 

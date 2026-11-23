@@ -324,7 +324,7 @@ const facility = [
           of: "",
           tone: counts.unmarked > 0 && !closedToday ? "warn" : "plain",
         },
-        { label: "U specjalisty lub w innym pokoju", value: `${counts.away}`, of: "", tone: "plain" },
+        { label: "Poza swoją pracownią", value: `${counts.away}`, of: "", tone: "plain" },
       ].map(({ label, value, of, tone }) => (
         <a
           href="/participants"

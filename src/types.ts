@@ -11,14 +11,15 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 // Mirrors the public.room_kind enum.
-export type RoomKind = "workshop" | "specialist" | "general";
+export type RoomKind = "workshop" | "specialist" | "general" | "outside";
 
-export const ROOM_KINDS = ["workshop", "specialist", "general"] as const satisfies readonly RoomKind[];
+export const ROOM_KINDS = ["workshop", "specialist", "general", "outside"] as const satisfies readonly RoomKind[];
 
 export const ROOM_KIND_LABELS: Record<RoomKind, string> = {
   workshop: "Pracownia",
   specialist: "Specjalista",
   general: "Zajęcia wspólne",
+  outside: "Zajęcia poza ŚDS",
 };
 
 /** A room in a sentence ("Dodano pracownię „X”", "Edycja pokoju specjalisty"): what it is for its kind. */
@@ -26,6 +27,7 @@ export const ROOM_NOUNS: Record<RoomKind, { nominative: string; accusative: stri
   workshop: { nominative: "Pracownia", accusative: "pracownię", genitive: "pracowni" },
   specialist: { nominative: "Pokój specjalisty", accusative: "pokój specjalisty", genitive: "pokoju specjalisty" },
   general: { nominative: "Zajęcia wspólne", accusative: "zajęcia wspólne", genitive: "zajęć wspólnych" },
+  outside: { nominative: "Zajęcia poza ŚDS", accusative: "zajęcia poza ŚDS", genitive: "zajęć poza ŚDS" },
 };
 
 export interface Room {
@@ -152,10 +154,27 @@ export type AttendanceStatus = "present" | "absent";
 
 export const ATTENDANCE_STATUSES = ["present", "absent"] as const satisfies readonly AttendanceStatus[];
 
+// Mirrors the public.absence_reason enum: the type of an absent mark.
+export type AbsenceReason = "sick" | "excused" | "other";
+
+/** In the order the picker offers them. */
+export const ABSENCE_REASONS = ["sick", "excused", "other"] as const satisfies readonly AbsenceReason[];
+
+export const ABSENCE_REASON_LABELS: Record<AbsenceReason, string> = {
+  sick: "Chorobowe",
+  excused: "Usprawiedliwione",
+  other: "Inne",
+};
+
 /** Today's mark for a participant; `markedAt` is an ISO timestamp. No mark means "not checked yet". */
 export interface AttendanceMark {
   status: AttendanceStatus;
   markedAt: string;
+  /**
+   * The type of an absence; null for a present mark and for an absence recorded without one
+   * (before types existed). Missing from a copy cached before then: treat that as null.
+   */
+  absenceReason?: AbsenceReason | null;
 }
 
 /** The rooms with an attendance screen. */
@@ -234,6 +253,8 @@ export interface LocationEntry {
   lastName: string;
   groupName: string | null;
   status: AttendanceStatus | null;
+  /** The type of today's absence, as on AttendanceMark. */
+  absenceReason?: AbsenceReason | null;
   location: ParticipantLocation;
   /** Their own workshop this week (where "Wrócił" puts them back); null when the plan gives none. */
   home: PickerRoom | null;
@@ -261,7 +282,10 @@ export interface MonthlyTotal {
   firstName: string;
   lastName: string;
   presentDays: number;
+  /** Every absent day, with or without a type. */
   absentDays: number;
+  /** Absent days by type; days recorded without a type are only in `absentDays`. */
+  absentByReason: Record<AbsenceReason, number>;
 }
 
 /** A group's participants in the monthly report; `groupName` is null for those without a group. */

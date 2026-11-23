@@ -50,6 +50,20 @@ describe("getMonthlyTotals", () => {
     expect(result.data[2].participants[0]).toMatchObject({ presentDays: 3, absentDays: 1 });
   });
 
+  it("carries the absent days by type", async () => {
+    const { supabase } = fakeSupabase([
+      { ...row("1", "Jan", "Kowalski", "I A", 10, 4), sick_days: 2, excused_days: 1, other_days: 0 },
+    ]);
+    const result = await getMonthlyTotals(supabase, "2026-10");
+    expect(result.ok && result.data[0].participants[0].absentByReason).toEqual({ sick: 2, excused: 1, other: 0 });
+  });
+
+  it("reads missing type counts as zero", async () => {
+    const { supabase } = fakeSupabase([row("1", "Jan", "Kowalski", "I A", 10, 4)]);
+    const result = await getMonthlyTotals(supabase, "2026-10");
+    expect(result.ok && result.data[0].participants[0].absentByReason).toEqual({ sick: 0, excused: 0, other: 0 });
+  });
+
   it("returns an empty list when nobody is listed", async () => {
     const { supabase } = fakeSupabase([]);
     expect(await getMonthlyTotals(supabase, "2026-10")).toEqual({ ok: true, data: [] });
