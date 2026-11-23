@@ -1,5 +1,6 @@
 import { CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AbsenceIcon, absenceText } from "@/components/attendance/AbsenceMenu";
 import MoveActions from "@/components/attendance/MoveActions";
 import QueueStatus, { QueuedBadge } from "@/components/attendance/QueueStatus";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
@@ -28,10 +29,10 @@ function initials(p: LocationEntry) {
 }
 
 function whereText(p: LocationEntry) {
-  if (p.status === "absent") return { text: "Nieobecny dziś", detail: null };
+  if (p.status === "absent") return { text: absenceText(p.absenceReason), detail: null };
   if (!p.location.roomName) return { text: "—", detail: null };
   return {
-    text: `Teraz: ${p.location.roomName}`,
+    text: p.location.roomKind === "outside" ? `Poza ŚDS: ${p.location.roomName}` : `Teraz: ${p.location.roomName}`,
     detail:
       p.location.moved && p.location.movedAt ? `przeniesiony o ${time.format(new Date(p.location.movedAt))}` : null,
   };
@@ -236,13 +237,17 @@ export default function LocationList({ initial, userId, realtime = null }: Props
                       {queued.includes(p.id) && <QueuedBadge />}
                     </span>
                     {/* Phones: where the participant is goes under the name, which keeps the row's width. */}
-                    <span className="text-[13px] font-semibold sm:hidden">
+                    <span className="flex flex-wrap items-center gap-x-1 text-[13px] font-semibold sm:hidden">
+                      {p.status === "absent" && <AbsenceIcon reason={p.absenceReason} />}
                       {where.text}
                       {where.detail && <span className="text-muted-foreground font-normal"> · {where.detail}</span>}
                     </span>
                   </span>
                   <span className="hidden max-w-[45%] shrink-0 flex-col items-end text-right sm:flex">
-                    <span className="text-sm font-semibold">{where.text}</span>
+                    <span className="flex items-center gap-1 text-sm font-semibold">
+                      {p.status === "absent" && <AbsenceIcon reason={p.absenceReason} />}
+                      {where.text}
+                    </span>
                     {where.detail && <span className="text-muted-foreground text-[11px]">{where.detail}</span>}
                   </span>
                 </a>

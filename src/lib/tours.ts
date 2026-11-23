@@ -135,7 +135,7 @@ export const TOURS: Record<Exclude<TourKey, "welcome">, TourStep[]> = {
     {
       target: "pulpit-stats",
       title: "Dziś w liczbach",
-      text: "Ilu uczestników jest dziś obecnych, nieobecnych, czeka na sprawdzenie i jest u specjalisty. Liczby zmieniają się na bieżąco.",
+      text: "Ilu uczestników jest dziś obecnych, nieobecnych, czeka na sprawdzenie i jest poza swoją pracownią (u specjalisty, w innej sali, poza ŚDS). Liczby zmieniają się na bieżąco.",
     },
     {
       target: "pulpit-attention",
@@ -162,7 +162,7 @@ export const TOURS: Record<Exclude<TourKey, "welcome">, TourStep[]> = {
     {
       target: "workshop-summary",
       title: "Pracownia dziś",
-      text: "Licznik pokazuje, ilu uczestników jest obecnych. Pod nim: nieobecni, u specjalisty i do sprawdzenia.",
+      text: "Licznik pokazuje, ilu uczestników jest obecnych. Pod nim: nieobecni, przeniesieni i do sprawdzenia.",
     },
     {
       target: "workshop-switcher",
@@ -177,12 +177,12 @@ export const TOURS: Record<Exclude<TourKey, "welcome">, TourStep[]> = {
     {
       target: "attendance-toggles",
       title: "Obecny czy nieobecny",
-      text: "<strong>✓</strong> — obecny, <strong>✕</strong> — nieobecny. Stuknij jeszcze raz, żeby cofnąć. Bez internetu zaznaczenia czekają na urządzeniu i wysyłają się same, gdy połączenie wróci.",
+      text: "<strong>✓</strong> — obecny (stuknij jeszcze raz, żeby cofnąć). <strong>✕</strong> — nieobecny: wybierz rodzaj nieobecności (chorobowe, usprawiedliwione, inne); tam też zmienisz rodzaj albo usuniesz nieobecność. Bez internetu zaznaczenia czekają na urządzeniu i wysyłają się same, gdy połączenie wróci.",
     },
     {
       target: "move",
-      title: "Do specjalisty lub innej pracowni",
-      text: "<strong>Przenieś</strong> wysyła uczestnika do specjalisty albo innej pracowni. Gdy wróci, stuknij <strong>Wrócił</strong>. Obecność zostaje zapisana w jego pracowni.",
+      title: "Do specjalisty, innej pracowni lub poza ŚDS",
+      text: "<strong>Przenieś</strong> wysyła uczestnika do specjalisty, innej pracowni albo na zajęcia poza ŚDS. Gdy wróci, stuknij <strong>Wrócił</strong>. Obecność zostaje zapisana w jego pracowni.",
     },
   ],
   workshops: [
@@ -266,7 +266,7 @@ export const TOURS: Record<Exclude<TourKey, "welcome">, TourStep[]> = {
     {
       target: "rooms-add",
       title: "Pracownie i specjaliści",
-      text: "Dodaj pracownię (trafi do planu zajęć) albo pokój specjalisty, np. psychologa, do którego uczestnicy idą na chwilę.",
+      text: "Dodaj pracownię (trafi do planu zajęć), pokój specjalisty, np. psychologa, do którego uczestnicy idą na chwilę, albo zajęcia poza ŚDS, np. basen: przeniesieni tam uczestnicy mają własną listę obecności.",
     },
     {
       target: "rooms-list",

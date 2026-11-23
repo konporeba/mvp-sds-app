@@ -6,7 +6,7 @@ import { listParticipants } from "@/lib/services/participants";
 import { failure, success, type ServiceResult } from "@/lib/services/result";
 import { getRotation } from "@/lib/services/rotation";
 import { listRooms } from "@/lib/services/rooms";
-import type { AttendanceStatus, LiveLocations, ParticipantMove, PickerRoom } from "@/types";
+import type { AbsenceReason, AttendanceStatus, LiveLocations, ParticipantMove, PickerRoom } from "@/types";
 
 // Where participants are today. Moves are an append-only log (participant_moves) written
 // only for today, as the signed-in user; every user reads it. The newest move overrides the
@@ -127,9 +127,12 @@ export async function getLocations(supabase: SupabaseClient): Promise<ServiceRes
     listTodaysMoves(supabase),
     supabase
       .from("attendance_marks")
-      .select("participant_id, status")
+      .select("participant_id, status, absence_reason")
       .eq("day", facilityToday())
-      .overrideTypes<{ participant_id: string; status: AttendanceStatus }[], { merge: false }>(),
+      .overrideTypes<
+        { participant_id: string; status: AttendanceStatus; absence_reason: AbsenceReason | null }[],
+        { merge: false }
+      >(),
   ]);
   if (!rooms.ok) return rooms;
   if (!rotation.ok) return rotation;
@@ -140,7 +143,7 @@ export async function getLocations(supabase: SupabaseClient): Promise<ServiceRes
   const week = rotation.data.currentWeek;
   const roomsById = new Map(rooms.data.map((room) => [room.id, room]));
   const newest = newestMoves(moves.data);
-  const statusByParticipant = new Map(marks.data.map((row) => [row.participant_id, row.status]));
+  const markByParticipant = new Map(marks.data.map((row) => [row.participant_id, row]));
 
   return success({
     asOf: new Date().toISOString(),
@@ -150,13 +153,15 @@ export async function getLocations(supabase: SupabaseClient): Promise<ServiceRes
     participants: participants.data.map((p) => {
       const homeRoomId =
         week !== null && p.groupId ? (workshopFor(rotation.data, p.groupId, week)?.roomId ?? null) : null;
-      const status = statusByParticipant.get(p.id) ?? null;
+      const mark = markByParticipant.get(p.id);
+      const status = mark?.status ?? null;
       return {
         id: p.id,
         firstName: p.firstName,
         lastName: p.lastName,
         groupName: p.groupName,
         status,
+        absenceReason: mark?.absence_reason ?? null,
         location: resolveLocation({ homeRoomId, move: newest.get(p.id), rooms: roomsById, status }).location,
         home: homeRoomId ? (roomsById.get(homeRoomId) ?? null) : null,
       };

@@ -1,5 +1,6 @@
 ---
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ABSENCE_STYLES } from "@/components/attendance/AbsenceMenu";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
@@ -8,6 +9,8 @@ import { formatDate } from "@/lib/dates";
 import { facilityToday } from "@/lib/rotation";
 import { getMonthlyTotals } from "@/lib/services/attendance-totals";
 import { createClient } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+import { ABSENCE_REASON_LABELS, ABSENCE_REASONS } from "@/types";
 
 const today = facilityToday();
 const month = parseMonth(Astro.url.searchParams.get("month"), today);
@@ -63,6 +66,23 @@ const navOff = "flex size-11 shrink-0 items-center justify-center rounded-sm bor
         )}
       </nav>
 
+      {!loadError && groups.length > 0 && (
+        <ul
+          class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs"
+          aria-label="Rodzaje nieobecności"
+        >
+          {ABSENCE_REASONS.map((reason) => {
+            const { icon: Icon, tone } = ABSENCE_STYLES[reason];
+            return (
+              <li class="flex items-center gap-1.5">
+                <Icon className={cn("size-3.5", tone)} aria-hidden="true" />
+                {ABSENCE_REASON_LABELS[reason]}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
       {!loadError && groups.length === 0 && (
         <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Brak uczestników do pokazania w tym miesiącu.</p>
       )}
@@ -79,7 +99,7 @@ const navOff = "flex size-11 shrink-0 items-center justify-center rounded-sm bor
                 <th scope="col" class="w-24 py-1 text-right font-semibold">
                   Obecny
                 </th>
-                <th scope="col" class="w-24 py-1 text-right font-semibold">
+                <th scope="col" class="w-28 py-1 text-right font-semibold">
                   Nieobecny
                 </th>
               </tr>
@@ -87,11 +107,30 @@ const navOff = "flex size-11 shrink-0 items-center justify-center rounded-sm bor
             <tbody>
               {group.participants.map((p) => (
                 <tr class="border-input border-t">
-                  <th scope="row" class="py-2 text-left font-normal">
+                  <th scope="row" class="py-2 text-left align-top font-normal">
                     {p.lastName} {p.firstName}
                   </th>
-                  <td class="py-2 text-right font-semibold tabular-nums">{p.presentDays}</td>
-                  <td class="text-muted-foreground py-2 text-right tabular-nums">{p.absentDays}</td>
+                  <td class="py-2 text-right align-top font-semibold tabular-nums">{p.presentDays}</td>
+                  <td class="text-muted-foreground py-2 text-right align-top tabular-nums">
+                    {p.absentDays}
+                    {ABSENCE_REASONS.some((reason) => p.absentByReason[reason] > 0) && (
+                      <span class="mt-1 flex flex-wrap justify-end gap-x-2 gap-y-0.5 text-[11px] font-semibold">
+                        {ABSENCE_REASONS.filter((reason) => p.absentByReason[reason] > 0).map((reason) => {
+                          const { icon: Icon, tone } = ABSENCE_STYLES[reason];
+                          return (
+                            <span
+                              class:list={cn("flex items-center gap-0.5", tone)}
+                              title={ABSENCE_REASON_LABELS[reason]}
+                            >
+                              <Icon className="size-3" aria-hidden="true" />
+                              <span class="sr-only">{ABSENCE_REASON_LABELS[reason]}:</span>
+                              {p.absentByReason[reason]}
+                            </span>
+                          );
+                        })}
+                      </span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

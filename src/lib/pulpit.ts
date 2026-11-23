@@ -11,7 +11,7 @@ export interface TodayCounts {
   absent: number;
   /** Have a workshop this week but no mark yet. */
   unmarked: number;
-  /** Present and moved out of their own workshop (a specialist or another room). */
+  /** Present and moved out of their own workshop (a specialist, another room or outside the facility). */
   away: number;
   /** No workshop this week (no group, or the group has no cell), so nobody can mark them. */
   withoutWorkshop: number;

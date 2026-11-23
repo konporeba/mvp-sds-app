@@ -17,6 +17,10 @@ interface TotalsRow {
   group_name: string | null;
   present_days: number;
   absent_days: number;
+  // Missing while the database still has the function from before absence types: read as 0.
+  sick_days?: number;
+  excused_days?: number;
+  other_days?: number;
 }
 
 const collator = new Intl.Collator("pl", { numeric: true });
@@ -40,6 +44,7 @@ export async function getMonthlyTotals(
       lastName: row.last_name,
       presentDays: row.present_days,
       absentDays: row.absent_days,
+      absentByReason: { sick: row.sick_days ?? 0, excused: row.excused_days ?? 0, other: row.other_days ?? 0 },
     };
     group.participants.push(total);
     groups.set(row.group_id, group);

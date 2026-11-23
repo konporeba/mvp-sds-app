@@ -1,5 +1,6 @@
-import { Check, CircleAlert, X } from "lucide-react";
+import { Check, CircleAlert } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import AbsenceMenu, { ABSENCE_STYLES, AbsenceIcon, absenceText } from "@/components/attendance/AbsenceMenu";
 import MoveActions from "@/components/attendance/MoveActions";
 import QueueStatus, { QueuedBadge } from "@/components/attendance/QueueStatus";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
@@ -9,6 +10,7 @@ import { plural } from "@/lib/plural";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type {
+  AbsenceReason,
   AttendanceMark,
   AttendanceStatus,
   AwayInfo,
@@ -45,22 +47,30 @@ function initials(p: { firstName: string; lastName: string }) {
 }
 
 function awayText(away: AwayInfo) {
-  return away.roomKind === "specialist" ? `u specjalisty · ${away.roomName}` : `w: ${away.roomName}`;
+  if (away.roomKind === "specialist") return `u specjalisty · ${away.roomName}`;
+  if (away.roomKind === "outside") return `poza ŚDS · ${away.roomName}`;
+  return `w: ${away.roomName}`;
 }
 
 function statusText(p: WorkshopParticipant) {
   const state = stateOf(p);
   if (state === "away" && p.away) return { text: awayText(p.away), tone: "text-muted-foreground" };
-  if (state === "absent") return { text: "Nieobecny dziś", tone: "text-muted-foreground" };
+  if (state === "absent") {
+    const reason = p.mark?.absenceReason;
+    return { text: absenceText(reason), tone: reason ? ABSENCE_STYLES[reason].tone : "text-muted-foreground" };
+  }
   if (state === "present" && p.mark)
     return { text: `Obecny · od ${time.format(new Date(p.mark.markedAt))}`, tone: "text-success" };
   return { text: "Do sprawdzenia", tone: "text-warning" };
 }
 
-/** In a hall, where everyone is listed together, the status also names the participant's own workshop. */
-function subtitle(p: WorkshopParticipant, hall: boolean) {
+/**
+ * In a hall or outside the facility, where people from every workshop are listed together, the
+ * status also names the participant's own workshop.
+ */
+function subtitle(p: WorkshopParticipant, mixed: boolean) {
   const sub = statusText(p);
-  if (!hall || p.away) return sub;
+  if (!mixed || p.away) return sub;
   if (!p.workshop) return { text: "Brak pracowni w tym tygodniu", tone: "text-muted-foreground" };
   return { ...sub, text: `${sub.text} · ${p.workshop.name}` };
 }
@@ -74,8 +84,11 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
   // The page may come from the service worker's cache, made on an earlier day.
   const [data, setData] = useState(() => attendanceForToday(initial));
   const hall = initial.room.kind === "general";
+  // Activities outside the facility: everyone moved here today; marks go to their own workshops.
+  const outside = initial.room.kind === "outside";
+  const mixed = hall || outside;
   /** Where a participant's mark is stored and where a move counts as being at home: their own workshop. */
-  const homeOf = (p: WorkshopParticipant) => (hall ? (p.workshop?.id ?? null) : initial.room.id);
+  const homeOf = (p: WorkshopParticipant) => (mixed ? (p.workshop?.id ?? null) : initial.room.id);
   const [pending, setPending] = useState<string[]>([]);
   const [expired, setExpired] = useState(false);
   // When the last write finished: a poll that started before it may carry the old state.
@@ -132,17 +145,23 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
   });
 
   // The one place a mark leaves the screen: it goes into the offline queue, which sends it.
-  async function send(participant: WorkshopParticipant, status: AttendanceStatus | null) {
+  // An absence always carries its type.
+  async function send(
+    participant: WorkshopParticipant,
+    status: AttendanceStatus | null,
+    absenceReason: AbsenceReason | null = null,
+  ) {
     const roomId = homeOf(participant);
     if (!roomId) return;
+    const reason = status === "absent" ? absenceReason : null;
     setPendingIds([...pendingRef.current, participant.id]);
     try {
       const item = await queue.enqueue({
         name: `${participant.firstName} ${participant.lastName}`,
-        summary: status === "present" ? "Obecny" : status === "absent" ? "Nieobecny" : "Oznaczenie usunięte",
-        payload: { kind: "mark", participantId: participant.id, roomId, status },
+        summary: status === "present" ? "Obecny" : status === "absent" ? absenceText(reason) : "Oznaczenie usunięte",
+        payload: { kind: "mark", participantId: participant.id, roomId, status, absenceReason: reason },
       });
-      setMark(participant.id, status ? { status, markedAt: item.tappedAt } : null);
+      setMark(participant.id, status ? { status, markedAt: item.tappedAt, absenceReason: reason } : null);
     } catch {
       showToast({ tone: "error", text: SAVE_ON_DEVICE_FAILED });
     } finally {
@@ -198,9 +217,11 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
 
   const emptyText = hall
     ? "Nie ma jeszcze żadnych uczestników."
-    : data.week === null
-      ? "Tydzień rotacji nie jest ustawiony — nie wiadomo, kto jest w tej pracowni."
-      : "W tym tygodniu w tej pracowni nie ma żadnej grupy.";
+    : outside
+      ? "Nikt nie jest dziś na tych zajęciach. Przenieś tu uczestników przyciskiem „Przenieś” w ich pracowni albo w zakładce Uczestnicy."
+      : data.week === null
+        ? "Tydzień rotacji nie jest ustawiony — nie wiadomo, kto jest w tej pracowni."
+        : "W tym tygodniu w tej pracowni nie ma żadnej grupy.";
 
   return (
     <div className="flex flex-col gap-4">
@@ -228,7 +249,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <span className="text-[11px] font-semibold tracking-[0.08em] uppercase opacity-75">
-              {hall ? "Obecni na zajęciach" : "Obecni w pracowni"}
+              {outside ? "Obecni poza ŚDS" : hall ? "Obecni na zajęciach" : "Obecni w pracowni"}
             </span>
             {switcher}
           </div>
@@ -236,7 +257,10 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
         <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3.5">
           {[
             { value: absent, label: plural(absent, "nieobecny", "nieobecni", "nieobecnych") },
-            { value: awayCount, label: "u specjalisty" },
+            // Outside, nobody listed is away: the third figure is how many went.
+            outside
+              ? { value: listed, label: "na liście" }
+              : { value: awayCount, label: plural(awayCount, "przeniesiony", "przeniesieni", "przeniesionych") },
             { value: unmarked, label: "do sprawdzenia", attention: unmarked > 0 },
           ].map(({ value, label, attention }) => (
             <div key={label} className="flex min-w-0 flex-col-reverse gap-1">
@@ -297,7 +321,7 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
       ) : (
         <ul className="flex flex-col gap-2">
           {data.participants.map((p) => {
-            const sub = subtitle(p, hall);
+            const sub = subtitle(p, mixed);
             const busy = pending.includes(p.id);
             const home = homeOf(p);
             const state = stateOf(p);
@@ -325,14 +349,19 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                     {p.firstName} {p.lastName}
                   </span>
                   <span className={cn("flex min-w-0 items-center gap-1.5 text-xs", sub.tone)}>
-                    <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+                    {isAbsent && p.mark?.absenceReason ? (
+                      <AbsenceIcon reason={p.mark.absenceReason} className="-mx-0.5 size-3" />
+                    ) : (
+                      <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+                    )}
                     <span className="truncate">{sub.text}</span>
                     {queued.includes(p.id) && <QueuedBadge />}
                   </span>
                 </span>
                 <MoveActions
                   name={`${p.firstName} ${p.lastName}`}
-                  mode={state === "absent" ? "none" : isAway ? "return" : "move"}
+                  // Outside, everyone listed was moved here: they can only come back.
+                  mode={outside ? "return" : state === "absent" ? "none" : isAway ? "return" : "move"}
                   rooms={data.rooms}
                   currentRoomId={p.away?.roomId ?? home}
                   disabled={busy}
@@ -349,16 +378,17 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
                   >
                     <Check className="size-[18px]" strokeWidth={2.25} aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    aria-label={`Nieobecny: ${p.firstName} ${p.lastName}`}
-                    aria-pressed={isAbsent}
+                  <AbsenceMenu
+                    name={`${p.firstName} ${p.lastName}`}
+                    current={isAbsent ? (p.mark?.absenceReason ?? null) : undefined}
                     disabled={busy || isAway || !home}
-                    onClick={() => void send(p, isAbsent ? null : "absent")}
-                    className={cn(toggleBase, isAbsent ? "bg-foreground text-background" : "text-muted-foreground")}
-                  >
-                    <X className="size-[17px]" strokeWidth={2.25} aria-hidden="true" />
-                  </button>
+                    onPick={(reason) => void send(p, reason ? "absent" : null, reason)}
+                    className={cn(
+                      toggleBase,
+                      isAbsent ? "bg-foreground text-background" : "text-muted-foreground",
+                      "data-[state=open]:ring-ring data-[state=open]:ring-2",
+                    )}
+                  />
                 </div>
               </li>
             );
