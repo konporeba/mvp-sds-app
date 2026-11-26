@@ -85,6 +85,22 @@ export function useWriteQueue({ userId, onFlushed }: Options) {
     [flush, open, reload, userId],
   );
 
+  /** Several taps at once ("Pozostali obecni"): each is stored on the device before one send starts. */
+  const enqueueMany = useCallback(
+    async (inputs: NewQueueItem[]) => {
+      const q = await open();
+      const items: QueueItem[] = [];
+      try {
+        for (const input of inputs) items.push(await q.enqueue(userId, input));
+      } finally {
+        await reload();
+        if (items.length > 0) void flush();
+      }
+      return items;
+    },
+    [flush, open, reload, userId],
+  );
+
   const dismiss = useCallback(
     async (clientId: string) => {
       await (await open()).dismiss(clientId);
@@ -136,6 +152,7 @@ export function useWriteQueue({ userId, onFlushed }: Options) {
     /** False where the browser cannot keep the queue across a reload. */
     durable,
     enqueue,
+    enqueueMany,
     dismiss,
   };
 }

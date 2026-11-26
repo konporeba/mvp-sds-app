@@ -484,9 +484,10 @@ async function accountSteps(admin) {
     status: 302,
     location: "/workshop",
   });
-  await step("workshop sends the caregiver to their workshop", () => caregiver("/workshop"), {
-    status: 302,
-    location: `/workshop/${roomId}`,
+  await step("attendance hub lists the caregiver's workshop", () => caregiver("/workshop"), {
+    status: 200,
+    check: (r) => r.body.includes(roomName) && r.body.includes(`/workshop/${roomId}`),
+    label: `200 linking ${roomName}`,
   });
   await step("workshop attendance page shows the caregiver's workshop", () => caregiver(`/workshop/${roomId}`), {
     status: 200,
