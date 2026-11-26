@@ -190,6 +190,74 @@ function skip(name, reason) {
 
 const rejected = { status: (s) => s >= 400, label: ">= 400" };
 
+// Days on the Warsaw calendar, as the app counts them ("YYYY-MM-DD").
+function warsawToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
+}
+
+function shiftDay(day, delta) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+const isoWeekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
+
+// The admin's late correction (/api/admin/attendance): the weekday before today is corrected and
+// cleared again, a Saturday is refused by the database, and a caregiver is refused by the guard.
+async function correctionSteps(admin, caregiver, participantId) {
+  const today = warsawToday();
+  let day = shiftDay(today, -1);
+  while (isoWeekday(day) > 5) day = shiftDay(day, -1);
+  const saturday = shiftDay(today, -((isoWeekday(today) + 1) % 7 || 7));
+  const correction = (status, onDay = day) => ({
+    method: "POST",
+    json: { day: onDay, marks: [{ participantId, status, absenceReason: status === "absent" ? "sick" : null }] },
+  });
+  const markOn = (r) =>
+    r.data?.groups?.flatMap((g) => g.participants).find((p) => p.id === participantId)?.mark ?? null;
+
+  await step("admin corrects the previous weekday", () => admin("/api/admin/attendance", correction("absent")), {
+    status: 200,
+    check: (r) => r.data?.results?.[0]?.ok === true && markOn({ data: r.data.day })?.absenceReason === "sick",
+    label: "200 with the absence stored",
+  });
+  await step("the corrected day shows the mark", () => admin(`/api/admin/attendance?day=${day}`), {
+    status: 200,
+    check: (r) => r.data?.editable === true && markOn(r)?.status === "absent",
+    label: "200 editable with an absent mark",
+  });
+  await step("admin clears the correction", () => admin("/api/admin/attendance", correction(null)), {
+    status: 200,
+    check: (r) => r.data?.results?.[0]?.ok === true && markOn({ data: r.data.day }) === null,
+    label: "200 with no mark",
+  });
+  await step("a Saturday cannot be corrected", () => admin("/api/admin/attendance", correction("present", saturday)), {
+    status: 422,
+    check: (r) => typeof r.data?.error === "string",
+    label: "422 JSON error",
+  });
+  await step(
+    "a malformed correction is rejected",
+    () => admin("/api/admin/attendance", { method: "POST", json: { day: "nope", marks: [] } }),
+    { status: 400 },
+  );
+  await step("correction API forbids a caregiver (GET)", () => caregiver(`/api/admin/attendance?day=${day}`), {
+    status: 403,
+  });
+  await step(
+    "correction API forbids a caregiver (POST)",
+    () => caregiver("/api/admin/attendance", correction("present")),
+    {
+      status: 403,
+    },
+  );
+  await step("correction screen redirects a caregiver", () => caregiver(`/admin/attendance/day?date=${day}`), {
+    status: 302,
+    location: "/dashboard",
+  });
+}
+
 // Admin room management over HTTP: create, duplicate rejected, rename, archive, restore, delete.
 async function roomSteps(admin) {
   const name = `Smoke Pracownia ${runId}`;
@@ -959,6 +1027,7 @@ async function scheduleSteps(admin, caregiverUser) {
     check: (r) => presentDaysOf(0).test(r.body),
     label: "200 with 0 present days",
   });
+  await correctionSteps(admin, caregiver, participantId);
   await step(
     "a mark in another plan workshop is refused",
     () =>

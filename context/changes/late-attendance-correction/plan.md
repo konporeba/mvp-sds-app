@@ -355,6 +355,11 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 - Trigger: `supabase/migrations/20261027200100_automatic_rotation_week.sql:120-153`
 - Reused UI: `src/components/attendance/AbsenceMenu.tsx`, `src/components/attendance/MarkRemaining.tsx`, `src/lib/attendance-hub.ts`
 
+## Implementation Addenda
+
+- Phase 1: `admin_set_attendance()` checks the window before the weekend, so a future day always reports `attendance_day_outside_window`. Group K's only cell in the test is in room A (a workshop hosts one group per week, primary key `(week, room_id)`).
+- Phase 2: the service also exports `isRefusal()` / `CorrectionRefusal` and `CORRECTION_RULE_MESSAGES` (the endpoint uses them for 422 vs 500). The smoke step "the correction screen renders for admin" moves to Phase 3, where the page exists.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.
@@ -363,17 +368,17 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 
 #### Automated
 
-- [x] 1.1 Migration applies on a fresh stack: `npx supabase db reset`
-- [x] 1.2 Database tests pass: `npx supabase test db`
+- [x] 1.1 Migration applies on a fresh stack: `npx supabase db reset` — 0c56f49
+- [x] 1.2 Database tests pass: `npx supabase test db` — 0c56f49
 
 ### Phase 2: Service, API and helpers
 
 #### Automated
 
-- [ ] 2.1 Unit tests pass: `npm test`
-- [ ] 2.2 Type check passes: `npx astro check`
-- [ ] 2.3 Lint passes: `npm run lint`
-- [ ] 2.4 Smoke passes against a local server: `npm run smoke`
+- [x] 2.1 Unit tests pass: `npm test`
+- [x] 2.2 Type check passes: `npx astro check`
+- [x] 2.3 Lint passes: `npm run lint`
+- [x] 2.4 Smoke passes against a local server: `npm run smoke`
 
 ### Phase 3: Screens and docs
 

@@ -295,6 +295,43 @@ export interface MonthlyTotalsGroup {
   participants: MonthlyTotal[];
 }
 
+/** One participant on the admin's correction screen for a past day (attendance_day()). */
+export interface CorrectionRow {
+  id: string;
+  firstName: string;
+  lastName: string;
+  /** Archived since: listed only when marked that day, and never editable. */
+  archived: boolean;
+  /** The workshop the mark is (or would be) stored in that day; null when the group has none. */
+  workshop: { id: string; name: string } | null;
+  mark: AttendanceMark | null;
+  /** Who made the mark ("Imię Nazwisko"); null without a mark or for an account without a name. */
+  markedBy: string | null;
+}
+
+export interface CorrectionGroup {
+  groupId: string | null;
+  groupName: string | null;
+  participants: CorrectionRow[];
+}
+
+/** A day on the correction screen. `editable` follows the correction window (current and previous month). */
+export interface CorrectionDay {
+  day: string;
+  editable: boolean;
+  groups: CorrectionGroup[];
+}
+
+/** A weekday on the Frekwencja month grid (attendance_month_days()). */
+export interface MonthDay {
+  day: string;
+  present: number;
+  absent: number;
+  /** Active participants who could be marked that day but are not. */
+  unmarked: number;
+  editable: boolean;
+}
+
 /** Mirrors activity_hours.scope: one room, every workshop at once, or the whole facility. */
 export type ActivityScope = "room" | "workshops" | "facility";
 
