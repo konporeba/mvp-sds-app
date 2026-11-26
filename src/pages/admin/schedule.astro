@@ -1,5 +1,6 @@
 ---
 import { CalendarPlus, CalendarMinus, Check, UsersRound } from "lucide-react";
+import ActivityHours from "@/components/admin/ActivityHours";
 import RotationGrid from "@/components/admin/RotationGrid";
 import RotationWorkshops from "@/components/admin/RotationWorkshops";
 import AppShell from "@/components/AppShell.astro";
@@ -8,10 +9,13 @@ import Notice from "@/components/Notice.astro";
 import { Select } from "@/components/ui/select";
 import WeekReminder from "@/components/WeekReminder.astro";
 import Layout from "@/layouts/Layout.astro";
+import { facilityClock } from "@/lib/activity-hours";
 import { takeFlash } from "@/lib/flash";
+import { HOURS_ANCHOR } from "@/lib/hours-form";
 import { plural } from "@/lib/plural";
 import { facilityToday, nextMonday, nextWeek, romanWeek } from "@/lib/rotation";
 import { listGroups } from "@/lib/services/groups";
+import { listHours } from "@/lib/services/hours";
 import { listRooms } from "@/lib/services/rooms";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient } from "@/lib/supabase";
@@ -19,13 +23,14 @@ import { cn } from "@/lib/utils";
 
 const flash = takeFlash(Astro.cookies);
 const supabase = createClient(Astro.request.headers, Astro.cookies);
-const [rotationResult, groupsResult, roomsResult] = supabase
-  ? await Promise.all([getRotation(supabase), listGroups(supabase), listRooms(supabase)])
-  : [null, null, null];
+const [rotationResult, groupsResult, roomsResult, hoursResult] = supabase
+  ? await Promise.all([getRotation(supabase), listGroups(supabase), listRooms(supabase), listHours(supabase)])
+  : [null, null, null, null];
 const rotation = rotationResult?.ok ? rotationResult.data : null;
 const groups = groupsResult?.ok ? groupsResult.data : [];
 const rooms = roomsResult?.ok ? roomsResult.data : [];
-const failed = [rotationResult, groupsResult, roomsResult].flatMap((r) => (r && !r.ok ? [r.message] : []));
+const hours = hoursResult?.ok ? hoursResult.data : [];
+const failed = [rotationResult, groupsResult, roomsResult, hoursResult].flatMap((r) => (r && !r.ok ? [r.message] : []));
 const loadError = failed[0] ?? (supabase ? null : "Baza danych jest chwilowo niedostępna.");
 
 // The column picker lists the plan's columns first (in plan order), then the other active workshops.
@@ -38,6 +43,13 @@ const pickerWorkshops = [
 const cellCounts = Object.fromEntries(
   columnIds.map((id) => [id, rotation?.cells.filter((c) => c.roomId === id).length ?? 0]),
 );
+
+// The hours form keeps what was typed after a failed save, and says why there instead of in a page toast.
+const hoursFailed = flash.values?.view !== undefined;
+const requestedDay = Number(Astro.url.searchParams.get("day") ?? flash.values?.view);
+const today = facilityClock().weekday;
+const hoursDay = requestedDay >= 1 && requestedDay <= 5 ? requestedDay : today <= 5 ? today : 1;
+const hoursRooms = rooms.filter((r) => !r.archivedAt).map(({ id, name, kind }) => ({ id, name, kind }));
 
 const lastWeek = rotation?.weeks.at(-1);
 const lastWeekInUse =
@@ -56,7 +68,7 @@ const hint = "text-muted-foreground mb-3 text-sm";
 <Layout title="Plan zajęć">
   <AppShell title="Plan zajęć" subtitle="Rotacja grup po pracowniach, tydzień po tygodniu">
     <div class="flex flex-col gap-3">
-      <Flash notice={flash.notice} error={flash.error} />
+      <Flash notice={flash.notice} error={hoursFailed ? undefined : flash.error} />
       <Notice error={loadError} />
 
       {rotation && (
@@ -212,6 +224,36 @@ const hint = "text-muted-foreground mb-3 text-sm";
                     Najpierw zapisz plan: zmiana liczby tygodni nie zapisuje zmian w tabeli.
                   </span>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id={HOURS_ANCHOR}
+            class="glass scroll-mt-6 rounded-3xl p-4"
+            aria-labelledby="plan-hours"
+            data-tour="schedule-hours"
+          >
+            <div class="flex items-start gap-3">
+              <span class:list={cn(stepBadge, "hidden sm:flex")}>4</span>
+              <div class="min-w-0 flex-1">
+                <h2 id="plan-hours" class:list={sectionTitle}>
+                  <span class:list={cn(stepBadge, "sm:hidden")}>4</span>
+                  Godziny zajęć
+                </h2>
+                <p class:list={hint}>
+                  Kiedy zaczynają się i kończą zajęcia w każdym dniu tygodnia: dla wszystkich pracowni naraz, dla jednej
+                  sali, specjalisty albo zajęć poza ŚDS, lub dla całej placówki (np. obiad). Opiekunowie widzą je w
+                  planie dnia na ekranie Obecność.
+                </p>
+                <ActivityHours
+                  client:load
+                  slots={hours}
+                  rooms={hoursRooms}
+                  initialDay={hoursDay}
+                  initial={hoursFailed ? flash.values : undefined}
+                  serverError={hoursFailed ? flash.error : null}
+                />
               </div>
             </div>
           </section>

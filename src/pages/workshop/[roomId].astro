@@ -8,6 +8,7 @@ import Layout from "@/layouts/Layout.astro";
 import { formatLongDay } from "@/lib/dates";
 import { idSchema } from "@/lib/schemas/id";
 import { getWorkshopAttendance, listAttendanceRooms } from "@/lib/services/attendance";
+import { listHours } from "@/lib/services/hours";
 import { getRotation } from "@/lib/services/rotation";
 import { createClient, getRealtimeConfig } from "@/lib/supabase";
 import { linkButton } from "@/lib/ui";
@@ -20,14 +21,24 @@ if (!parsed.success) {
 }
 
 const supabase = parsed.success ? createClient(Astro.request.headers, Astro.cookies) : null;
-const [attendance, workshops, rotation] = supabase
-  ? await Promise.all([getWorkshopAttendance(supabase, roomId), listAttendanceRooms(supabase), getRotation(supabase)])
-  : [null, null, null];
+const [attendance, workshops, rotation, hoursResult] = supabase
+  ? await Promise.all([
+      getWorkshopAttendance(supabase, roomId),
+      listAttendanceRooms(supabase),
+      getRotation(supabase),
+      listHours(supabase),
+    ])
+  : [null, null, null, null];
 
 const failed = [attendance, workshops, rotation].flatMap((r) => (r && !r.ok ? [r.message] : []));
 const loadError = failed[0] ?? (supabase || !parsed.success ? null : "Baza danych jest chwilowo niedostępna.");
 const data = attendance?.ok ? attendance.data : null;
 const rooms = workshops?.ok ? workshops.data : [];
+// The hours this room's screen can show (the island picks today's): its own, and every-workshop ones.
+// The hours are a convenience: the attendance screen works without them.
+const hours = hoursResult?.ok
+  ? hoursResult.data.filter((s) => (s.scope === "room" && s.room?.id === roomId) || s.scope === "workshops")
+  : [];
 ---
 
 <Layout title="Obecność">
@@ -46,7 +57,13 @@ const rooms = workshops?.ok ? workshops.data : [];
     {data && Astro.locals.user && (
       <div class="flex flex-col gap-4">
         {rotation?.ok && <WeekReminder rotation={rotation.data} audience="staff" />}
-        <AttendanceList client:load initial={data} userId={Astro.locals.user.id} realtime={getRealtimeConfig()}>
+        <AttendanceList
+          client:load
+          initial={data}
+          userId={Astro.locals.user.id}
+          realtime={getRealtimeConfig()}
+          hours={hours}
+        >
           <WorkshopSwitcher slot="switcher" current={roomId} workshops={rooms} />
         </AttendanceList>
       </div>

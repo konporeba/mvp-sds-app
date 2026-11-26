@@ -7,6 +7,7 @@ import WeekReminder from "@/components/WeekReminder.astro";
 import Layout from "@/layouts/Layout.astro";
 import { formatLongDay } from "@/lib/dates";
 import { getOwnWorkshop } from "@/lib/services/accounts";
+import { listHours } from "@/lib/services/hours";
 import { listAttendanceRooms } from "@/lib/services/attendance";
 import { getLocations } from "@/lib/services/moves";
 import { getRotation } from "@/lib/services/rotation";
@@ -18,24 +19,26 @@ import { createClient, getRealtimeConfig } from "@/lib/supabase";
 const { user, role } = Astro.locals;
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
-const [roomsResult, locationsResult, rotationResult, ownResult] =
+const [roomsResult, locationsResult, rotationResult, ownResult, hoursResult] =
   supabase && user
     ? await Promise.all([
         listAttendanceRooms(supabase),
         getLocations(supabase),
         getRotation(supabase),
         role === "caregiver" ? getOwnWorkshop(supabase, user.id) : Promise.resolve(null),
+        listHours(supabase),
       ])
-    : [null, null, null, null];
+    : [null, null, null, null, null];
 
 const failed = [
-  ...[roomsResult, locationsResult, rotationResult].flatMap((r) => (r && !r.ok ? [r.message] : [])),
+  ...[roomsResult, locationsResult, rotationResult, hoursResult].flatMap((r) => (r && !r.ok ? [r.message] : [])),
   ...(ownResult && !ownResult.ok ? ["Nie udało się wczytać pracowni. Odśwież stronę."] : []),
 ];
 const loadError = failed[0] ?? (supabase ? null : "Baza danych jest chwilowo niedostępna.");
 const rooms = roomsResult?.ok ? roomsResult.data.map(({ id, name, kind }) => ({ id, name, kind })) : [];
 const locations = locationsResult?.ok ? locationsResult.data : null;
 const rotation = rotationResult?.ok ? rotationResult.data : null;
+const hours = hoursResult?.ok ? hoursResult.data : [];
 const ownWorkshopId = ownResult?.ok ? (ownResult.data?.id ?? null) : null;
 const unassigned = role === "caregiver" && ownResult?.ok === true && ownResult.data === null;
 ---
@@ -62,6 +65,8 @@ const unassigned = role === "caregiver" && ownResult?.ok === true && ownResult.d
           initial={locations}
           rooms={rooms}
           ownWorkshopId={ownWorkshopId}
+          hours={hours}
+          isAdmin={role === "admin"}
           realtime={getRealtimeConfig()}
         />
       )}

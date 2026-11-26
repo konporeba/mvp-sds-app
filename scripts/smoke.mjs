@@ -885,6 +885,45 @@ async function scheduleSteps(admin, caregiverUser) {
     check: (r) => markOf(r)?.status === "present",
     label: "200 with a present mark",
   });
+  // Activity hours: the admin adds the workshop's hours on two days, a caregiver cannot, the
+  // workshop's screen carries them, and the admin removes them again.
+  const hoursTitle = `Smoke godziny ${runId}`;
+  const hoursForm = new URLSearchParams({ startTime: "09:00", endTime: "11:00", place: roomA.id, title: hoursTitle });
+  hoursForm.append("days", "1");
+  hoursForm.append("days", "3");
+  hoursForm.append("view", "1");
+  await step(
+    "admin adds activity hours for the workshop",
+    () => admin("/api/admin/schedule/hours", { method: "POST", form: hoursForm }),
+    noticed("/admin/schedule?day=1#godziny"),
+  );
+  await step(
+    "activity hours API forbids caregiver",
+    () => caregiver("/api/admin/schedule/hours", { method: "POST", form: hoursForm }),
+    { status: 403 },
+  );
+  await step("the workshop screen carries its hours", () => caregiver(`/workshop/${roomA.id}`), {
+    status: 200,
+    check: (r) => r.body.includes(hoursTitle),
+    label: `200 naming ${hoursTitle}`,
+  });
+  const hoursRows = await supabaseRequest(
+    `/rest/v1/activity_hours?title=eq.${encodeURIComponent(hoursTitle)}&select=id,weekday`,
+  );
+  await step("the hours are stored for both days", async () => hoursRows, {
+    status: 200,
+    check: (r) => r.data?.length === 2,
+    label: "200 with 2 rows",
+  });
+  for (const row of hoursRows.data ?? []) {
+    await step(
+      `admin removes the hours for day ${row.weekday}`,
+      () =>
+        admin(`/api/admin/schedule/hours/${row.id}/delete`, { method: "POST", form: { view: String(row.weekday) } }),
+      noticed(`/admin/schedule?day=${row.weekday}#godziny`),
+    );
+  }
+
   // Monthly totals: the admin report counts the mark just made, and a caregiver cannot open it.
   const presentDaysOf = (days) => new RegExp(`${lastName}[^<]*</th>\\s*<td[^>]*>${days}</td>`);
   await step("monthly totals count the present mark", () => admin("/admin/attendance"), {
@@ -1340,6 +1379,11 @@ try {
   for (const id of createdGroupIds) {
     const result = await supabaseRequest(`/rest/v1/participant_groups?id=eq.${id}`, { method: "DELETE" });
     if (result.status >= 400) console.log(`WARN  could not delete smoke group ${id} -> ${result.status}`);
+  }
+  // Activity hours left behind by a failed run would keep their smoke room from being deleted.
+  for (const id of createdRoomIds) {
+    const result = await supabaseRequest(`/rest/v1/activity_hours?room_id=eq.${id}`, { method: "DELETE" });
+    if (result.status >= 400) console.log(`WARN  could not delete smoke activity hours ${id} -> ${result.status}`);
   }
   for (const id of createdRoomIds) {
     const result = await supabaseRequest(`/rest/v1/rooms?id=eq.${id}`, { method: "DELETE" });

@@ -1,12 +1,14 @@
-import { Check, ChevronDown, CircleAlert } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Clock } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import AbsenceMenu, { ABSENCE_STYLES, AbsenceIcon, absenceText } from "@/components/attendance/AbsenceMenu";
 import MarkRemaining from "@/components/attendance/MarkRemaining";
 import MoveActions from "@/components/attendance/MoveActions";
 import QueueStatus, { QUEUE_NOTICE_DELAY_MS, QueuedBadge } from "@/components/attendance/QueueStatus";
 import { useDelayedFlag } from "@/components/hooks/useDelayedFlag";
+import { useFacilityClock } from "@/components/hooks/useFacilityClock";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
 import { useWriteQueue } from "@/components/hooks/useWriteQueue";
+import { formatRange, nowAndNext, slotsForRoom } from "@/lib/activity-hours";
 import { remainingToMark } from "@/lib/attendance-hub";
 import { attendanceForToday, isOlder } from "@/lib/live-snapshot";
 import { plural } from "@/lib/plural";
@@ -14,6 +16,7 @@ import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type {
   AbsenceReason,
+  ActivitySlot,
   AttendanceMark,
   AttendanceStatus,
   AwayInfo,
@@ -29,6 +32,8 @@ interface Props {
   userId: string;
   /** From the page; null falls back to polling. */
   realtime?: RealtimeConfig | null;
+  /** The activity hours that apply to this room (any weekday); today's show in the summary. */
+  hours?: ActivitySlot[];
   /** The workshop switcher (server-rendered), shown inside the hero. */
   switcher?: ReactNode;
 }
@@ -83,10 +88,16 @@ const SAVE_ON_DEVICE_FAILED = "Nie udało się zapisać zmiany na tym urządzeni
 const toggleBase =
   "flex h-11 w-11 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60";
 
-export default function AttendanceList({ initial, userId, realtime = null, switcher }: Props) {
+export default function AttendanceList({ initial, userId, realtime = null, switcher, hours = [] }: Props) {
   // The page may come from the service worker's cache, made on an earlier day.
   const [data, setData] = useState(() => attendanceForToday(initial));
   const hall = initial.room.kind === "general";
+  const clock = useFacilityClock(initial.asOf);
+  const todayHours = slotsForRoom(hours, clock.weekday, {
+    id: initial.room.id,
+    kind: initial.room.kind ?? "workshop",
+  });
+  const runningNow = nowAndNext(todayHours, clock.time).current;
   // Activities outside the facility: everyone moved here today; marks go to their own workshops.
   const outside = initial.room.kind === "outside";
   const mixed = hall || outside;
@@ -385,6 +396,28 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
             {switcher}
           </div>
         </div>
+        {todayHours.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Godziny zajęć dziś">
+            <Clock className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+            <span className="text-muted-foreground mr-0.5 text-xs font-semibold">Dziś</span>
+            {todayHours.map((slot) => {
+              const now = runningNow.includes(slot);
+              return (
+                <span
+                  key={slot.id}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+                    now ? "border-primary bg-accent text-accent-foreground" : "border-input text-muted-foreground",
+                  )}
+                >
+                  {slot.title ? `${slot.title} ` : ""}
+                  {formatRange(slot)}
+                  {now && <span className="sr-only"> (teraz)</span>}
+                </span>
+              );
+            })}
+          </div>
+        )}
         <dl className="border-border mt-4 grid grid-cols-3 gap-2 border-t pt-3.5">
           {[
             { value: absent, label: plural(absent, "nieobecny", "nieobecni", "nieobecnych") },

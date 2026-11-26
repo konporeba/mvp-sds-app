@@ -1,12 +1,15 @@
 import { ChevronRight, CircleAlert, ClipboardCheck, Coffee, MapPin, Shapes } from "lucide-react";
 import { useState } from "react";
+import DayPlan from "@/components/attendance/DayPlan";
+import { useFacilityClock } from "@/components/hooks/useFacilityClock";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
+import { formatRange, roomStatus, slotsForRoom } from "@/lib/activity-hours";
 import { roomCounts, type RoomCounts } from "@/lib/attendance-hub";
 import { isOlder, locationsForToday } from "@/lib/live-snapshot";
 import { plural } from "@/lib/plural";
 import { primaryButton } from "@/lib/ui";
 import { cn } from "@/lib/utils";
-import type { AttendanceRoomKind, LiveLocations, RealtimeConfig } from "@/types";
+import type { ActivitySlot, AttendanceRoomKind, LiveLocations, RealtimeConfig } from "@/types";
 
 interface HubRoom {
   id: string;
@@ -20,6 +23,9 @@ interface Props {
   rooms: HubRoom[];
   /** The signed-in caregiver's own workshop, pinned first; null for the admin. */
   ownWorkshopId: string | null;
+  /** The week's activity hours, for "Plan dnia" and each room's hours today. */
+  hours: ActivitySlot[];
+  isAdmin: boolean;
   /** From the page; null falls back to polling. */
   realtime?: RealtimeConfig | null;
 }
@@ -62,7 +68,7 @@ function RoomIcon({ kind }: { kind: AttendanceRoomKind }) {
  * outside the facility with live counts, to open one and verify who is there. Read-only: marks
  * and moves are made on the room screens. Refetches /api/locations like the overview.
  */
-export default function AttendanceHub({ initial, rooms, ownWorkshopId, realtime = null }: Props) {
+export default function AttendanceHub({ initial, rooms, ownWorkshopId, hours, isAdmin, realtime = null }: Props) {
   // The page may come from the service worker's cache, made on an earlier day.
   const [data, setData] = useState(() => locationsForToday(initial));
   const [expired, setExpired] = useState(false);
@@ -78,6 +84,27 @@ export default function AttendanceHub({ initial, rooms, ownWorkshopId, realtime 
       setExpired(true);
     },
   });
+
+  const clock = useFacilityClock(initial.asOf);
+  const todayFor = (room: HubRoom) => slotsForRoom(hours, clock.weekday, room);
+
+  /** A room row's time: running now (until when) or the next start today. */
+  function timeBadge(room: HubRoom) {
+    const status = roomStatus(todayFor(room), clock.time);
+    if (status?.kind === "now")
+      return (
+        <span className="bg-accent text-accent-foreground shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+          do {status.until}
+        </span>
+      );
+    if (status?.kind === "next")
+      return (
+        <span className="border-input text-muted-foreground shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums">
+          od {status.from}
+        </span>
+      );
+    return null;
+  }
 
   const halls = rooms.filter((r) => r.kind === "general");
   const workshops = rooms
@@ -117,6 +144,7 @@ export default function AttendanceHub({ initial, rooms, ownWorkshopId, realtime 
                       ))}
                     </span>
                   </span>
+                  {timeBadge(room)}
                   <ChevronRight className="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" />
                 </a>
               </li>
@@ -152,8 +180,11 @@ export default function AttendanceHub({ initial, rooms, ownWorkshopId, realtime 
         </p>
       )}
 
+      <DayPlan slots={hours} clock={clock} isAdmin={isAdmin} />
+
       {halls.map((hall) => {
         const c = roomCounts(data, hall);
+        const hallHours = todayFor(hall);
         const here = c.listed - c.away;
         const filled = here === 0 ? 0 : (CIRCUMFERENCE * c.present) / here;
         const done = c.unmarked === 0 && c.listed > 0;
@@ -193,6 +224,11 @@ export default function AttendanceHub({ initial, rooms, ownWorkshopId, realtime 
                 <span className={cn("text-[13px] font-medium", done ? "text-success" : "text-warning font-semibold")}>
                   {done ? "Wszyscy sprawdzeni" : `${c.unmarked} do sprawdzenia`}
                 </span>
+                {hallHours.length > 0 && (
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    Dziś {hallHours.map(formatRange).join(" · ")}
+                  </span>
+                )}
               </div>
               {/* Where the rooms below have an arrow: the one way into the hall's list, styled as the
                   app's primary button. On a phone the label wraps under the icon. */}
