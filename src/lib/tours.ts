@@ -59,7 +59,7 @@ export function tourForPath(pathname: string, role: UserRole): TourKey | null {
 
 /** Every tour a role can meet: "Pomiń przewodnik" marks them all as finished. */
 export function toursFor(role: UserRole): TourKey[] {
-  const caregiver: TourKey[] = ["welcome", "dashboard", "workshop", "locations", "calendar", "account"];
+  const caregiver: TourKey[] = ["welcome", "dashboard", "workshops", "workshop", "locations", "calendar", "account"];
   if (role === "caregiver") return caregiver;
   return [
     "welcome",
@@ -170,6 +170,11 @@ export const TOURS: Record<Exclude<TourKey, "welcome">, TourStep[]> = {
       text: "Gdy kogoś zastępujesz, wybierz tu inną pracownię.",
     },
     {
+      target: "mark-remaining",
+      title: "Pozostali obecni",
+      text: "Gdy oznaczysz nieobecnych, ten przycisk zaznaczy wszystkich pozostałych jako obecnych. Każde zaznaczenie można potem zmienić.",
+    },
+    {
       target: "attendance-row",
       title: "Uczestnik",
       text: "Każdy uczestnik ma swój wiersz. <strong>Do sprawdzenia</strong> znaczy, że nikt go dziś jeszcze nie oznaczył.",
@@ -187,9 +192,19 @@ export const TOURS: Record<Exclude<TourKey, "welcome">, TourStep[]> = {
   ],
   workshops: [
     {
+      target: "day-plan",
+      title: "Plan dnia",
+      text: "Co trwa teraz i co zaczyna się następnie. Rozwiń <strong>Cały dzień</strong>, żeby zobaczyć wszystkie godziny.",
+    },
+    {
+      target: "attendance-check",
+      title: "Sprawdzenie obecności",
+      text: "Rano stuknij <strong>Sprawdź obecność</strong> i zaznacz wszystkich w sali ogólnej. Zaznaczenie trafia do pracowni uczestnika, więc wystarczy raz dziennie.",
+    },
+    {
       target: "workshop-list",
-      title: "Wybierz pracownię",
-      text: "Obecność zaznacza się w pracowni — tak samo, jak robią to opiekunowie.",
+      title: "Pracownie",
+      text: "W ciągu dnia wejdź do pracowni, żeby sprawdzić, kto w niej jest i czy ktoś się nie przeniósł. <strong>Do sprawdzenia</strong> znaczy, że ktoś nie ma jeszcze zaznaczenia.",
     },
   ],
   locations: [
@@ -299,6 +314,11 @@ export const TOURS: Record<Exclude<TourKey, "welcome">, TourStep[]> = {
       target: "schedule-grid",
       title: "Krok 3: plan",
       text: "W każdej komórce grupa, która cały tydzień spędza w tej pracowni. Na koniec kliknij <strong>Zapisz plan</strong>.",
+    },
+    {
+      target: "schedule-hours",
+      title: "Krok 4: godziny zajęć",
+      text: "Kiedy zaczynają się zajęcia w każdym dniu: dla wszystkich pracowni, jednej sali albo całej placówki. Zaznacz kilka dni, żeby dodać je naraz, albo skopiuj cały dzień na inne dni.",
     },
   ],
   "admin-calendar": [

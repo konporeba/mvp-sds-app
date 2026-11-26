@@ -1,49 +1,53 @@
 ---
-import { CircleAlert, ChevronRight, Coffee, MapPin, Shapes } from "lucide-react";
+import { CircleAlert } from "lucide-react";
+import AttendanceHub from "@/components/attendance/AttendanceHub";
 import AppShell from "@/components/AppShell.astro";
 import Notice from "@/components/Notice.astro";
+import WeekReminder from "@/components/WeekReminder.astro";
 import Layout from "@/layouts/Layout.astro";
+import { formatLongDay } from "@/lib/dates";
 import { getOwnWorkshop } from "@/lib/services/accounts";
+import { listHours } from "@/lib/services/hours";
 import { listAttendanceRooms } from "@/lib/services/attendance";
-import { createClient } from "@/lib/supabase";
-import type { Room } from "@/types";
+import { getLocations } from "@/lib/services/moves";
+import { getRotation } from "@/lib/services/rotation";
+import { createClient, getRealtimeConfig } from "@/lib/supabase";
 
-// Where caregivers land after signing in: straight into their own workshop. The admin, and a
-// caregiver without a workshop, pick one here. The attendance screen is /workshop/<id>.
+// The Obecność tab, where everyone lands after signing in: the day's check in the general hall,
+// then each workshop and activity outside the facility with live counts. A room's attendance
+// screen is /workshop/<id>. A caregiver's own workshop is pinned first.
 const { user, role } = Astro.locals;
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
-let loadError: string | null = supabase ? null : "Baza danych jest chwilowo niedostępna.";
-let unassigned = false;
-let workshops: Room[] = [];
+const [roomsResult, locationsResult, rotationResult, ownResult, hoursResult] =
+  supabase && user
+    ? await Promise.all([
+        listAttendanceRooms(supabase),
+        getLocations(supabase),
+        getRotation(supabase),
+        role === "caregiver" ? getOwnWorkshop(supabase, user.id) : Promise.resolve(null),
+        listHours(supabase),
+      ])
+    : [null, null, null, null, null];
 
-if (supabase && user) {
-  if (role === "caregiver") {
-    const own = await getOwnWorkshop(supabase, user.id);
-    if (!own.ok) {
-      loadError = "Nie udało się wczytać pracowni. Odśwież stronę.";
-    } else if (own.data) {
-      Astro.response.status = 302;
-      Astro.response.headers.set("Location", `/workshop/${own.data.id}`);
-    } else {
-      unassigned = true;
-    }
-  }
-  if (!loadError && Astro.response.status !== 302) {
-    const result = await listAttendanceRooms(supabase);
-    if (result.ok) {
-      workshops = result.data;
-    } else {
-      loadError = result.message;
-    }
-  }
-}
+const failed = [
+  ...[roomsResult, locationsResult, rotationResult, hoursResult].flatMap((r) => (r && !r.ok ? [r.message] : [])),
+  ...(ownResult && !ownResult.ok ? ["Nie udało się wczytać pracowni. Odśwież stronę."] : []),
+];
+const loadError = failed[0] ?? (supabase ? null : "Baza danych jest chwilowo niedostępna.");
+const rooms = roomsResult?.ok ? roomsResult.data.map(({ id, name, kind }) => ({ id, name, kind })) : [];
+const locations = locationsResult?.ok ? locationsResult.data : null;
+const rotation = rotationResult?.ok ? rotationResult.data : null;
+const hours = hoursResult?.ok ? hoursResult.data : [];
+const ownWorkshopId = ownResult?.ok ? (ownResult.data?.id ?? null) : null;
+const unassigned = role === "caregiver" && ownResult?.ok === true && ownResult.data === null;
 ---
 
 <Layout title="Obecność">
-  <AppShell title="Obecność" subtitle="Wybierz pracownię">
-    <div class="flex flex-col gap-3">
+  <AppShell title="Obecność" subtitle={formatLongDay()}>
+    <div class="flex flex-col gap-4">
       <Notice error={loadError} />
+      {rotation && <WeekReminder rotation={rotation} audience="staff" />}
 
       {unassigned && (
         <p
@@ -55,33 +59,17 @@ if (supabase && user) {
         </p>
       )}
 
-      {!loadError &&
-        (workshops.length === 0 ? (
-          <p class="glass text-muted-foreground rounded-3xl p-5 text-sm">Nie ma jeszcze żadnej pracowni.</p>
-        ) : (
-          <ul class="glass flex flex-col rounded-3xl p-2" data-tour="workshop-list">
-            {workshops.map((w) => (
-              <li class="border-border border-t first:border-t-0">
-                <a
-                  href={`/workshop/${w.id}`}
-                  class="hover:bg-nav-active focus-visible:ring-ring flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                >
-                  <span class="bg-accent text-accent-foreground flex size-9 shrink-0 items-center justify-center rounded-sm">
-                    {w.kind === "general" ? (
-                      <Coffee className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                    ) : w.kind === "outside" ? (
-                      <MapPin className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                    ) : (
-                      <Shapes className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                  </span>
-                  <span class="flex-1 text-[14.5px] font-semibold">{w.name}</span>
-                  <ChevronRight className="text-muted-foreground size-[18px] shrink-0" aria-hidden="true" />
-                </a>
-              </li>
-            ))}
-          </ul>
-        ))}
+      {!loadError && locations && (
+        <AttendanceHub
+          client:load
+          initial={locations}
+          rooms={rooms}
+          ownWorkshopId={ownWorkshopId}
+          hours={hours}
+          isAdmin={role === "admin"}
+          realtime={getRealtimeConfig()}
+        />
+      )}
     </div>
   </AppShell>
 </Layout>

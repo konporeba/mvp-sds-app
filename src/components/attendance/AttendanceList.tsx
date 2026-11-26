@@ -1,17 +1,22 @@
-import { Check, CircleAlert } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Clock } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import AbsenceMenu, { ABSENCE_STYLES, AbsenceIcon, absenceText } from "@/components/attendance/AbsenceMenu";
+import MarkRemaining from "@/components/attendance/MarkRemaining";
 import MoveActions from "@/components/attendance/MoveActions";
 import QueueStatus, { QUEUE_NOTICE_DELAY_MS, QueuedBadge } from "@/components/attendance/QueueStatus";
 import { useDelayedFlag } from "@/components/hooks/useDelayedFlag";
+import { useFacilityClock } from "@/components/hooks/useFacilityClock";
 import { useLiveSync } from "@/components/hooks/useLiveSync";
 import { useWriteQueue } from "@/components/hooks/useWriteQueue";
+import { formatRange, nowAndNext, slotsForRoom } from "@/lib/activity-hours";
+import { remainingToMark } from "@/lib/attendance-hub";
 import { attendanceForToday, isOlder } from "@/lib/live-snapshot";
 import { plural } from "@/lib/plural";
 import { showToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type {
   AbsenceReason,
+  ActivitySlot,
   AttendanceMark,
   AttendanceStatus,
   AwayInfo,
@@ -27,6 +32,8 @@ interface Props {
   userId: string;
   /** From the page; null falls back to polling. */
   realtime?: RealtimeConfig | null;
+  /** The activity hours that apply to this room (any weekday); today's show in the summary. */
+  hours?: ActivitySlot[];
   /** The workshop switcher (server-rendered), shown inside the hero. */
   switcher?: ReactNode;
 }
@@ -60,8 +67,8 @@ function statusText(p: WorkshopParticipant) {
     const reason = p.mark?.absenceReason;
     return { text: absenceText(reason), tone: reason ? ABSENCE_STYLES[reason].tone : "text-muted-foreground" };
   }
-  if (state === "present" && p.mark)
-    return { text: `Obecny · od ${time.format(new Date(p.mark.markedAt))}`, tone: "text-success" };
+  // Only whether they came today counts; the time of the tap is left out (marks are often entered late).
+  if (state === "present") return { text: "Obecny", tone: "text-success" };
   return { text: "Do sprawdzenia", tone: "text-warning" };
 }
 
@@ -81,10 +88,16 @@ const SAVE_ON_DEVICE_FAILED = "Nie udało się zapisać zmiany na tym urządzeni
 const toggleBase =
   "flex h-11 w-11 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60";
 
-export default function AttendanceList({ initial, userId, realtime = null, switcher }: Props) {
+export default function AttendanceList({ initial, userId, realtime = null, switcher, hours = [] }: Props) {
   // The page may come from the service worker's cache, made on an earlier day.
   const [data, setData] = useState(() => attendanceForToday(initial));
   const hall = initial.room.kind === "general";
+  const clock = useFacilityClock(initial.asOf);
+  const todayHours = slotsForRoom(hours, clock.weekday, {
+    id: initial.room.id,
+    kind: initial.room.kind ?? "workshop",
+  });
+  const runningNow = nowAndNext(todayHours, clock.time).current;
   // Activities outside the facility: everyone moved here today; marks go to their own workshops.
   const outside = initial.room.kind === "outside";
   const mixed = hall || outside;
@@ -226,12 +239,138 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
         ? "Tydzień rotacji nie jest ustawiony — nie wiadomo, kto jest w tej pracowni."
         : "W tym tygodniu w tej pracowni nie ma żadnej grupy.";
 
+  const toCheck = data.participants.filter((p) => stateOf(p) === "unmarked");
+  const inWorkshop = data.participants.filter((p) => stateOf(p) === "present" || stateOf(p) === "away");
+  const absentToday = data.participants.filter((p) => stateOf(p) === "absent");
+  const remaining = hall ? remainingToMark(data.participants) : [];
+
+  // "Pozostali obecni" in the hall: every tap is stored on the device first, then sent in one run.
+  async function sendRemaining() {
+    const targets = remainingToMark(data.participants).filter((p) => !pendingRef.current.includes(p.id));
+    if (targets.length === 0) return;
+    const ids = targets.map((p) => p.id);
+    setPendingIds([...pendingRef.current, ...ids]);
+    try {
+      const items = await queue.enqueueMany(
+        targets.map((p) => ({
+          name: `${p.firstName} ${p.lastName}`,
+          summary: "Obecny",
+          payload: {
+            kind: "mark" as const,
+            participantId: p.id,
+            roomId: homeOf(p) ?? "",
+            status: "present" as const,
+            absenceReason: null,
+          },
+        })),
+      );
+      const tappedAt = new Map(items.map((item) => [item.payload.participantId, item.tappedAt]));
+      setData((current) => ({
+        ...current,
+        participants: current.participants.map((p) => {
+          const at = tappedAt.get(p.id);
+          return at ? { ...p, mark: { status: "present", markedAt: at, absenceReason: null } } : p;
+        }),
+      }));
+      if (items.length < targets.length) showToast({ tone: "error", text: SAVE_ON_DEVICE_FAILED });
+    } catch {
+      showToast({ tone: "error", text: SAVE_ON_DEVICE_FAILED });
+    } finally {
+      lastWriteAt.current = Date.now();
+      setPendingIds(pendingRef.current.filter((id) => !ids.includes(id)));
+    }
+  }
+
+  function sectionHeader(title: string, hint = false) {
+    return (
+      <div className="flex items-baseline justify-between px-1">
+        <h2 className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">{title}</h2>
+        {hint && <span className="text-muted-foreground text-xs">Jest / Brak</span>}
+      </div>
+    );
+  }
+
+  function renderRow(p: WorkshopParticipant) {
+    const sub = subtitle(p, mixed);
+    const busy = pending.includes(p.id);
+    const home = homeOf(p);
+    const state = stateOf(p);
+    const isPresent = p.mark?.status === "present";
+    const isAbsent = p.mark?.status === "absent";
+    const isAway = state === "away";
+    return (
+      <li
+        key={p.id}
+        data-tour="attendance-row"
+        className="glass flex items-center gap-2 rounded-xl py-2 pr-2 pl-2.5 sm:gap-3"
+      >
+        <span
+          className={cn(
+            // Decorative: hidden on the narrowest phones, where the name and status need the room.
+            "bg-grad flex size-[38px] shrink-0 items-center justify-center rounded-[12px] text-[13px] font-semibold max-[389px]:hidden",
+            (isAbsent || isAway) && "opacity-50",
+          )}
+          aria-hidden="true"
+        >
+          {initials(p)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="line-clamp-2 text-[14.5px] leading-snug font-semibold break-words">
+            {p.firstName} {p.lastName}
+          </span>
+          <span className={cn("flex min-w-0 items-center gap-1.5 text-xs", sub.tone)}>
+            {isAbsent && p.mark?.absenceReason ? (
+              <AbsenceIcon reason={p.mark.absenceReason} className="-mx-0.5 size-3" />
+            ) : (
+              <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+            )}
+            <span className="truncate">{sub.text}</span>
+            {showQueued && queued.includes(p.id) && <QueuedBadge />}
+          </span>
+        </span>
+        <MoveActions
+          name={`${p.firstName} ${p.lastName}`}
+          // Outside, everyone listed was moved here: they can only come back.
+          mode={outside ? "return" : state === "absent" ? "none" : isAway ? "return" : "move"}
+          rooms={data.rooms}
+          currentRoomId={p.away?.roomId ?? home}
+          disabled={busy}
+          onMove={(roomId) => void sendMove(p, roomId, home)}
+        />
+        <div data-tour="attendance-toggles" className="bg-muted flex gap-0.5 rounded-[14px] p-[3px]">
+          <button
+            type="button"
+            aria-label={`Obecny: ${p.firstName} ${p.lastName}`}
+            aria-pressed={isPresent}
+            disabled={busy || isAway || !home}
+            onClick={() => void send(p, isPresent ? null : "present")}
+            className={cn(toggleBase, isPresent ? "bg-grad" : "text-muted-foreground")}
+          >
+            <Check className="size-[18px]" strokeWidth={2.25} aria-hidden="true" />
+          </button>
+          <AbsenceMenu
+            name={`${p.firstName} ${p.lastName}`}
+            current={isAbsent ? (p.mark?.absenceReason ?? null) : undefined}
+            disabled={busy || isAway || !home}
+            onPick={(reason) => void send(p, reason ? "absent" : null, reason)}
+            className={cn(
+              toggleBase,
+              isAbsent ? "bg-foreground text-background" : "text-muted-foreground",
+              "data-[state=open]:ring-ring data-[state=open]:ring-2",
+            )}
+          />
+        </div>
+      </li>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {/* Not overflow-hidden: the workshop switcher's list opens past the card's edge. */}
-      <section data-tour="workshop-summary" className="bg-hero relative z-10 rounded-3xl p-4 shadow-lg">
+      <section data-tour="workshop-summary" className="glass relative z-10 rounded-3xl p-4">
         <div className="relative flex items-center gap-4">
-          <div className="relative size-20 shrink-0">
+          {/* The ring stays white on a green disc, like the calendar's tile for today. */}
+          <div className="bg-hero relative size-20 shrink-0 rounded-full shadow-md">
             <svg width="80" height="80" viewBox="0 0 80 80" aria-hidden="true" className="-rotate-90">
               <circle cx="40" cy="40" r={RADIUS} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="7" />
               <circle
@@ -251,13 +390,35 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
             </div>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <span className="text-[11px] font-semibold tracking-[0.08em] uppercase opacity-75">
+            <span className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
               {outside ? "Obecni poza ŚDS" : hall ? "Obecni na zajęciach" : "Obecni w pracowni"}
             </span>
             {switcher}
           </div>
         </div>
-        <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3.5">
+        {todayHours.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Godziny zajęć dziś">
+            <Clock className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+            <span className="text-muted-foreground mr-0.5 text-xs font-semibold">Dziś</span>
+            {todayHours.map((slot) => {
+              const now = runningNow.includes(slot);
+              return (
+                <span
+                  key={slot.id}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+                    now ? "border-primary bg-accent text-accent-foreground" : "border-input text-muted-foreground",
+                  )}
+                >
+                  {slot.title ? `${slot.title} ` : ""}
+                  {formatRange(slot)}
+                  {now && <span className="sr-only"> (teraz)</span>}
+                </span>
+              );
+            })}
+          </div>
+        )}
+        <dl className="border-border mt-4 grid grid-cols-3 gap-2 border-t pt-3.5">
           {[
             { value: absent, label: plural(absent, "nieobecny", "nieobecni", "nieobecnych") },
             // Outside, nobody listed is away: the third figure is how many went.
@@ -267,12 +428,9 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
             { value: unmarked, label: "do sprawdzenia", attention: unmarked > 0 },
           ].map(({ value, label, attention }) => (
             <div key={label} className="flex min-w-0 flex-col-reverse gap-1">
-              <dt className="truncate text-[11.5px] font-medium opacity-80">{label}</dt>
+              <dt className="text-muted-foreground truncate text-[11.5px] font-medium">{label}</dt>
               <dd
-                className={cn(
-                  "font-display text-xl leading-none font-bold tabular-nums",
-                  attention && "text-amber-200",
-                )}
+                className={cn("font-display text-xl leading-none font-bold tabular-nums", attention && "text-warning")}
               >
                 {value}
               </dd>
@@ -312,91 +470,52 @@ export default function AttendanceList({ initial, userId, realtime = null, switc
         </p>
       )}
 
-      <div className="flex items-baseline justify-between px-1">
-        <h2 className="text-muted-foreground text-[11px] font-semibold tracking-[0.08em] uppercase">
-          Uczestnicy · {listed}
-        </h2>
-        <span className="text-muted-foreground text-xs">Jest / Brak</span>
-      </div>
+      {hall && (
+        <div className="flex justify-end">
+          <MarkRemaining
+            count={remaining.length}
+            disabled={pending.length > 0}
+            onConfirm={() => void sendRemaining()}
+          />
+        </div>
+      )}
 
       {listed === 0 ? (
-        <p className="glass text-muted-foreground rounded-3xl p-5 text-sm">{emptyText}</p>
+        <>
+          {sectionHeader(`Uczestnicy · ${listed}`)}
+          <p className="glass text-muted-foreground rounded-3xl p-5 text-sm">{emptyText}</p>
+        </>
+      ) : mixed ? (
+        <>
+          {sectionHeader(`Uczestnicy · ${listed}`, true)}
+          <ul className="flex flex-col gap-2">{data.participants.map(renderRow)}</ul>
+        </>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {data.participants.map((p) => {
-            const sub = subtitle(p, mixed);
-            const busy = pending.includes(p.id);
-            const home = homeOf(p);
-            const state = stateOf(p);
-            const isPresent = p.mark?.status === "present";
-            const isAbsent = p.mark?.status === "absent";
-            const isAway = state === "away";
-            return (
-              <li
-                key={p.id}
-                data-tour="attendance-row"
-                className="glass flex items-center gap-2 rounded-xl py-2 pr-2 pl-2.5 sm:gap-3"
-              >
-                <span
-                  className={cn(
-                    // Decorative: hidden on the narrowest phones, where the name and status need the room.
-                    "bg-grad flex size-[38px] shrink-0 items-center justify-center rounded-[12px] text-[13px] font-semibold max-[389px]:hidden",
-                    (isAbsent || isAway) && "opacity-50",
-                  )}
-                  aria-hidden="true"
-                >
-                  {initials(p)}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="line-clamp-2 text-[14.5px] leading-snug font-semibold break-words">
-                    {p.firstName} {p.lastName}
-                  </span>
-                  <span className={cn("flex min-w-0 items-center gap-1.5 text-xs", sub.tone)}>
-                    {isAbsent && p.mark?.absenceReason ? (
-                      <AbsenceIcon reason={p.mark.absenceReason} className="-mx-0.5 size-3" />
-                    ) : (
-                      <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
-                    )}
-                    <span className="truncate">{sub.text}</span>
-                    {showQueued && queued.includes(p.id) && <QueuedBadge />}
-                  </span>
-                </span>
-                <MoveActions
-                  name={`${p.firstName} ${p.lastName}`}
-                  // Outside, everyone listed was moved here: they can only come back.
-                  mode={outside ? "return" : state === "absent" ? "none" : isAway ? "return" : "move"}
-                  rooms={data.rooms}
-                  currentRoomId={p.away?.roomId ?? home}
-                  disabled={busy}
-                  onMove={(roomId) => void sendMove(p, roomId, home)}
-                />
-                <div data-tour="attendance-toggles" className="bg-muted flex gap-0.5 rounded-[14px] p-[3px]">
-                  <button
-                    type="button"
-                    aria-label={`Obecny: ${p.firstName} ${p.lastName}`}
-                    aria-pressed={isPresent}
-                    disabled={busy || isAway || !home}
-                    onClick={() => void send(p, isPresent ? null : "present")}
-                    className={cn(toggleBase, isPresent ? "bg-grad" : "text-muted-foreground")}
-                  >
-                    <Check className="size-[18px]" strokeWidth={2.25} aria-hidden="true" />
-                  </button>
-                  <AbsenceMenu
-                    name={`${p.firstName} ${p.lastName}`}
-                    current={isAbsent ? (p.mark?.absenceReason ?? null) : undefined}
-                    disabled={busy || isAway || !home}
-                    onPick={(reason) => void send(p, reason ? "absent" : null, reason)}
-                    className={cn(
-                      toggleBase,
-                      isAbsent ? "bg-foreground text-background" : "text-muted-foreground",
-                      "data-[state=open]:ring-ring data-[state=open]:ring-2",
-                    )}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        // A workshop is checked again after the hall: who still needs a mark first, then who is
+        // here (and who went elsewhere), the day's absences folded away.
+        <>
+          {toCheck.length > 0 && (
+            <>
+              {sectionHeader(`Do sprawdzenia · ${toCheck.length}`, true)}
+              <ul className="flex flex-col gap-2">{toCheck.map(renderRow)}</ul>
+            </>
+          )}
+          {inWorkshop.length > 0 && (
+            <>
+              {sectionHeader(`W pracowni · ${inWorkshop.length}`, toCheck.length === 0)}
+              <ul className="flex flex-col gap-2">{inWorkshop.map(renderRow)}</ul>
+            </>
+          )}
+          {absentToday.length > 0 && (
+            <details className="group flex flex-col gap-2">
+              <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm px-1 text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                Nieobecni dziś · {absentToday.length}
+              </summary>
+              <ul className="mt-2 flex flex-col gap-2">{absentToday.map(renderRow)}</ul>
+            </details>
+          )}
+        </>
       )}
 
       {data.visitors.length > 0 && (

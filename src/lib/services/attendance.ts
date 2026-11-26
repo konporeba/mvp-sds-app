@@ -72,7 +72,9 @@ const SCREEN_ORDER: Record<AttendanceRoomKind, number> = { general: 0, workshop:
  * Active rooms with an attendance screen, for the switcher and the picker: halls first, then
  * workshops, then activities outside the facility, each kind in the order listRooms gives.
  */
-export async function listAttendanceRooms(supabase: SupabaseClient): Promise<ServiceResult<Room[]>> {
+export async function listAttendanceRooms(
+  supabase: SupabaseClient,
+): Promise<ServiceResult<(Room & { kind: AttendanceRoomKind })[]>> {
   const result = await listRooms(supabase);
   if (!result.ok) return result;
   return success(

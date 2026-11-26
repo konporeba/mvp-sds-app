@@ -110,23 +110,25 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
       </div>
 
       {/* Fixed layout: every column gets the same width and long workshop names wrap onto two lines,
-          so the whole plan fits without scrolling sideways (phones still scroll). Positioned, so it also
-          clips each Select's hidden native select (position: absolute), which would widen the page. */}
-      <div className="border-border relative overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-[560px] table-fixed border-collapse text-left text-sm">
+          so the whole plan fits without scrolling. Only narrow screens scroll sideways; from lg up the
+          box just clips its rounded corners, so no scroll bar appears. Each cell is positioned, so a
+          Select's hidden native select (position: absolute) stays inside its cell instead of
+          overflowing the box. */}
+      <div className="border-border relative overflow-x-auto rounded-xl border lg:overflow-hidden">
+        <table className="w-full min-w-[640px] table-fixed border-collapse text-left text-sm">
           <colgroup>
-            <col className="w-20" />
+            <col className="w-24" />
             {workshops.map((w) => (
               <col key={w.roomId} />
             ))}
           </colgroup>
           <thead>
-            <tr className="text-muted-foreground bg-accent/40 text-[11px] leading-tight font-semibold">
-              <th scope="col" className="px-2.5 py-2 align-bottom font-semibold">
+            <tr className="text-muted-foreground bg-accent/40 text-xs leading-tight font-semibold">
+              <th scope="col" className="px-3 py-3 align-bottom font-semibold">
                 Tydzień
               </th>
               {workshops.map((w) => (
-                <th key={w.roomId} scope="col" className="px-1 py-2 align-bottom font-semibold">
+                <th key={w.roomId} scope="col" className="px-2 py-3 align-bottom font-semibold">
                   <span className="line-clamp-2 break-words" title={w.name}>
                     {twoLines(w.name)}
                   </span>
@@ -137,20 +139,21 @@ export default function RotationGrid({ weeks, workshops, groups, cells, currentW
           <tbody>
             {byWeek.map(({ week, duplicates }) => (
               <tr key={week} className={cn("border-border border-t", week === currentWeek && "bg-accent/60")}>
-                <th scope="row" className="px-2.5 py-0.5 font-semibold whitespace-nowrap">
+                <th scope="row" className="px-3 py-2.5 font-semibold whitespace-nowrap">
                   {romanWeek(week)}
-                  {week === currentWeek && <span className="text-primary ml-1 text-[10px] font-semibold">teraz</span>}
+                  {week === currentWeek && <span className="text-primary ml-1.5 text-[11px] font-semibold">teraz</span>}
                 </th>
                 {workshops.map((w) => {
                   const k = key(week, w.roomId);
                   const value = values[k] ?? "";
                   const clash = value !== "" && duplicates.has(value);
                   return (
-                    <td key={w.roomId} className="px-1 py-0.5">
+                    <td key={w.roomId} className="relative px-1.5 py-2.5">
                       <Select
                         name={cellField(week, w.roomId)}
                         aria-label={`Tydzień ${romanWeek(week)}, ${w.name}`}
                         size="sm"
+                        className="h-10 px-2.5"
                         invalid={clash}
                         value={value}
                         onChange={(next) => {

@@ -294,3 +294,20 @@ export interface MonthlyTotalsGroup {
   groupName: string | null;
   participants: MonthlyTotal[];
 }
+
+/** Mirrors activity_hours.scope: one room, every workshop at once, or the whole facility. */
+export type ActivityScope = "room" | "workshops" | "facility";
+
+/** One slot of the activity hours ("Godziny zajęć"): a weekday's start and end for a room, all workshops or the facility. */
+export interface ActivitySlot {
+  id: string;
+  /** ISO weekday: 1 = Monday … 5 = Friday. */
+  weekday: number;
+  /** Warsaw wall-clock time, "HH:MM". */
+  startsAt: string;
+  endsAt: string;
+  scope: ActivityScope;
+  /** Set for a room slot; `archived` rooms are left out of the daily views. */
+  room: { id: string; name: string; kind: RoomKind; archived: boolean } | null;
+  title: string | null;
+}

@@ -1,5 +1,5 @@
-// Lets the workshop and overview screens open offline after one online visit.
-// Static assets are cache-first; the two screens and their list JSON are network-first
+// Lets the Obecność hub, the room screens and the overview open offline after one online visit.
+// Static assets are cache-first; those screens and their list JSON are network-first
 // with a cache fallback. Everything else (other APIs, POSTs, admin, auth) goes straight to the network.
 const VERSION = "v3";
 const ASSET_CACHE = `sds-assets-${VERSION}`;
@@ -16,7 +16,7 @@ function isAsset(url) {
 }
 
 function isPage(url) {
-  return url.pathname === "/participants" || url.pathname.startsWith("/workshop/");
+  return url.pathname === "/participants" || url.pathname === "/workshop" || url.pathname.startsWith("/workshop/");
 }
 
 function isDataApi(url) {

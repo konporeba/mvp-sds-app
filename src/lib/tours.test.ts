@@ -29,7 +29,7 @@ describe("tours", () => {
   });
 
   it("a caregiver's tour exists for every screen they can open", () => {
-    for (const path of ["/dashboard", "/workshop/x", "/participants", "/calendar", "/account"]) {
+    for (const path of ["/dashboard", "/workshop", "/workshop/x", "/participants", "/calendar", "/account"]) {
       const key = tourForPath(path, "caregiver");
       expect(key && toursFor("caregiver")).toContain(key);
     }
