@@ -385,17 +385,17 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 
 #### Automated
 
-- [x] 3.1 Lint passes: `npm run lint`
-- [x] 3.2 Type check passes: `npx astro check`
-- [x] 3.3 Unit tests pass: `npm test`
-- [x] 3.4 Build passes: `npm run build`
-- [x] 3.5 Database tests pass: `npx supabase test db`
+- [x] 3.1 Lint passes: `npm run lint` — 10d716e
+- [x] 3.2 Type check passes: `npx astro check` — 10d716e
+- [x] 3.3 Unit tests pass: `npm test` — 10d716e
+- [x] 3.4 Build passes: `npm run build` — 10d716e
+- [x] 3.5 Database tests pass: `npx supabase test db` — 10d716e
 
 #### Manual
 
-- [x] 3.6 As admin, Frekwencja shows the month grid; an unchecked past weekday reads "nie sprawdzono" and opens the day screen
-- [x] 3.7 On the day screen, "Pozostali obecni" marks everyone, one person is switched to absent "Chorobowe", and the totals change accordingly
-- [x] 3.8 A day in the month before the previous one opens read-only with all controls disabled
-- [x] 3.9 Going offline and tapping ✓ shows an error toast and leaves the mark unchanged
-- [x] 3.10 As a caregiver, `/admin/attendance/day` redirects to the dashboard
-- [x] 3.11 Layout works at 360px width in light and dark mode
+- [x] 3.6 As admin, Frekwencja shows the month grid; an unchecked past weekday reads "nie sprawdzono" and opens the day screen — 10d716e
+- [x] 3.7 On the day screen, "Pozostali obecni" marks everyone, one person is switched to absent "Chorobowe", and the totals change accordingly — 10d716e
+- [x] 3.8 A day in the month before the previous one opens read-only with all controls disabled — 10d716e
+- [x] 3.9 Going offline and tapping ✓ shows an error toast and leaves the mark unchanged — 10d716e
+- [x] 3.10 As a caregiver, `/admin/attendance/day` redirects to the dashboard — 10d716e
+- [x] 3.11 Layout works at 360px width in light and dark mode — 10d716e

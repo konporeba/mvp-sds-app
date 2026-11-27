@@ -1,9 +1,9 @@
 ---
 change_id: late-attendance-correction
 title: Let the admin correct attendance for past days
-status: implementing
+status: implemented
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-27
 archived_at: null
 ---
 
