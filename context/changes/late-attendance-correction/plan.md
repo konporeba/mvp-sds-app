@@ -359,6 +359,7 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 
 - Phase 1: `admin_set_attendance()` checks the window before the weekend, so a future day always reports `attendance_day_outside_window`. Group K's only cell in the test is in room A (a workshop hosts one group per week, primary key `(week, room_id)`).
 - Phase 2: the service also exports `isRefusal()` / `CorrectionRefusal` and `CORRECTION_RULE_MESSAGES` (the endpoint uses them for 422 vs 500). The smoke step "the correction screen renders for admin" moves to Phase 3, where the page exists.
+- Phase 3: an invalid `?date=` shows a notice ("Nie ma takiego dnia do pokazania.") with the link back to Frekwencja instead of redirecting: a top-level `return Astro.redirect()` crashes ESLint's `no-misused-promises`, and no other page redirects from frontmatter. The month grid cells show the day number plus an icon (✓ / ⚠ with the count / dashed circle), each with a full spoken label; the words ("komplet", "liczba osób do sprawdzenia", "nie sprawdzono") are in a legend under the grid, since they do not fit five columns at 360px. Smoke also checks that the month grid links the corrected day.
 
 ## Progress
 
@@ -375,26 +376,26 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 
 #### Automated
 
-- [x] 2.1 Unit tests pass: `npm test`
-- [x] 2.2 Type check passes: `npx astro check`
-- [x] 2.3 Lint passes: `npm run lint`
-- [x] 2.4 Smoke passes against a local server: `npm run smoke`
+- [x] 2.1 Unit tests pass: `npm test` — 256708a
+- [x] 2.2 Type check passes: `npx astro check` — 256708a
+- [x] 2.3 Lint passes: `npm run lint` — 256708a
+- [x] 2.4 Smoke passes against a local server: `npm run smoke` — 256708a
 
 ### Phase 3: Screens and docs
 
 #### Automated
 
-- [ ] 3.1 Lint passes: `npm run lint`
-- [ ] 3.2 Type check passes: `npx astro check`
-- [ ] 3.3 Unit tests pass: `npm test`
-- [ ] 3.4 Build passes: `npm run build`
-- [ ] 3.5 Database tests pass: `npx supabase test db`
+- [x] 3.1 Lint passes: `npm run lint`
+- [x] 3.2 Type check passes: `npx astro check`
+- [x] 3.3 Unit tests pass: `npm test`
+- [x] 3.4 Build passes: `npm run build`
+- [x] 3.5 Database tests pass: `npx supabase test db`
 
 #### Manual
 
-- [ ] 3.6 As admin, Frekwencja shows the month grid; an unchecked past weekday reads "nie sprawdzono" and opens the day screen
-- [ ] 3.7 On the day screen, "Pozostali obecni" marks everyone, one person is switched to absent "Chorobowe", and the totals change accordingly
-- [ ] 3.8 A day in the month before the previous one opens read-only with all controls disabled
-- [ ] 3.9 Going offline and tapping ✓ shows an error toast and leaves the mark unchanged
-- [ ] 3.10 As a caregiver, `/admin/attendance/day` redirects to the dashboard
-- [ ] 3.11 Layout works at 360px width in light and dark mode
+- [x] 3.6 As admin, Frekwencja shows the month grid; an unchecked past weekday reads "nie sprawdzono" and opens the day screen
+- [x] 3.7 On the day screen, "Pozostali obecni" marks everyone, one person is switched to absent "Chorobowe", and the totals change accordingly
+- [x] 3.8 A day in the month before the previous one opens read-only with all controls disabled
+- [x] 3.9 Going offline and tapping ✓ shows an error toast and leaves the mark unchanged
+- [x] 3.10 As a caregiver, `/admin/attendance/day` redirects to the dashboard
+- [x] 3.11 Layout works at 360px width in light and dark mode

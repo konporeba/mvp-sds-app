@@ -2,11 +2,13 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ABSENCE_STYLES } from "@/components/attendance/AbsenceMenu";
 import AppShell from "@/components/AppShell.astro";
+import AttendanceMonthDays from "@/components/AttendanceMonthDays.astro";
 import Notice from "@/components/Notice.astro";
 import Layout from "@/layouts/Layout.astro";
 import { currentMonth, monthLabel, nextMonth, parseMonth, previousMonth } from "@/lib/attendance-months";
 import { formatDate } from "@/lib/dates";
 import { facilityToday } from "@/lib/rotation";
+import { getMonthDays } from "@/lib/services/attendance-correction";
 import { getMonthlyTotals } from "@/lib/services/attendance-totals";
 import { createClient } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -19,9 +21,14 @@ const next = nextMonth(month, today);
 const running = month === currentMonth(today);
 
 const supabase = createClient(Astro.request.headers, Astro.cookies);
-const result = supabase ? await getMonthlyTotals(supabase, month) : null;
+const [result, daysResult] = supabase
+  ? await Promise.all([getMonthlyTotals(supabase, month), getMonthDays(supabase, month)])
+  : [null, null];
 const groups = result?.ok ? result.data : [];
 const loadError = result && !result.ok ? result.message : supabase ? null : "Baza danych jest chwilowo niedostępna.";
+// The day grid fails on its own: the totals stay.
+const days = daysResult?.ok ? daysResult.data : null;
+const daysError = daysResult && !daysResult.ok ? daysResult.message : null;
 
 const navLink =
   "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-sm border focus-visible:ring-2 focus-visible:outline-none";
@@ -65,6 +72,9 @@ const navOff = "flex size-11 shrink-0 items-center justify-center rounded-sm bor
           </span>
         )}
       </nav>
+
+      {!loadError && <Notice error={daysError} />}
+      {days && days.length > 0 && <AttendanceMonthDays month={month} today={today} days={days} />}
 
       {!loadError && groups.length > 0 && (
         <ul

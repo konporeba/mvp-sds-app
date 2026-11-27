@@ -1,0 +1,113 @@
+---
+// The Frekwencja month grid: each weekday up to today with how complete its check is, linking to
+// the day's correction screen (/admin/attendance/day). A state is never colour alone: each has its
+// icon and its word (the word is in the legend and read out for each day).
+import { Check, CircleDashed, CircleAlert } from "lucide-react";
+import { monthWeeks } from "@/lib/attendance-correction";
+import { formatDate } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+import type { MonthDay } from "@/types";
+
+interface Props {
+  month: string;
+  today: string;
+  days: MonthDay[];
+}
+
+const { month, today, days } = Astro.props;
+const byDay = new Map(days.map((d) => [d.day, d]));
+const weeks = monthWeeks(month, today);
+const anyEditable = days.some((d) => d.editable);
+
+type State = "complete" | "partial" | "unchecked" | "empty";
+
+function stateOf(day: MonthDay): State {
+  if (day.unmarked === 0) return day.present + day.absent > 0 ? "complete" : "empty";
+  return day.present + day.absent === 0 ? "unchecked" : "partial";
+}
+
+function describe(day: MonthDay) {
+  const state = stateOf(day);
+  if (state === "complete") return "komplet";
+  if (state === "partial") return `${day.unmarked} do sprawdzenia`;
+  if (state === "unchecked") return "nie sprawdzono";
+  return "brak uczestników";
+}
+
+const WEEKDAYS = ["Pn", "Wt", "Śr", "Cz", "Pt"];
+---
+
+<section class="glass rounded-3xl p-4 sm:p-5" aria-labelledby="month-days-title">
+  <div class="mb-3 flex flex-col gap-0.5">
+    <h3 id="month-days-title" class="text-label text-[13px] font-semibold">
+      Dni miesiąca
+    </h3>
+    <p class="text-muted-foreground text-xs">
+      {anyEditable
+        ? "Wybierz dzień, aby sprawdzić albo poprawić obecność."
+        : "Wybierz dzień, aby przejrzeć obecność. Poprawiać można dni bieżącego i poprzedniego miesiąca."}
+    </p>
+  </div>
+
+  <div class="grid grid-cols-5 gap-1.5 sm:gap-2">
+    {WEEKDAYS.map((name) => (
+      <span class="text-muted-foreground text-center text-[11px] font-semibold" aria-hidden="true">
+        {name}
+      </span>
+    ))}
+    {weeks.flat().map((iso) => {
+      const day = iso ? byDay.get(iso) : undefined;
+      if (!iso || !day) return <span aria-hidden="true" />;
+      const state = stateOf(day);
+      const isToday = iso === today;
+      return (
+        <a
+          href={`/admin/attendance/day?date=${iso}`}
+          aria-label={`${formatDate(iso)}${isToday ? " (dziś)" : ""}: ${describe(day)}`}
+          aria-current={isToday ? "date" : undefined}
+          class:list={cn(
+            "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+            isToday && "border-primary ring-primary ring-1",
+            state === "unchecked" && "bg-warning-soft",
+          )}
+        >
+          <span class="text-[15px] font-semibold tabular-nums">{Number(iso.slice(8))}</span>
+          {state === "complete" && <Check className="text-success size-3.5" aria-hidden="true" />}
+          {state === "partial" && (
+            <span
+              class="text-warning flex items-center gap-0.5 text-[11px] font-semibold tabular-nums"
+              aria-hidden="true"
+            >
+              <CircleAlert className="size-3" />
+              {day.unmarked}
+            </span>
+          )}
+          {state === "unchecked" && <CircleDashed className="text-warning size-3.5" aria-hidden="true" />}
+          {state === "empty" && (
+            <span class="text-muted-foreground text-[11px]" aria-hidden="true">
+              –
+            </span>
+          )}
+        </a>
+      );
+    })}
+  </div>
+
+  <ul
+    class="text-muted-foreground mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
+    aria-label="Oznaczenia dni"
+  >
+    <li class="flex items-center gap-1.5">
+      <Check className="text-success size-3.5" aria-hidden="true" />
+      komplet
+    </li>
+    <li class="flex items-center gap-1.5">
+      <CircleAlert className="text-warning size-3.5" aria-hidden="true" />
+      liczba osób do sprawdzenia
+    </li>
+    <li class="flex items-center gap-1.5">
+      <CircleDashed className="text-warning size-3.5" aria-hidden="true" />
+      nie sprawdzono
+    </li>
+  </ul>
+</section>

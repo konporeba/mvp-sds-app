@@ -242,6 +242,16 @@ async function correctionSteps(admin, caregiver, participantId) {
     () => admin("/api/admin/attendance", { method: "POST", json: { day: "nope", marks: [] } }),
     { status: 400 },
   );
+  await step("the correction screen renders for admin", () => admin(`/admin/attendance/day?date=${day}`), {
+    status: 200,
+    check: (r) => r.body.includes("Korekta obecności"),
+    label: "200 with the correction screen",
+  });
+  await step("the month grid links the day", () => admin(`/admin/attendance?month=${day.slice(0, 7)}`), {
+    status: 200,
+    check: (r) => r.body.includes(`/admin/attendance/day?date=${day}`),
+    label: "200 linking the day",
+  });
   await step("correction API forbids a caregiver (GET)", () => caregiver(`/api/admin/attendance?day=${day}`), {
     status: 403,
   });
