@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PARTICIPANT_ARCHIVED } from "@/lib/services/attendance";
 import {
   ADMIN_ONLY,
+  ALREADY_MARKED,
+  BEFORE_JOINING,
   correctAttendance,
   DAY_OUTSIDE_WINDOW,
   DAY_WEEKEND,
@@ -134,8 +136,19 @@ describe("getMonthDays", () => {
 });
 
 describe("correctAttendance", () => {
-  it("saves each mark and keeps the order, dropping a type from a mark that is not absent", async () => {
-    const { supabase, calls } = fakeSupabase({ data: "2026-11-26T10:00:00Z", error: null });
+  const answered = (rows: [string, string | null, string | null][]) => ({
+    data: rows.map(([participant_id, error_code, error_message]) => ({ participant_id, error_code, error_message })),
+    error: null,
+  });
+
+  it("sends every mark in one call, dropping a type from a mark that is not absent", async () => {
+    const { supabase, calls } = fakeSupabase(
+      answered([
+        ["a", null, null],
+        ["b", null, null],
+        ["c", null, null],
+      ]),
+    );
     const results = await correctAttendance(supabase, "2026-11-20", [
       { participantId: "a", status: "present", absenceReason: "sick" },
       { participantId: "b", status: "absent", absenceReason: "excused" },
@@ -146,30 +159,48 @@ describe("correctAttendance", () => {
       { participantId: "b", ok: true },
       { participantId: "c", ok: true },
     ]);
-    expect(calls.map((c) => c.args)).toEqual([
-      { p_participant_id: "a", p_day: "2026-11-20", p_status: "present", p_absence_reason: null },
-      { p_participant_id: "b", p_day: "2026-11-20", p_status: "absent", p_absence_reason: "excused" },
-      { p_participant_id: "c", p_day: "2026-11-20", p_status: null, p_absence_reason: null },
+    expect(calls).toEqual([
+      {
+        name: "admin_set_attendance_many",
+        args: {
+          p_day: "2026-11-20",
+          p_marks: [
+            { participantId: "a", status: "present", absenceReason: null },
+            { participantId: "b", status: "absent", absenceReason: "excused" },
+            { participantId: "c", status: null, absenceReason: null },
+          ],
+          p_only_unmarked: false,
+        },
+      },
     ]);
   });
 
-  it("answers each refused mark with its rule, and an unexpected error generically", async () => {
+  it("passes only-unmarked for the bulk action", async () => {
+    const { supabase, calls } = fakeSupabase(answered([["a", "23514", "attendance_already_marked"]]));
+    const results = await correctAttendance(supabase, "2026-11-20", [{ participantId: "a", status: "present" }], {
+      onlyUnmarked: true,
+    });
+    expect(calls[0].args.p_only_unmarked).toBe(true);
+    expect(results).toEqual([{ participantId: "a", ok: false, message: ALREADY_MARKED }]);
+  });
+
+  it("answers each refused mark with its rule, and an unexpected error generically, in the order sent", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const errors: Record<string, { code: string; message: string }> = {
-      a: { code: "23514", message: "attendance_day_outside_window" },
-      b: { code: "23514", message: "attendance_day_weekend" },
-      c: { code: "23514", message: "attendance_no_workshop" },
-      d: { code: "23514", message: "attendance_participant_archived" },
-      e: { code: "XX000", message: "boom" },
-    };
-    const { supabase } = fakeSupabase((args) => ({
-      data: null,
-      error: errors[args.p_participant_id as string] ?? null,
-    }));
+    const { supabase } = fakeSupabase(
+      answered([
+        ["g", "23514", "attendance_before_joining"],
+        ["f", null, null],
+        ["e", "XX000", "boom"],
+        ["d", "23514", "attendance_participant_archived"],
+        ["c", "23514", "attendance_no_workshop"],
+        ["b", "23514", "attendance_day_weekend"],
+        ["a", "23514", "attendance_day_outside_window"],
+      ]),
+    );
     const results = await correctAttendance(
       supabase,
       "2026-11-21",
-      ["a", "b", "c", "d", "e", "f"].map((participantId) => ({ participantId, status: "present" as const })),
+      ["a", "b", "c", "d", "e", "f", "g", "h"].map((participantId) => ({ participantId, status: "present" as const })),
     );
     expect(results).toEqual([
       { participantId: "a", ok: false, message: DAY_OUTSIDE_WINDOW },
@@ -178,6 +209,21 @@ describe("correctAttendance", () => {
       { participantId: "d", ok: false, message: PARTICIPANT_ARCHIVED },
       { participantId: "e", ok: false, message: SAVE_FAILED },
       { participantId: "f", ok: true },
+      { participantId: "g", ok: false, message: BEFORE_JOINING },
+      // No answer for a mark is never reported as saved.
+      { participantId: "h", ok: false, message: SAVE_FAILED },
+    ]);
+  });
+
+  it("refuses every mark when the call itself is refused", async () => {
+    const { supabase } = fakeSupabase({ data: null, error: { code: "42501", message: "only the admin" } });
+    const results = await correctAttendance(supabase, "2026-11-20", [
+      { participantId: "a", status: "present" },
+      { participantId: "b", status: null },
+    ]);
+    expect(results).toEqual([
+      { participantId: "a", ok: false, message: ADMIN_ONLY },
+      { participantId: "b", ok: false, message: ADMIN_ONLY },
     ]);
   });
 });

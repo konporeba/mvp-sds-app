@@ -7,18 +7,23 @@ import { failure, success, type ServiceResult } from "@/lib/services/result";
 import type { AbsenceReason, AttendanceStatus, CorrectionDay, CorrectionGroup, MonthDay } from "@/types";
 
 // The admin's late attendance correction. Every rule (admin only, weekdays from the 1st of the
-// previous month to today, the workshop the mark is stored in) is in the database functions
-// admin_set_attendance(), attendance_day() and attendance_month_days(); this maps their rows.
+// previous month to today, not before the participant was added, the workshop the mark is stored
+// in) is in the database functions admin_set_attendance_many(), attendance_day() and
+// attendance_month_days(); this maps their rows.
 
 export const DAY_OUTSIDE_WINDOW = "Można poprawiać tylko bieżący i poprzedni miesiąc.";
 export const DAY_WEEKEND = "W weekendy ŚDS jest nieczynny.";
 export const NO_WORKSHOP = "Grupa uczestnika nie ma pracowni w planie tego dnia.";
 export const ADMIN_ONLY = "Tylko administrator może poprawiać obecność.";
+export const BEFORE_JOINING = "Uczestnik został dodany później niż ten dzień.";
+export const ALREADY_MARKED = "Ktoś już oznaczył tę osobę w międzyczasie.";
 
 const CORRECTION_ERRORS = {
   attendance_day_outside_window: DAY_OUTSIDE_WINDOW,
   attendance_day_weekend: DAY_WEEKEND,
   attendance_no_workshop: NO_WORKSHOP,
+  attendance_before_joining: BEFORE_JOINING,
+  attendance_already_marked: ALREADY_MARKED,
   attendance_participant_archived: PARTICIPANT_ARCHIVED,
   "23503": MARK_TARGET_MISSING,
   "42501": ADMIN_ONLY,
@@ -41,6 +46,12 @@ interface DayRow {
   marked_at: string | null;
   marked_by_first_name: string | null;
   marked_by_last_name: string | null;
+}
+
+interface MarkResultRow {
+  participant_id: string;
+  error_code: string | null;
+  error_message: string | null;
 }
 
 interface MonthDayRow {
@@ -128,26 +139,42 @@ export function isRefusal(result: CorrectionResult): result is CorrectionRefusal
   return !result.ok;
 }
 
+function refusal(participantId: string, error: { code: string; message: string }): CorrectionResult {
+  const result = failure("attendance_correction_failed", error as PostgrestError, CORRECTION_ERRORS);
+  return { participantId, ok: false, message: result.ok ? "" : result.message };
+}
+
 /**
- * Saves each mark on its own (concurrently), so one refused mark does not stop the others.
- * The results keep the order of `marks`.
+ * Saves the marks in one database call (one request from the Worker, whatever the list's size);
+ * each mark is answered on its own, so one refused mark does not stop the others. With
+ * `onlyUnmarked` a participant who already has a mark that day is left as they are. The results
+ * keep the order of `marks`.
  */
 export async function correctAttendance(
   supabase: SupabaseClient,
   day: string,
   marks: CorrectionMark[],
+  { onlyUnmarked = false }: { onlyUnmarked?: boolean } = {},
 ): Promise<CorrectionResult[]> {
-  return Promise.all(
-    marks.map(async (mark): Promise<CorrectionResult> => {
-      const { error } = await supabase.rpc("admin_set_attendance", {
-        p_participant_id: mark.participantId,
-        p_day: day,
-        p_status: mark.status,
-        p_absence_reason: mark.status === "absent" ? (mark.absenceReason ?? null) : null,
-      });
-      if (!error) return { participantId: mark.participantId, ok: true };
-      const result = failure("attendance_correction_failed", error, CORRECTION_ERRORS);
-      return { participantId: mark.participantId, ok: false, message: result.ok ? "" : result.message };
-    }),
-  );
+  const response: { data: unknown; error: PostgrestError | null } = await supabase.rpc("admin_set_attendance_many", {
+    p_day: day,
+    p_marks: marks.map((mark) => ({
+      participantId: mark.participantId,
+      status: mark.status,
+      absenceReason: mark.status === "absent" ? (mark.absenceReason ?? null) : null,
+    })),
+    p_only_unmarked: onlyUnmarked,
+  });
+  if (response.error) {
+    const whole = refusal("", response.error);
+    return marks.map((mark) => ({ ...whole, participantId: mark.participantId }));
+  }
+
+  const answers = new Map((response.data as MarkResultRow[]).map((row) => [row.participant_id, row]));
+  return marks.map((mark): CorrectionResult => {
+    const answer = answers.get(mark.participantId);
+    if (!answer) return refusal(mark.participantId, { code: "", message: "no answer for this mark" });
+    if (answer.error_code === null) return { participantId: mark.participantId, ok: true };
+    return refusal(mark.participantId, { code: answer.error_code, message: answer.error_message ?? "" });
+  });
 }

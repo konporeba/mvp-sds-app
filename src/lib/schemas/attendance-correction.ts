@@ -2,8 +2,9 @@ import { z } from "zod";
 import { ABSENCE_REASONS, ATTENDANCE_STATUSES } from "@/types";
 
 // Body of POST /api/admin/attendance: the admin's corrections for one day. `status: null` clears
-// the participant's mark. Whether the day may be corrected (weekday, current or previous month)
-// is decided by admin_set_attendance(), which answers each mark on its own.
+// the participant's mark; `onlyUnmarked` ("Pozostali obecni") leaves anyone already marked as they
+// are. Whether the day may be corrected (weekday, current or previous month) is decided by
+// admin_set_attendance_many(), which answers each mark on its own.
 
 export const MAX_CORRECTIONS = 200;
 
@@ -22,6 +23,7 @@ export const correctionSchema = z.object({
     .refine((marks) => new Set(marks.map((m) => m.participantId)).size === marks.length, {
       message: "Każdy uczestnik może być tylko raz.",
     }),
+  onlyUnmarked: z.boolean().optional(),
 });
 
 export type CorrectionInput = z.infer<typeof correctionSchema>;

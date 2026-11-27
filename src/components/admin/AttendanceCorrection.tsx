@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import AbsenceMenu, { ABSENCE_STYLES, AbsenceIcon, absenceText } from "@/components/attendance/AbsenceMenu";
 import MarkRemaining from "@/components/attendance/MarkRemaining";
 import { remainingToMark } from "@/lib/attendance-hub";
@@ -10,7 +10,9 @@ import type { AbsenceReason, AttendanceStatus, CorrectionDay, CorrectionRow } fr
 
 // The admin's correction of a past day (/admin/attendance/day). Every change is sent straight to
 // /api/admin/attendance, which answers with the day as stored: there is no offline queue here,
-// so a failed save leaves the row as it was and says so.
+// so a failed save leaves the row as it was and says so. Only the newest request's answer replaces
+// the list, so a slow earlier answer never shows an older state. "Pozostali obecni" only fills in
+// who is still unmarked in the database: a mark made elsewhere since the page loaded stays.
 
 interface Props {
   initial: CorrectionDay;
@@ -31,6 +33,7 @@ interface SaveResponse {
 const OFFLINE = "Brak połączenia. Zmiana nie została zapisana.";
 const SAVE_FAILED = "Nie udało się zapisać. Spróbuj ponownie.";
 const SESSION_ENDED = "Sesja wygasła. Zaloguj się ponownie.";
+const RELOAD_FAILED = "Zapisano, ale nie udało się odświeżyć listy. Odśwież stronę.";
 
 const markedTime = new Intl.DateTimeFormat("pl-PL", {
   timeZone: "Europe/Warsaw",
@@ -70,52 +73,75 @@ function marked(count: number) {
 export default function AttendanceCorrection({ initial }: Props) {
   const [data, setData] = useState(initial);
   const [pending, setPending] = useState<string[]>([]);
+  // The number of the newest save: only its answer replaces the list.
+  const latest = useRef(0);
   const rows = data.groups.flatMap((g) => g.participants);
   const active = rows.filter((r) => !r.archived);
   const present = rows.filter((r) => r.mark?.status === "present").length;
   const absent = rows.filter((r) => r.mark?.status === "absent").length;
-  const unmarked = active.filter((r) => r.mark === null).length;
+  // Who could be marked but is not: the same people as the month grid and "Pozostali obecni".
+  const unmarked = active.filter((r) => r.mark === null && r.workshop !== null).length;
   const remaining = data.editable ? remainingToMark(active.map((r) => ({ ...r, away: null }))) : [];
 
-  async function reload() {
-    const response = await fetch(`/api/admin/attendance?day=${encodeURIComponent(data.day)}`);
-    if (response.ok) setData((await response.json()) as CorrectionDay);
+  /** Reads the day again; false when it could not. */
+  async function reload(request: number) {
+    try {
+      const response = await fetch(`/api/admin/attendance?day=${encodeURIComponent(data.day)}`);
+      if (!response.ok) return false;
+      const day = (await response.json()) as CorrectionDay;
+      if (request === latest.current) setData(day);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
-  async function save(corrections: Correction[]) {
+  async function save(corrections: Correction[], { onlyUnmarked = false } = {}) {
     const ids = corrections.map((c) => c.participantId);
+    const request = ++latest.current;
     setPending((current) => [...current, ...ids]);
+    let body: SaveResponse | null;
+    let response: Response;
     try {
-      const response = await fetch("/api/admin/attendance", {
+      response = await fetch("/api/admin/attendance", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ day: data.day, marks: corrections }),
+        body: JSON.stringify({ day: data.day, marks: corrections, onlyUnmarked }),
       });
-      const body = (await response.json().catch(() => null)) as SaveResponse | null;
-      if (response.status === 401 || response.status === 403) {
-        showToast({ tone: "error", text: SESSION_ENDED });
-        return;
-      }
-      if (!response.ok) {
-        showToast({ tone: "error", text: body?.error ?? SAVE_FAILED });
-        return;
-      }
-      if (body?.day) setData(body.day);
-      else await reload();
-      const refused = body?.results?.filter((r) => !r.ok) ?? [];
-      if (refused.length > 0) {
-        showToast({
-          tone: "error",
-          text: `Nie zapisano dla: ${marked(refused.length)}. ${refused[0].message ?? SAVE_FAILED}`,
-        });
-      } else if (corrections.length > 1) {
-        showToast({ tone: "success", text: `Oznaczono jako obecne: ${marked(corrections.length)}.` });
-      }
+      body = (await response.json().catch(() => null)) as SaveResponse | null;
     } catch {
       showToast({ tone: "error", text: OFFLINE });
-    } finally {
+      // An earlier answer may have been skipped for this one: catch up when possible.
+      if (request === latest.current) await reload(request);
       setPending((current) => current.filter((id) => !ids.includes(id)));
+      return;
     }
+
+    if (response.status === 401 || response.status === 403) {
+      showToast({ tone: "error", text: SESSION_ENDED });
+    } else {
+      // Every answer from the database carries the day as stored; apply only the newest one.
+      if (body?.day) {
+        if (request === latest.current) setData(body.day);
+      } else if (response.ok && !(await reload(request))) {
+        showToast({ tone: "error", text: RELOAD_FAILED });
+      }
+      const results = body?.results ?? [];
+      const refused = results.filter((r) => !r.ok);
+      const saved = results.length - refused.length;
+      if (refused.length > 0) {
+        const done = onlyUnmarked && saved > 0 ? `Oznaczono jako obecne: ${marked(saved)}. ` : "";
+        showToast({
+          tone: "error",
+          text: `${done}Nie zapisano dla: ${marked(refused.length)}. ${refused[0].message ?? SAVE_FAILED}`,
+        });
+      } else if (!response.ok) {
+        showToast({ tone: "error", text: body?.error ?? SAVE_FAILED });
+      } else if (onlyUnmarked) {
+        showToast({ tone: "success", text: `Oznaczono jako obecne: ${marked(saved)}.` });
+      }
+    }
+    setPending((current) => current.filter((id) => !ids.includes(id)));
   }
 
   function renderRow(row: CorrectionRow) {
@@ -193,7 +219,12 @@ export default function AttendanceCorrection({ initial }: Props) {
         <MarkRemaining
           count={remaining.length}
           disabled={remaining.some((r) => pending.includes(r.id))}
-          onConfirm={() => void save(remaining.map((r) => ({ participantId: r.id, status: "present" })))}
+          onConfirm={() =>
+            void save(
+              remaining.map((r) => ({ participantId: r.id, status: "present" })),
+              { onlyUnmarked: true },
+            )
+          }
         />
       </section>
 

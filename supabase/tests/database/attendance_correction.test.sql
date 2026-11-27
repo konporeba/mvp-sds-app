@@ -1,13 +1,14 @@
 -- Late attendance correction: admin_set_attendance() (admin only, weekdays from the 1st of the
--- previous Warsaw month to today, stores that day's workshop, beats older queued taps), the
--- readers attendance_day() and attendance_month_days(), and rotation_week_on(), which
--- current_rotation_week() is now built on.
+-- previous Warsaw month to today, not before the participant was added, stores that day's
+-- workshop, beats older queued taps, "only unmarked" for the bulk action), its list form
+-- admin_set_attendance_many(), the readers attendance_day() and attendance_month_days(), and
+-- rotation_week_on(), which current_rotation_week() is now built on.
 -- Run with: npx supabase test db
 begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(42);
 
 -- Setup (as postgres). Demote any real local admin; the transaction rolls back.
 update public.profiles set role = 'caregiver' where role = 'admin';
@@ -57,6 +58,12 @@ insert into public.participants (id, first_name, last_name, group_id, archived_a
   ('58000000-0000-0000-0000-000000000005', 'Correction', 'Pięć', '48000000-0000-0000-0000-000000000002', null),
   ('58000000-0000-0000-0000-000000000006', 'Correction', 'Archiwum bez', '48000000-0000-0000-0000-000000000001', now());
 
+-- Everyone above joined months ago; Nowy was added today, so no earlier day is theirs.
+update public.participants set created_at = now() - interval '4 months'
+where id::text like '58000000-%';
+insert into public.participants (id, first_name, last_name, group_id) values
+  ('58000000-0000-0000-0000-000000000007', 'Correction', 'Nowy', '48000000-0000-0000-0000-000000000001');
+
 -- The days the tests use, relative to today (Warsaw).
 create temp table d as
 select
@@ -90,6 +97,11 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select throws_ok(
   $$ select public.admin_set_attendance('58000000-0000-0000-0000-000000000001', (select last_mon from d), 'present') $$,
   '42501', null, 'a caregiver cannot correct attendance'
+);
+select throws_ok(
+  $$ select * from public.admin_set_attendance_many((select last_mon from d),
+       '[{"participantId":"58000000-0000-0000-0000-000000000001","status":"present"}]') $$,
+  '42501', null, 'a caregiver cannot correct a list of marks'
 );
 select throws_ok(
   $$ select * from public.attendance_day((select last_mon from d)) $$,
@@ -176,6 +188,30 @@ select throws_ok(
   $$ select public.admin_set_attendance('58000000-0000-0000-0000-0000000000ff', (select last_mon from d), 'present') $$,
   '23503', null, 'an unknown participant is refused'
 );
+select throws_ok(
+  $$ select public.admin_set_attendance('58000000-0000-0000-0000-000000000004', (select last_mon from d), null) $$,
+  '23514', 'attendance_participant_archived', 'an archived participant''s mark cannot be cleared'
+);
+select throws_ok(
+  $$ select public.admin_set_attendance('58000000-0000-0000-0000-0000000000ff', (select last_mon from d), null) $$,
+  '23503', null, 'clearing an unknown participant is refused'
+);
+select throws_ok(
+  $$ select public.admin_set_attendance('58000000-0000-0000-0000-000000000007', (select last_mon from d), 'present') $$,
+  '23514', 'attendance_before_joining', 'a day before the participant was added cannot be marked'
+);
+
+-- "Only unmarked" leaves an existing mark as it is.
+select throws_ok(
+  $$ select public.admin_set_attendance('58000000-0000-0000-0000-000000000001', (select last_mon from d), 'absent', 'sick', true) $$,
+  '23514', 'attendance_already_marked', 'only-unmarked refuses a day that already has a mark'
+);
+select is(
+  (select m.status::text from public.attendance_marks m, d
+   where m.participant_id = '58000000-0000-0000-0000-000000000001' and m.day = d.last_mon),
+  'present',
+  'the refused only-unmarked write left the mark unchanged'
+);
 
 -- K has no cell last week: its cell this week is used.
 select public.admin_set_attendance('58000000-0000-0000-0000-000000000005', last_mon, 'present') from d;
@@ -215,6 +251,53 @@ select is(
   'a correction with no status clears the mark'
 );
 
+select public.admin_set_attendance('58000000-0000-0000-0000-000000000002', recent, 'present', null, true) from d;
+
+select is(
+  (select m.status::text from public.attendance_marks m, d
+   where m.participant_id = '58000000-0000-0000-0000-000000000002' and m.day = d.recent),
+  'present',
+  'only-unmarked fills in a missing mark'
+);
+
+-- admin_set_attendance_many: each mark answered in order; a refused one leaves the others saved.
+select results_eq(
+  $$ select participant_id, error_code, error_message
+     from public.admin_set_attendance_many((select recent from d), '[
+       {"participantId":"58000000-0000-0000-0000-000000000001","status":"absent","absenceReason":"sick"},
+       {"participantId":"58000000-0000-0000-0000-000000000003","status":"present"},
+       {"participantId":"58000000-0000-0000-0000-000000000007","status":"present"}
+     ]') $$,
+  $$ values
+       ('58000000-0000-0000-0000-000000000001', null::text, null::text),
+       ('58000000-0000-0000-0000-000000000003', '23514', 'attendance_no_workshop'),
+       ('58000000-0000-0000-0000-000000000007', '23514', 'attendance_before_joining') $$,
+  'a list of marks is answered mark by mark, in order'
+);
+select is(
+  (select m.status::text || '/' || m.absence_reason::text from public.attendance_marks m, d
+   where m.participant_id = '58000000-0000-0000-0000-000000000001' and m.day = d.recent),
+  'absent/sick',
+  'the saved mark of the list is stored'
+);
+select results_eq(
+  $$ select participant_id, error_message
+     from public.admin_set_attendance_many((select recent from d), '[
+       {"participantId":"58000000-0000-0000-0000-000000000001","status":"present"},
+       {"participantId":"58000000-0000-0000-0000-000000000005","status":"present"}
+     ]', true) $$,
+  $$ values
+       ('58000000-0000-0000-0000-000000000001', 'attendance_already_marked'),
+       ('58000000-0000-0000-0000-000000000005', null::text) $$,
+  'only-unmarked in a list skips who is already marked and marks the rest'
+);
+select is(
+  (select m.status::text from public.attendance_marks m, d
+   where m.participant_id = '58000000-0000-0000-0000-000000000001' and m.day = d.recent),
+  'absent',
+  'the skipped mark stays as it was'
+);
+
 -- attendance_day
 select set_eq(
   $$ select participant_id from public.attendance_day((select last_mon from d))
@@ -225,7 +308,7 @@ select set_eq(
        ('58000000-0000-0000-0000-000000000003'::uuid),
        ('58000000-0000-0000-0000-000000000004'::uuid),
        ('58000000-0000-0000-0000-000000000005'::uuid) $$,
-  'the day lists every active participant and archived ones marked that day'
+  'the day lists active participants added by then and archived ones marked that day'
 );
 select results_eq(
   $$ select status::text, marked_by_first_name, marked_by_last_name, room_name, group_name
@@ -255,7 +338,13 @@ select results_eq(
      from public.attendance_month_days((select last_mon from d))
      where day = (select last_mon from d) $$,
   $$ values (2, 1, 1, true) $$,
-  'a day counts marks by status and the active participants who could be marked but are not'
+  'a day counts marks by status and the participants who could be marked but are not'
+);
+select results_eq(
+  $$ select editable from public.attendance_month_days((select first_open from d))
+     where day = (select first_open from d) $$,
+  $$ values (true) $$,
+  'the first weekday of the previous month is editable'
 );
 select results_eq(
   $$ select editable from public.attendance_month_days((select last_closed from d))
@@ -276,7 +365,8 @@ select ok(
 reset role;
 
 select ok(
-  not has_function_privilege('anon', 'public.admin_set_attendance(uuid, date, public.attendance_status, public.absence_reason)', 'execute')
+  not has_function_privilege('anon', 'public.admin_set_attendance(uuid, date, public.attendance_status, public.absence_reason, boolean)', 'execute')
+  and not has_function_privilege('anon', 'public.admin_set_attendance_many(date, jsonb, boolean)', 'execute')
   and not has_function_privilege('anon', 'public.attendance_day(date)', 'execute')
   and not has_function_privilege('anon', 'public.attendance_month_days(date)', 'execute')
   and not has_function_privilege('anon', 'public.rotation_week_on(date)', 'execute')
@@ -284,7 +374,8 @@ select ok(
   'anon cannot call the correction functions'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.admin_set_attendance(uuid, date, public.attendance_status, public.absence_reason)', 'execute')
+  has_function_privilege('authenticated', 'public.admin_set_attendance(uuid, date, public.attendance_status, public.absence_reason, boolean)', 'execute')
+  and has_function_privilege('authenticated', 'public.admin_set_attendance_many(date, jsonb, boolean)', 'execute')
   and has_function_privilege('authenticated', 'public.attendance_day(date)', 'execute')
   and has_function_privilege('authenticated', 'public.attendance_month_days(date)', 'execute'),
   'signed-in users can call them (the functions check the admin themselves)'

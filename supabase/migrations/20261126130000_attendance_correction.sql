@@ -13,9 +13,17 @@
 --                                    definer, checks is_admin() itself; stores that day's workshop,
 --                                    marked_by = the admin and marked_at = now(), so it beats any
 --                                    older queued tap that arrives afterwards. A null status clears.
+--                                    Never before the day the participant was added (created_at,
+--                                    Warsaw). With p_only_unmarked it only fills in a missing mark
+--                                    ("Pozostali obecni" on a screen that may be out of date).
+--   admin_set_attendance_many(...)   the same for a list of marks in one call and one transaction,
+--                                    answering each mark on its own (the Worker makes one request).
 --   attendance_day(day)              the correction screen's list (admin only).
 --   attendance_month_days(month)     per weekday of a month up to today: present, absent and still
 --                                    unmarked counts, and whether the day can be corrected (admin only).
+--
+-- A participant can be marked on a day when they are active, were added on or before it and their
+-- group has a workshop that day (workshop_on); the list, the month's counts and the writer agree.
 --
 -- Additive: current_rotation_week() keeps its signature and result, so the deployed code is
 -- unaffected. check_attendance_mark() is unchanged: it refuses archived participants, and for a
@@ -91,12 +99,14 @@ revoke execute on function public.attendance_correction_window_start() from publ
 grant execute on function public.attendance_correction_window_start() to authenticated;
 
 -- The admin's correction of one participant's mark on a day (p_status null clears it). Returns
--- when the mark was made, or null when cleared.
+-- when the mark was made, or null when cleared. With p_only_unmarked a day that already has a mark
+-- is left as it is (attendance_already_marked).
 create function public.admin_set_attendance(
   p_participant_id uuid,
   p_day date,
   p_status public.attendance_status,
-  p_absence_reason public.absence_reason default null
+  p_absence_reason public.absence_reason default null,
+  p_only_unmarked boolean default false
 )
 returns timestamptz
 language plpgsql
@@ -120,11 +130,7 @@ begin
     raise exception 'attendance_day_weekend' using errcode = 'check_violation';
   end if;
 
-  if p_status is null then
-    delete from public.attendance_marks where participant_id = p_participant_id and day = p_day;
-    return null;
-  end if;
-
+  -- An archived participant's marks stay as they are: no new mark and no clear.
   select * into participant from public.participants where id = p_participant_id;
   if not found then
     raise exception 'participant not found' using errcode = '23503';
@@ -132,9 +138,29 @@ begin
   if participant.archived_at is not null then
     raise exception 'attendance_participant_archived' using errcode = 'check_violation';
   end if;
+
+  if p_status is null then
+    delete from public.attendance_marks where participant_id = p_participant_id and day = p_day;
+    return null;
+  end if;
+
+  if (participant.created_at at time zone 'Europe/Warsaw')::date > p_day then
+    raise exception 'attendance_before_joining' using errcode = 'check_violation';
+  end if;
   room := case when participant.group_id is not null then public.workshop_on(participant.group_id, p_day) end;
   if room is null then
     raise exception 'attendance_no_workshop' using errcode = 'check_violation';
+  end if;
+
+  if p_only_unmarked then
+    insert into public.attendance_marks (participant_id, day, status, absence_reason, room_id, marked_by, marked_at)
+    values (p_participant_id, p_day, p_status, reason, room, caller, now())
+    on conflict (participant_id, day) do nothing
+    returning marked_at into saved_at;
+    if saved_at is null then
+      raise exception 'attendance_already_marked' using errcode = 'check_violation';
+    end if;
+    return saved_at;
   end if;
 
   insert into public.attendance_marks (participant_id, day, status, absence_reason, room_id, marked_by, marked_at)
@@ -151,11 +177,63 @@ begin
 end;
 $$;
 
-revoke execute on function public.admin_set_attendance(uuid, date, public.attendance_status, public.absence_reason) from public, anon;
-grant execute on function public.admin_set_attendance(uuid, date, public.attendance_status, public.absence_reason) to authenticated;
+revoke execute on function public.admin_set_attendance(uuid, date, public.attendance_status, public.absence_reason, boolean) from public, anon;
+grant execute on function public.admin_set_attendance(uuid, date, public.attendance_status, public.absence_reason, boolean) to authenticated;
 
--- The correction screen's list for a day: every active participant, plus archived ones with a
--- mark that day. The room is the stored mark's room, else the group's workshop that day.
+-- The admin's corrections for one day in one call: p_marks is a JSON array of
+-- {"participantId", "status", "absenceReason"} (status null clears). Each mark is applied on its
+-- own, as admin_set_attendance() would, and answered in order with its error (null when saved):
+-- one refused mark leaves the others saved. Security invoker: the per-mark function checks the
+-- caller and does the writing.
+create function public.admin_set_attendance_many(
+  p_day date,
+  p_marks jsonb,
+  p_only_unmarked boolean default false
+)
+returns table (participant_id text, error_code text, error_message text)
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  mark jsonb;
+begin
+  if auth.uid() is null or not (select public.is_admin()) then
+    raise exception 'only the admin may correct attendance' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_marks) is distinct from 'array' then
+    raise exception 'p_marks must be a JSON array' using errcode = '22023';
+  end if;
+
+  for mark in
+    select e.value from jsonb_array_elements(p_marks) with ordinality as e(value, position) order by e.position
+  loop
+    participant_id := mark ->> 'participantId';
+    error_code := null;
+    error_message := null;
+    begin
+      perform public.admin_set_attendance(
+        (mark ->> 'participantId')::uuid,
+        p_day,
+        (mark ->> 'status')::public.attendance_status,
+        (mark ->> 'absenceReason')::public.absence_reason,
+        p_only_unmarked
+      );
+    exception when others then
+      error_code := sqlstate;
+      error_message := sqlerrm;
+    end;
+    return next;
+  end loop;
+end;
+$$;
+
+revoke execute on function public.admin_set_attendance_many(date, jsonb, boolean) from public, anon;
+grant execute on function public.admin_set_attendance_many(date, jsonb, boolean) to authenticated;
+
+-- The correction screen's list for a day: every active participant added on or before it, plus
+-- anyone with a mark that day (archived or not). The room is the stored mark's room, else the
+-- group's workshop that day.
 create function public.attendance_day(p_day date)
 returns table (
   participant_id uuid,
@@ -197,7 +275,8 @@ begin
       coalesce(m.room_id, case when p.group_id is not null then public.workshop_on(p.group_id, p_day) end) as room_id
     from public.participants p
     left join public.attendance_marks m on m.participant_id = p.id and m.day = p_day
-    where p.archived_at is null or m.participant_id is not null
+    where (p.archived_at is null and (p.created_at at time zone 'Europe/Warsaw')::date <= p_day)
+       or m.participant_id is not null
   )
   select
     l.id,
@@ -223,9 +302,9 @@ $$;
 revoke execute on function public.attendance_day(date) from public, anon;
 grant execute on function public.attendance_day(date) to authenticated;
 
--- Per weekday of the month containing p_month, up to today: marks by status, active participants
--- who could be marked (their group has a cell in the plan) but are not, and whether the admin may
--- correct the day.
+-- Per weekday of the month containing p_month, up to today: marks by status, participants who could
+-- be marked that day (active, added by then, their group has a workshop that day) but are not, and
+-- whether the admin may correct the day.
 create function public.attendance_month_days(p_month date)
 returns table (
   day date,
@@ -255,20 +334,21 @@ begin
     from generate_series(month_start, least(month_end, today), interval '1 day') d
     where extract(isodow from d) < 6
   ),
-  markable as (
-    select p.id
+  active as (
+    select p.id, p.group_id, (p.created_at at time zone 'Europe/Warsaw')::date as joined
     from public.participants p
-    where p.archived_at is null
-      and exists (select 1 from public.rotation_slots slot where slot.group_id = p.group_id)
+    where p.archived_at is null and p.group_id is not null
   )
   select
     days.day,
     (select count(*) from public.attendance_marks m where m.day = days.day and m.status = 'present')::integer,
     (select count(*) from public.attendance_marks m where m.day = days.day and m.status = 'absent')::integer,
-    (select count(*) from markable
-     where not exists (
-       select 1 from public.attendance_marks m where m.day = days.day and m.participant_id = markable.id
-     ))::integer,
+    (select count(*) from active
+     where active.joined <= days.day
+       and public.workshop_on(active.group_id, days.day) is not null
+       and not exists (
+         select 1 from public.attendance_marks m where m.day = days.day and m.participant_id = active.id
+       ))::integer,
     days.day >= window_start
   from days
   order by days.day;

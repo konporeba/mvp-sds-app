@@ -102,6 +102,7 @@ Rules and read models in SQL, fully covered by pgTAP.
 **Intent**: Pin every rule of the three new functions and the unchanged behaviour of `current_rotation_week()`. Setup follows `absence_reasons.test.sql` (demote real admin, own plan with two weeks, anchor set so today and last week differ).
 
 **Contract**: cases:
+
 - **Window boundaries:**
   - admin marks the 1st of the previous month (pass);
   - the last day of the month before that (`attendance_day_outside_window`);
@@ -154,6 +155,7 @@ Typed access to the functions, the JSON endpoint, pure date helpers and smoke co
 **Intent**: Pure functions shared by the page, the month calendar and the endpoint's early validation.
 
 **Contract**:
+
 - `correctionWindowStart(today: string): string`
 - `isCorrectable(day: string, today: string): boolean`, matching the SQL window
 - `isWeekday(day: string): boolean`
@@ -171,6 +173,7 @@ Tests cover the window edges across a year boundary (today 2027-01-05 → window
 **Intent**: Validate the POST body and type the read models.
 
 **Contract**:
+
 - POST body: `{ day: YYYY-MM-DD, marks: [{ participantId: uuid, status: "present" | "absent" | null, absenceReason?: AbsenceReason | null }] }` with 1–200 marks and unique participant ids.
 - New types:
   - `CorrectionDay`: `day`, `editable`, `groups` of rows;
@@ -184,6 +187,7 @@ Tests cover the window edges across a year boundary (today 2027-01-05 → window
 **Intent**: Call the three functions and map their rows. Group the day by group name (no group last), each group by last then first name, as the totals do.
 
 **Contract**:
+
 - `getCorrectionDay(supabase, day)`, `getMonthDays(supabase, month)`, `correctAttendance(supabase, day, marks)`.
 - `correctAttendance` calls `admin_set_attendance` once per mark (concurrently) and returns `{ participantId, ok, message? }[]`, so one refused mark does not fail the others.
 - Error map:
@@ -200,6 +204,7 @@ Tests cover the window edges across a year boundary (today 2027-01-05 → window
 **Intent**: JSON API for the island. Admin-only by the middleware and again by the database.
 
 **Contract**:
+
 - `GET ?day=YYYY-MM-DD` → `CorrectionDay` (400 on a bad day).
 - `POST` body as above → `{ results, day: CorrectionDay }`, re-read after writing so the island shows what the server stored.
 - Status codes: 400 invalid body; 422 when every mark was refused with a rule error; 503 without Supabase.
@@ -212,6 +217,7 @@ Tests cover the window edges across a year boundary (today 2027-01-05 → window
 **Intent**: Prove the endpoint over HTTP.
 
 **Contract**:
+
 - Admin corrects a participant for the previous weekday, and `GET` shows the mark.
 - Admin is refused for a Saturday.
 - A caregiver gets 403 on GET and POST.
@@ -248,6 +254,7 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 **Intent**: Server-render the day for `?date=` (invalid or missing → redirect to `/admin/attendance`) inside `AppShell`. Title "Korekta obecności", subtitle the long Polish date.
 
 **Contract**:
+
 - Prev/next weekday links (next stops at today) and "← Frekwencja" back to the day's month.
 - A notice when the day is outside the window: "Ten dzień można tylko przejrzeć."
 - Mounts the island with the initial `CorrectionDay`.
@@ -259,6 +266,7 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 **Intent**: Per-group lists of rows with ✓ and `AbsenceMenu` (reused), and `MarkRemaining` (reused, count from `remainingToMark` with `away: null`). Every write is a `POST` to `/api/admin/attendance`.
 
 **Contract**:
+
 - **Row content**: name; status line with the workshop that day and "Oznaczył(a) <imię nazwisko>, <d.MM> <HH:mm>" when marked.
 - **Saving**: a row is busy while its write is in flight. On success the returned `day` replaces the state; on failure a toast shows the message and the row keeps its previous mark. No optimistic state survives an error.
 - **Disabled rows**: controls are disabled when not `editable`, for archived rows and for rows without a workshop ("Brak pracowni w planie").
@@ -272,6 +280,7 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 **Intent**: Above the legend, a Mon–Fri grid of the month from `getMonthDays` + `monthWeeks`.
 
 **Contract**:
+
 - **Cell content**: each day shows its number and a state with icon and word, never colour alone:
   - ✓ "komplet" when `unmarked = 0`;
   - "N do sprawdzenia" in warning tone when partly marked;
@@ -288,6 +297,7 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 **Intent**: Keep the hard rules true.
 
 **Contract**:
+
 - **Roles**: admin-only list gains "correct attendance for past days (current and previous month)".
 - **Offline-safe marks**: the admin's corrections on `/admin/attendance/day` are the one write that does not go through the queue (online only, not cached).
 - **Attendance marks**: written through `set_attendance`, `set_attendance_at` or `admin_set_attendance` (admin only, weekdays from the 1st of the previous Warsaw month to today; stores that day's workshop; `marked_at = now()` so it beats older queued taps).
@@ -359,7 +369,13 @@ The day screen, the month calendar and the rule updates in AGENTS.md.
 
 - Phase 1: `admin_set_attendance()` checks the window before the weekend, so a future day always reports `attendance_day_outside_window`. Group K's only cell in the test is in room A (a workshop hosts one group per week, primary key `(week, room_id)`).
 - Phase 2: the service also exports `isRefusal()` / `CorrectionRefusal` and `CORRECTION_RULE_MESSAGES` (the endpoint uses them for 422 vs 500). The smoke step "the correction screen renders for admin" moves to Phase 3, where the page exists.
-- Phase 3: an invalid `?date=` shows a notice ("Nie ma takiego dnia do pokazania.") with the link back to Frekwencja instead of redirecting: a top-level `return Astro.redirect()` crashes ESLint's `no-misused-promises`, and no other page redirects from frontmatter. The month grid cells show the day number plus an icon (✓ / ⚠ with the count / dashed circle), each with a full spoken label; the words ("komplet", "liczba osób do sprawdzenia", "nie sprawdzono") are in a legend under the grid, since they do not fit five columns at 360px. Smoke also checks that the month grid links the corrected day.
+- Phase 3: an invalid `?date=` shows a notice ("Nie ma takiego dnia do pokazania.") with the link back to Frekwencja instead of redirecting: a top-level `return Astro.redirect()` crashes ESLint's `no-misused-promises`, and no other page redirects from frontmatter. The month grid cells show the day number plus an icon (✓ / ⚠ with the count / dashed circle), each with a full spoken label; the words ("komplet", "liczba osób do sprawdzenia", "nie sprawdzono") are in a legend under the grid, since they do not fit five columns at 360px. Smoke also checks that the month grid links the corrected day. `getCorrectionDay(supabase, day, today)` takes `today` and computes `editable` with `isCorrectable` (the same rule as the SQL). Today's grid cell is marked by a ring, `aria-current` and its spoken label rather than a visible "dziś". The marker line reads "Oznaczył(a): <name>, dd.MM, HH:mm".
+- Implementation review (reviews/impl-review.md), fixed in the Phase 1 migration before it was ever pushed:
+  - **One call per save.** `admin_set_attendance_many(p_day, p_marks jsonb, p_only_unmarked)` (security invoker) applies a list of marks in one request and one transaction, answering each mark in order. The service makes one `rpc()` instead of one per mark, which stays under the Workers subrequest cap.
+  - **"Pozostali obecni" only fills gaps.** `admin_set_attendance` gains `p_only_unmarked` (`attendance_already_marked`), and "Pozostali obecni" sends `onlyUnmarked`, so a mark made since the screen loaded stays.
+  - **No marks before joining.** A participant is listed, counted as unmarked and markable only from the Warsaw date of `created_at` (`attendance_before_joining`). The month grid counts unmarked by `workshop_on()` for that day, the same people the screen and the bulk action offer.
+  - **Clears check the participant first.** A clear runs the participant lookup and the archived check before deleting.
+  - **The screen keeps the newest state.** The island applies only the newest request's answer, and a failed reload after a save says the change was saved. The POST answers 422/500 with the stored day as well.
 
 ## Progress
 
