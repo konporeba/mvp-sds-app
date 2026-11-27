@@ -1,0 +1,98 @@
+---
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import AttendanceCorrection from "@/components/admin/AttendanceCorrection";
+import AppShell from "@/components/AppShell.astro";
+import Notice from "@/components/Notice.astro";
+import Layout from "@/layouts/Layout.astro";
+import { nextWeekday, parseDay, previousWeekday } from "@/lib/attendance-correction";
+import { monthLabel } from "@/lib/attendance-months";
+import { formatDate, formatLongDay } from "@/lib/dates";
+import { facilityToday } from "@/lib/rotation";
+import { getCorrectionDay } from "@/lib/services/attendance-correction";
+import { createClient } from "@/lib/supabase";
+import { linkButton } from "@/lib/ui";
+
+// The admin's correction of one past day: every participant with that day's mark. Weekdays of the
+// current and the previous month can be changed (the database decides); older ones are read-only.
+// Admin-only by the middleware (/admin). Online only: the service worker never caches it.
+
+const today = facilityToday();
+// A malformed, weekend or future day shows a notice and the way back (no redirect from here).
+const day = parseDay(Astro.url.searchParams.get("date"), today);
+const shown = day ?? today;
+
+const supabase = day ? createClient(Astro.request.headers, Astro.cookies) : null;
+const result = day && supabase ? await getCorrectionDay(supabase, day, today) : null;
+const data = result?.ok ? result.data : null;
+const loadError = !day
+  ? "Nie ma takiego dnia do pokazania."
+  : result && !result.ok
+    ? result.message
+    : supabase
+      ? null
+      : "Baza danych jest chwilowo niedostępna.";
+
+const month = shown.slice(0, 7);
+const previous = day ? parseDay(previousWeekday(day), today) : null;
+const next = day ? nextWeekday(day, today) : null;
+// Noon UTC is the same calendar day in Warsaw.
+const longDay = formatLongDay(new Date(`${shown}T12:00:00Z`));
+const subtitle = !day ? undefined : day === today ? `${longDay} (dziś)` : `${longDay} ${day.slice(0, 4)}`;
+
+const navLink =
+  "bg-input-bg border-input hover:bg-nav-active focus-visible:ring-ring flex size-11 shrink-0 items-center justify-center rounded-sm border focus-visible:ring-2 focus-visible:outline-none";
+const navOff = "flex size-11 shrink-0 items-center justify-center rounded-sm border border-transparent opacity-30";
+---
+
+<Layout title="Korekta obecności">
+  <AppShell title="Korekta obecności" subtitle={subtitle}>
+    <div class="flex flex-col gap-4">
+      <a href={`/admin/attendance?month=${month}`} class:list={linkButton}>
+        <ChevronLeft className="size-4" aria-hidden="true" />
+        Frekwencja: {monthLabel(month)}
+      </a>
+
+      {day && (
+        <nav class="flex items-center justify-between gap-3" aria-label="Dzień">
+          {previous ? (
+            <a
+              href={`/admin/attendance/day?date=${previous}`}
+              class:list={navLink}
+              aria-label={`Poprzedni dzień: ${formatDate(previous)}`}
+            >
+              <ChevronLeft className="size-5" aria-hidden="true" />
+            </a>
+          ) : (
+            <span class:list={navOff} aria-hidden="true">
+              <ChevronLeft className="size-5" />
+            </span>
+          )}
+          <h2 class="font-display text-title text-center text-xl font-bold">{formatDate(day)}</h2>
+          {next ? (
+            <a
+              href={`/admin/attendance/day?date=${next}`}
+              class:list={navLink}
+              aria-label={`Następny dzień: ${formatDate(next)}`}
+            >
+              <ChevronRight className="size-5" aria-hidden="true" />
+            </a>
+          ) : (
+            <span class:list={navOff} aria-hidden="true">
+              <ChevronRight className="size-5" />
+            </span>
+          )}
+        </nav>
+      )}
+
+      <Notice error={loadError} />
+
+      {data && !data.editable && (
+        <p class="glass text-muted-foreground rounded-3xl p-4 text-sm">
+          Ten dzień można tylko przejrzeć. Poprawiać można dni bieżącego i poprzedniego miesiąca.
+        </p>
+      )}
+
+      {data && <AttendanceCorrection client:load initial={data} />}
+    </div>
+  </AppShell>
+</Layout>
