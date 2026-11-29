@@ -1,30 +1,72 @@
-# 10x Astro Starter
+# SDS: Participant Tracking for a Day-Support Centre
 
-![](./public/template.png)
+A production web app for a community self-help day centre in Poland (*Środowiskowy Dom Samopomocy*, ŚDS). It replaces searching the building, Messenger threads and hand-counted attendance with one shared, real-time view. Caregivers see who is in which room, mark attendance from tablets even on an unstable mobile connection, and the manager is reminded before legal deadlines expire.
 
-A modern, opinionated starter template for building fast, accessible web applications.
+The app was built from a real discovery interview with the centre's manager. Every item on the first-release roadmap has shipped, and the app is deployed to production on Cloudflare Workers. The user interface is in Polish.
 
-## Tech Stack
+---
 
-- [Astro](https://astro.build/) v7 - Modern web framework with server-first rendering
-- [React](https://react.dev/) v19 - UI library for interactive components
-- [TypeScript](https://www.typescriptlang.org/) v6 - Type-safe JavaScript
-- [Tailwind CSS](https://tailwindcss.com/) v4 - Utility-first CSS framework
-- [Supabase](https://supabase.com/) - Authentication and backend-as-a-service
-- [Cloudflare Workers](https://workers.cloudflare.com/) - Edge deployment runtime
+## The problem
 
-## Prerequisites
+During the day, participants move between workshops and specialists (psychologist, physiotherapist and others), and staff had to go looking for them. Decision renewal deadlines were missed despite colour-coding in the old database. Event information was spread through a Messenger group, and monthly attendance for reports was counted by hand. Off-the-shelf tools record attendance once a day and don't follow people between rooms. Signatures and attendance records also have to stay on paper for the regional inspectorate, so the app has to work alongside paper rather than replace it.
 
-- Node.js v22.14.0 (as specified in `.nvmrc`)
-- npm (comes with Node.js)
+## Features
+
+| Area | What it does |
+|------|--------------|
+| **Who is where (live)** | A caregiver moves a participant to another room in two taps, and every device sees the change within seconds (Supabase Realtime). |
+| **Workshop attendance** | Each caregiver opens straight into their own workshop, sees a live head-count and marks attendance. Corrections and absence reasons are supported. |
+| **Offline-safe** | Marks and moves are queued in IndexedDB with their tap time and synced in order when the connection returns. A service worker caches key pages. |
+| **Deadline reminders** | A Cloudflare cron job checks every 6 hours and reminds the manager in the app and by email, one month and again one week before a participant's decision or plan evaluation expires. A heartbeat flags it if the check stops running. |
+| **Shared calendar** | The admin creates events. Caregivers are notified in the app and by email, with resend and delivery status. |
+| **Group rotation and schedules** | The weekly rotation plan and each participant's individual daily schedule. |
+| **Monthly attendance totals** | Per-participant present and absent days for reporting, calculated in the database. |
+| **Accounts and roles** | Public sign-up is disabled. There is a single admin, and caregiver accounts are created by the admin with the password sent by email. Roles are enforced in the database. |
+| **Onboarding tours** | Guided in-app tours for first-time users (driver.js). |
+
+## Architecture & tech stack
+
+| Layer | Technology |
+|-------|------------|
+| Web app | [Astro 7](https://astro.build/) (SSR) with [React 19](https://react.dev/) islands, TypeScript, [Tailwind CSS 4](https://tailwindcss.com/), shadcn/ui |
+| Runtime | [Cloudflare Workers](https://workers.cloudflare.com/), with a cron trigger for scheduled reminders |
+| Database & auth | [Supabase](https://supabase.com/): Postgres, Auth, Realtime, and row-level security on every table |
+| Email | Resend in production, Mailpit locally |
+| Offline | IndexedDB queue and service worker |
+| Quality | Vitest unit tests, 16 pgTAP database and RLS test suites, an end-to-end HTTP smoke test, and ESLint |
+| CI/CD | GitHub Actions: lint, type check and build, then smoke and database tests against a throwaway Supabase, then deploy to production from `main` only |
+
+## Engineering highlights
+
+- **The database is the security boundary.** Every role rule is a Postgres RLS policy or a `security definer` function, and each one has its own pgTAP test.
+- **Offline-first writes with conflict rules.** Taps are stored with the device's tap time, the newest tap wins across devices, future-dated taps are clamped to server time, and taps older than 3 days are refused.
+- **Observable background jobs.** The reminder job writes a heartbeat, and the dashboard warns the manager if no run has finished in 36 hours. Failed emails are retried on the next run.
+- **Safe delivery.** Pull requests never receive production secrets. A read-only preflight job shows which migrations the next deploy will apply, and code can be rolled back with one command.
+- **Specification-driven build.** The PRD, roadmap, per-slice plans and lessons learned are kept in `context/`.
+
+## Project structure
+
+```
+src/
+  pages/            routes: /workshop, /participants, /calendar, /admin/*, /api/*
+  components/       Astro + React UI (attendance, admin, calendar, ui/)
+  lib/              domain logic with co-located unit tests
+  worker.ts         Cloudflare Worker entry, including scheduled() for reminders
+public/sw.js        service worker for offline use
+supabase/
+  migrations/       schema, RLS policies, database functions
+  tests/database/   pgTAP tests
+scripts/            smoke test, admin account management
+context/            product docs: PRD, roadmap, plans, lessons
+```
 
 ## Getting Started
 
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/przeprogramowani/10x-astro-starter.git
-cd 10x-astro-starter
+git clone https://github.com/konporeba/mvp-sds-app.git
+cd mvp-sds-app
 ```
 
 2. Install dependencies:
@@ -59,20 +101,6 @@ npm run dev
 - `npm run create-admin -- <email>` - Create the single admin account — see [Creating the admin account](#creating-the-admin-account)
 - `npm run reset-admin -- <email>` - Set a new password for the admin account, printed once
 - `npx supabase test db` - Run the database (RLS) tests in `supabase/tests/database/`
-
-## Project Structure
-
-```md
-.
-├── src/
-│ ├── layouts/ # Astro layouts
-│ ├── pages/ # Astro pages
-│ │ └── api/ # API endpoints
-│ ├── components/ # UI components (Astro & React)
-│ └── assets/ # Static assets
-├── public/ # Public assets
-├── wrangler.jsonc # Cloudflare Workers config
-```
 
 ## Supabase Configuration
 
@@ -319,8 +347,6 @@ It needs `SUPABASE_URL`, `SUPABASE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for the 
 ```bash
 SMOKE_MODE=read-only BASE_URL=https://<production-url> SUPABASE_URL=… SUPABASE_KEY=… npm run smoke
 ```
-
-> **Note:** this script exists primarily to guard the development of the starter itself — it is a fast sanity check that dependency upgrades did not break the build, the Cloudflare adapter or the Supabase auth flow. It is **not** a substitute for a real test suite. Once you build your own product on top of this starter, add proper tests (unit, integration, end-to-end) suited to your application.
 
 ## CI
 
