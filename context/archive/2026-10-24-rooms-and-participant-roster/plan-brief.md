@@ -4,7 +4,7 @@
 
 ## What & Why
 
-Natalia needs to put the facility's rooms and participants into the app. Every later feature depends on them: who is in which workshop, moves to specialists, decision reminders and monthly attendance. This change (roadmap S-01, PRD FR-005/FR-006) adds that roster. It also moves the whole app to Polish and to the facility's design system, so every later screen is built once, in its final look.
+The manager needs to put the facility's rooms and participants into the app. Every later feature depends on them: who is in which workshop, moves to specialists, decision reminders and monthly attendance. This change (roadmap S-01, PRD FR-005/FR-006) adds that roster. It also moves the whole app to Polish and to the facility's design system, so every later screen is built once, in its final look.
 
 ## Starting Point
 
@@ -12,16 +12,16 @@ The database has only user roles (`profiles`), with an established RLS pattern a
 
 ## Desired End State
 
-Natalia signs in to a Polish app that looks like the canvas and follows the device's light or dark setting. Under "Pokoje" she adds workshops and specialist rooms. Under "Uczestnicy" she adds participants with a name, an optional home workshop, the current decision (kind, start, end) and the next plan evaluation date. She can archive and restore either, or delete a mistake. Caregivers can read names and rooms but never the dates, and the database enforces that.
+The manager signs in to a Polish app that looks like the canvas and follows the device's light or dark setting. Under "Pokoje" she adds workshops and specialist rooms. Under "Uczestnicy" she adds participants with a name, an optional home workshop, the current decision (kind, start, end) and the next plan evaluation date. She can archive and restore either, or delete a mistake. Caregivers can read names and rooms but never the dates, and the database enforces that.
 
 ## Key Decisions Made
 
 | Decision             | Choice                                                                   | Why (1 sentence)                                                                                    |
 | -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | Decisions            | Current decision only: kind (3 months / 1 year / 2 years), start, end    | Exactly what reminders need, with the least personal data; paper keeps the history.                 |
-| Plan evaluation      | Natalia enters the next due date directly                                | Matches the PRD's "if the evaluation date has not been updated" and handles irregular dates.        |
+| Plan evaluation      | The manager enters the next due date directly                            | Matches the PRD's "if the evaluation date has not been updated" and handles irregular dates.        |
 | Room kinds           | `workshop` or `specialist`                                               | Caregiver assignment, "own workshop" attendance and the overview all need the distinction.          |
-| Home workshop        | Optional, workshops only                                                 | Matches the design's per-workshop totals and gives S-10 a source; to be confirmed with Natalia.     |
+| Home workshop        | Optional, workshops only                                                 | Matches the design's per-workshop totals and gives S-10 a source; to be confirmed with the manager. |
 | Removing             | Archive and restore; delete only while nothing references the record     | Keeps future attendance history intact while still allowing typo fixes.                             |
 | Caregiver access     | Names, home workshop and active rooms only; dates in an admin-only table | Data minimisation on staff phones, enforced in RLS, not just hidden in the UI.                      |
 | Validation           | Same names allowed; end > start; all-or-none decision; unique room names | Blocks real mistakes without blocking real people who share a name.                                 |
@@ -62,13 +62,13 @@ Three new tables: `rooms`, `participants` (caregiver-readable when active), and 
 
 ## Open Risks & Assumptions
 
-- "Home workshop = a fixed home workshop" is assumed for S-10. If Natalia says "own workshop" means the day's scheduled workshop, the field becomes a default only.
-- Polish role label for caregivers is "Pracownik". Natalia may prefer another term (e.g. "Terapeuta").
+- "Home workshop = a fixed home workshop" is assumed for S-10. If the manager says "own workshop" means the day's scheduled workshop, the field becomes a default only.
+- Polish role label for caregivers is "Pracownik". The manager may prefer another term (e.g. "Terapeuta").
 - Adopting the design system in this change roughly doubles its UI work. Phase 2 must stay limited to the existing pages and the shell.
 - Archived participants are kept indefinitely until a retention rule is agreed; delete covers erasure requests.
 
 ## Success Criteria (Summary)
 
-- Natalia can enter the real roster (rooms and about 32 participants) on desktop or phone, in Polish, without help.
+- The manager can enter the real roster (rooms and about 32 participants) on desktop or phone, in Polish, without help.
 - A caregiver account can read active names and rooms but no decision or evaluation date, whether through the UI or the database API.
 - CI proves the access rules (pgTAP) and the admin flows (smoke) on every PR.

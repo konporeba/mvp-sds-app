@@ -4,7 +4,7 @@
 
 ## What & Why
 
-Anyone can currently create an account in SDS, through the starter's sign-up page or by calling Supabase's sign-up endpoint directly with the public key. That breaks the product's "no public sign-up" rule. This change closes both paths and introduces the two roles the PRD defines: a single `admin` (Natalia) and `caregiver`. The database (row-level security) and the route guard both enforce them, so every later slice has a role to write its access rules against.
+Anyone can currently create an account in SDS, through the starter's sign-up page or by calling Supabase's sign-up endpoint directly with the public key. That breaks the product's "no public sign-up" rule. This change closes both paths and introduces the two roles the PRD defines: a single `admin` (the manager) and `caregiver`. The database (row-level security) and the route guard both enforce them, so every later slice has a role to write its access rules against.
 
 ## Starting Point
 
@@ -12,7 +12,7 @@ The app is the unmodified 10x Astro Starter auth flow: sign-up, sign-in, a `/das
 
 ## Desired End State
 
-No visitor can create an account. Natalia's account is created once by the developer with `npm run create-admin`, and a generated password is printed for hand-over. Every user has a role. Caregivers can't open admin pages or read other people's profiles, and nobody can promote themselves. A stub `/admin` page proves the guard works. CI proves the lock-down and the role rules on every push.
+No visitor can create an account. The manager's account is created once by the developer with `npm run create-admin`, and a generated password is printed for hand-over. Every user has a role. Caregivers can't open admin pages or read other people's profiles, and nobody can promote themselves. A stub `/admin` page proves the guard works. CI proves the lock-down and the role rules on every push.
 
 ## Key Decisions Made
 
@@ -64,12 +64,12 @@ Bottom-up. The migration creates `profiles`, and an `auth.users` trigger gives e
 ## Open Risks & Assumptions
 
 - The hosted Supabase project may not exist yet (roadmap F-02 unknown). Hosted rollout is documented, not executed, here.
-- Natalia can't change her printed password until a password flow exists (S-09). Accepted for MVP.
-- Assumes Natalia is the only admin for the MVP. Changing that means dropping the unique index.
+- The manager can't change her printed password until a password flow exists (S-09). Accepted for MVP.
+- Assumes the manager is the only admin for the MVP. Changing that means dropping the unique index.
 - Middleware adds one small query per signed-in request. Fine at facility scale.
 
 ## Success Criteria (Summary)
 
 - No route, link or Supabase endpoint lets a stranger create an account, and CI fails if one reappears.
-- Natalia's admin account can be created with one command, and she alone reaches `/admin`.
+- The manager's admin account can be created with one command, and she alone reaches `/admin`.
 - A caregiver can neither open admin pages nor promote themselves, as proven by the database tests and the smoke test.

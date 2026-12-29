@@ -82,7 +82,7 @@ describe("getCorrectionDay", () => {
           status: "absent",
           absence_reason: "sick",
           marked_at: "2026-11-21T08:00:00Z",
-          marked_by_first_name: "Natalia",
+          marked_by_first_name: "Helena",
           marked_by_last_name: "Nowak",
         }),
         row("2", "Ola", "Lis", "I A", {
@@ -104,7 +104,7 @@ describe("getCorrectionDay", () => {
       archived: false,
       workshop: { id: "room-a", name: "Plastyczna" },
       mark: { status: "absent", markedAt: "2026-11-21T08:00:00Z", absenceReason: "sick" },
-      markedBy: "Natalia Nowak",
+      markedBy: "Helena Nowak",
     });
     // A mark from an account without a name has no marker.
     expect(group.participants[1]).toMatchObject({ archived: true, markedBy: null, mark: { status: "present" } });

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Remove public sign-up end to end — the app's sign-up pages and endpoint **and** Supabase's own `/auth/v1/signup` — and introduce two roles, `admin` (Natalia, exactly one) and `caregiver`, stored in a `public.profiles` table. The database's row-level security (RLS) and the route guard in `src/middleware.ts` both enforce the roles. Give the developer a repeatable `npm run create-admin` step to create Natalia's account in any environment, and rewrite the smoke test so CI proves both the lock-down and the role guard on every push.
+Remove public sign-up end to end — the app's sign-up pages and endpoint **and** Supabase's own `/auth/v1/signup` — and introduce two roles, `admin` (the manager, exactly one) and `caregiver`, stored in a `public.profiles` table. The database's row-level security (RLS) and the route guard in `src/middleware.ts` both enforce the roles. Give the developer a repeatable `npm run create-admin` step to create the manager's account in any environment, and rewrite the smoke test so CI proves both the lock-down and the role guard on every push.
 
 This is roadmap item F-01. It unlocks S-01 (admin-only room and participant editing) and S-02 (admin-created accounts), and it sets the per-role RLS pattern (`public.is_admin()`) that every later slice reuses.
 
@@ -239,7 +239,7 @@ Add the `create-admin` script, rewrite the smoke test around Admin-API-created u
 
 **Files**: `scripts/create-admin.mjs` (new), `package.json`, `.env.example`
 
-**Intent**: Give the developer one repeatable, auditable step to create Natalia's admin account locally, in CI or in production, without hand-written SQL or committed passwords.
+**Intent**: Give the developer one repeatable, auditable step to create the manager's admin account locally, in CI or in production, without hand-written SQL or committed passwords.
 
 **Contract**:
 
@@ -311,7 +311,7 @@ Add the `create-admin` script, rewrite the smoke test around Admin-API-created u
 
 #### Manual Verification:
 
-- On a fresh local database, `npm run create-admin -- natalia@example.com` prints a password once; signing in with it reaches `/admin`
+- On a fresh local database, `npm run create-admin -- admin@example.com` prints a password once; signing in with it reaches `/admin`
 - Running `npm run smoke` a second time with that admin present passes, with the admin-path steps reported as SKIP, and leaves no smoke users behind in Studio
 - README's "Hosted Supabase setup" checklist reads correctly and in the right order for whoever provisions production in F-02
 
@@ -334,7 +334,7 @@ Add the `create-admin` script, rewrite the smoke test around Admin-API-created u
 
 1. `npx supabase db reset`, `npm run dev`, open `/`: you land on the sign-in page with no sign-up link.
 2. Open `/auth/signup`: 404.
-3. `npm run create-admin -- natalia@example.com`, sign in with the printed password: `/dashboard` shows role "admin" and an Administration link; `/admin` renders.
+3. `npm run create-admin -- admin@example.com`, sign in with the printed password: `/dashboard` shows role "admin" and an Administration link; `/admin` renders.
 4. Add a caregiver in Studio, sign in as them in a private window: no Administration link; `/admin` bounces to `/dashboard`.
 5. Delete the caregiver's `profiles` row in Studio and reload: signed out with the "no access" message.
 

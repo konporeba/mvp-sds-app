@@ -2,7 +2,7 @@
 
 ## Overview
 
-Give Natalia (the single admin) Polish screens, in the facility's "mvp-sds" design, to manage the facility's **rooms** (workshops and specialists) and its **participants** (first and last name, an optional home workshop, the current decision and the next plan evaluation date). Records can be archived and restored, or deleted when they were entered by mistake. Caregivers can read active participants' names and the active rooms, never the dates.
+Give the manager (the single admin) Polish screens, in the facility's "mvp-sds" design, to manage the facility's **rooms** (workshops and specialists) and its **participants** (first and last name, an optional home workshop, the current decision and the next plan evaluation date). Records can be archived and restored, or deleted when they were entered by mistake. Caregivers can read active participants' names and the active rooms, never the dates.
 
 This is roadmap item S-01 (`context/foundation/roadmap.md`), PRD FR-005 and FR-006. It is the app's first domain data: S-02 (workshop assignment), S-03 (schedule), S-04/S-05 (attendance and moves), S-07 (reminders) and S-10 (monthly totals) all read these tables. The same change also moves the whole app to Polish and to the design system from the `mvp-sds` canvas.
 
@@ -18,14 +18,14 @@ This is roadmap item S-01 (`context/foundation/roadmap.md`), PRD FR-005 and FR-0
 
 ## Desired End State
 
-- Natalia, signed in on desktop or phone, sees a Polish app in the mvp-sds design. The design follows the device's light or dark setting.
+- The manager, signed in on desktop or phone, sees a Polish app in the mvp-sds design. The design follows the device's light or dark setting.
 - **Rooms** (`/admin/rooms`): she can add a room with a name and a kind (workshop or specialist), rename it, change its kind, archive it, restore it, and delete it while nothing references it.
 - **Participants** (`/admin/participants`): an active list and an archived list. She can add and edit a participant with first and last name and an optional home workshop. A decision is optional; when given it has a kind (3 months / 1 year / 2 years), a start and an end date. A next plan evaluation due date is optional. She can archive, restore and delete.
 - Caregivers can read active rooms and active participants (names and home workshop) through the database. They cannot read any decision or evaluation date, and cannot change anything. RLS enforces both rules, and pgTAP proves them.
 - Bad input is rejected with a Polish message: a duplicate room name (any letter case), a decision ending on or before its start, a partially filled decision, a home "workshop" that is a specialist room, or archiving a workshop that is still home to active participants.
 - Sign-in, the dashboard and the admin landing page are in Polish and in the new design, and keep their behaviour.
 
-**Verify by:** `npx supabase test db` and the extended `npm run smoke` passing in CI. Then Natalia (or the developer as admin) enters a few real rooms and participants on desktop and on a phone, in light and dark mode, and a caregiver account confirms it sees no dates.
+**Verify by:** `npx supabase test db` and the extended `npm run smoke` passing in CI. Then the manager (or the developer as admin) enters a few real rooms and participants on desktop and on a phone, in light and dark mode, and a caregiver account confirms it sees no dates.
 
 ### Key Discoveries:
 
@@ -38,7 +38,7 @@ This is roadmap item S-01 (`context/foundation/roadmap.md`), PRD FR-005 and FR-0
 ## What We're NOT Doing
 
 - Decision history. Only the current decision is stored; renewing overwrites it, and the paper file stays the record of past decisions.
-- Computing the next plan evaluation (no "last evaluation + 6 months"). Natalia enters the due date directly.
+- Computing the next plan evaluation (no "last evaluation + 6 months"). The manager enters the due date directly.
 - Suggesting a decision end date from its kind and start date. The fields are independent; only end > start is checked.
 - CSV import or a seed script. The first roster is typed in through the forms.
 - Caregiver-facing participant lists, locations or counts (S-04, S-05). Schedules (S-03). Reminders, countdowns or "days left" (S-07). Workshop assignment of caregivers (S-02).
@@ -221,7 +221,7 @@ Apply the mvp-sds design system app-wide (tokens, fonts, light/dark, layout and 
 
 ### Overview
 
-Natalia manages rooms at `/admin/rooms`. This phase sets the admin CRUD pattern that participants reuse.
+The manager manages rooms at `/admin/rooms`. This phase sets the admin CRUD pattern that participants reuse.
 
 ### Changes Required:
 
@@ -305,7 +305,7 @@ Natalia manages rooms at `/admin/rooms`. This phase sets the admin CRUD pattern 
 
 ### Overview
 
-Natalia manages participants at `/admin/participants`, with home workshop, decision and plan evaluation, using the pattern from Phase 3.
+The manager manages participants at `/admin/participants`, with home workshop, decision and plan evaluation, using the pattern from Phase 3.
 
 ### Changes Required:
 
@@ -429,9 +429,9 @@ Added during implementation and after the implementation review (`reviews/impl-r
 ## Migration Notes
 
 - Expand-only: new types, tables, functions and policies. The deployed code does not read them, so pushing the migration before the code (the deploy order) is safe.
-- Production starts empty. Natalia enters the roster through the forms after the Phase 4 deploy.
+- Production starts empty. The manager enters the roster through the forms after the Phase 4 deploy.
 - Rollback: code rolls back with `npx wrangler rollback`. The tables stay and are harmless. A schema mistake is fixed forward with a new migration.
-- The home workshop answers the roadmap's open question ("what is a participant's own workshop") with "a fixed home workshop". Confirm with Natalia before S-10 relies on it, and update the roadmap's open question when the change is archived.
+- The home workshop answers the roadmap's open question ("what is a participant's own workshop") with "a fixed home workshop". Confirm with the manager before S-10 relies on it, and update the roadmap's open question when the change is archived.
 
 ## References
 

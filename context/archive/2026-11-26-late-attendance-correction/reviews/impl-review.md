@@ -72,7 +72,7 @@ Success criteria notes:
   - Strength: The grid and the bulk action reflect who actually attended then, and the report stays honest.
   - Tradeoff: A participant entered into the app late cannot be back-filled for the days before. An admin who adds someone a week after they started would have to accept that.
   - Confidence: MED — depends on whether `created_at` reflects the real start date in practice.
-  - Blind spot: How Natalia actually enters new participants.
+  - Blind spot: How the manager actually enters new participants.
 - **Fix B**: Keep listing them, but leave rows created after the day out of the grid's `unmarked` count and out of "Pozostali obecni". Single taps stay allowed for back-filling.
   - Strength: Keeps back-fill possible without inflating gaps or bulk marks.
   - Tradeoff: More rules to explain, and the count in the grid differs from the list on the screen.
@@ -140,6 +140,7 @@ Success criteria notes:
 All eight findings were fixed. The fixes amend the Phase 1 migration in place, which is safe because it had never been pushed (`0c56f49` is on no remote).
 
 Checks after the fixes:
+
 - lint, `astro check` (0 errors) and the build pass.
 - `npm test`: 180 tests pass.
 - `npx supabase test db`: 440 tests pass, with the local demo marks set aside.

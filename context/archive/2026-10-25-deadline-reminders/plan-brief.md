@@ -4,7 +4,7 @@
 
 ## What & Why
 
-Natalia must never miss a decision renewal or a six-monthly plan evaluation (PRD FR-012, FR-013). The app notifies her in the app and by email one month before each date, and again one week before if the date has not been changed. Entering a new date restarts the reminders.
+The manager must never miss a decision renewal or a six-monthly plan evaluation (PRD FR-012, FR-013). The app notifies her in the app and by email one month before each date, and again one week before if the date has not been changed. Entering a new date restarts the reminders.
 
 ## Starting Point
 
@@ -12,22 +12,22 @@ Natalia must never miss a decision renewal or a six-monthly plan evaluation (PRD
 
 ## Desired End State
 
-Every 6 hours a Cloudflare cron creates the due reminders and emails Natalia one digest. The dashboard lists open reminders, shows "e-mail nie wysłany" for failed sends, and warns when the checker has not run for 36 h. Changing a date or archiving a participant clears its reminders.
+Every 6 hours a Cloudflare cron creates the due reminders and emails the manager one digest. The dashboard lists open reminders, shows "e-mail nie wysłany" for failed sends, and warns when the checker has not run for 36 h. Changing a date or archiving a participant clears its reminders.
 
 ## Key Decisions Made
 
-| Decision | Choice | Why |
-| --- | --- | --- |
-| Scheduler | Cloudflare cron every 6 h, custom `src/worker.ts` | Same deploy as the app; retries heal the same day |
-| Data access | Security-definer SQL functions, executable by `service_role` only | Dates stay behind admin-only RLS |
-| Service-role use | One new module, RPC calls only (lint-enforced) | Keeps the "no data queries" rule in spirit |
-| Late date | Latest due stage only; skipped stage is recorded | One clear message, nothing lost |
-| Past date | Week stage worded as expired | A date that expired yesterday still warns |
-| Renewal | Any change of the date restarts both stages | Matches the PRD, no extra field |
-| In-app | Dashboard card, clears itself, no dismiss | A reminder cannot be hidden without acting |
-| Email | One digest per run to the admin | No flood on first run or bulk entry |
-| Checkability | Per-reminder sent/failed state, retries, 36 h heartbeat warning | "Sends must be checkable" |
-| Testing | Clock parameter in SQL, pgTAP, Vitest, smoke via RPC | Deterministic; no real cron in CI |
+| Decision         | Choice                                                            | Why                                               |
+| ---------------- | ----------------------------------------------------------------- | ------------------------------------------------- |
+| Scheduler        | Cloudflare cron every 6 h, custom `src/worker.ts`                 | Same deploy as the app; retries heal the same day |
+| Data access      | Security-definer SQL functions, executable by `service_role` only | Dates stay behind admin-only RLS                  |
+| Service-role use | One new module, RPC calls only (lint-enforced)                    | Keeps the "no data queries" rule in spirit        |
+| Late date        | Latest due stage only; skipped stage is recorded                  | One clear message, nothing lost                   |
+| Past date        | Week stage worded as expired                                      | A date that expired yesterday still warns         |
+| Renewal          | Any change of the date restarts both stages                       | Matches the PRD, no extra field                   |
+| In-app           | Dashboard card, clears itself, no dismiss                         | A reminder cannot be hidden without acting        |
+| Email            | One digest per run to the admin                                   | No flood on first run or bulk entry               |
+| Checkability     | Per-reminder sent/failed state, retries, 36 h heartbeat warning   | "Sends must be checkable"                         |
+| Testing          | Clock parameter in SQL, pgTAP, Vitest, smoke via RPC              | Deterministic; no real cron in CI                 |
 
 ## Scope
 
@@ -40,13 +40,13 @@ Every 6 hours a Cloudflare cron creates the due reminders and emails Natalia one
 
 ## Phases at a Glance
 
-| Phase | What it delivers | Key risk |
-| --- | --- | --- |
-| 1. Database | Tables, view, four functions, pgTAP | Date edge cases (late, past, calendar month) |
-| 2. Logic and job | Digest helpers, job module, lint exception | Widening the service-role rule |
-| 3. Worker cron | `src/worker.ts`, `wrangler.jsonc` triggers | Adapter may not accept a custom `main` |
-| 4. Dashboard card | Open reminders, failure and stale warnings | Wrong "open" semantics after renewal |
-| 5. Smoke, docs, production | Smoke, README, real cron run | Email path only checked manually |
+| Phase                      | What it delivers                           | Key risk                                     |
+| -------------------------- | ------------------------------------------ | -------------------------------------------- |
+| 1. Database                | Tables, view, four functions, pgTAP        | Date edge cases (late, past, calendar month) |
+| 2. Logic and job           | Digest helpers, job module, lint exception | Widening the service-role rule               |
+| 3. Worker cron             | `src/worker.ts`, `wrangler.jsonc` triggers | Adapter may not accept a custom `main`       |
+| 4. Dashboard card          | Open reminders, failure and stale warnings | Wrong "open" semantics after renewal         |
+| 5. Smoke, docs, production | Smoke, README, real cron run               | Email path only checked manually             |
 
 **Prerequisites:** S-01, S-02 (done). **Estimated effort:** ~3-4 sessions across 5 phases.
 

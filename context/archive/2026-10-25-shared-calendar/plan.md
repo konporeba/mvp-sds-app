@@ -67,6 +67,7 @@ The event store, the announce rules and the "new" view, all behind RLS.
 **Intent**: Add the two tables, the trigger and the view.
 
 **Contract**:
+
 - `calendar_events` as above: `title` 1–120 chars trimmed, `note` ≤ 500, `created_by uuid references auth.users on delete set null`, `updated_at` maintained by the trigger. Index on `starts_on`.
 - `calendar_seen(user_id uuid primary key references auth.users on delete cascade, seen_at timestamptz not null)`.
 - RLS on both: every signed-in user reads events; only the admin inserts, updates (`title, starts_on, starts_at, ends_at, note, notified_at, email_failed`; the trigger-owned columns are not granted) and deletes; each user selects, inserts and updates only their own `calendar_seen` row. `revoke all` on both tables from `anon, authenticated`, then grant back exactly what the policies cover.
@@ -152,7 +153,7 @@ Everything the screens call, tested without a browser.
 
 ### Overview
 
-Natalia manages events.
+The manager manages events.
 
 ### Changes Required:
 

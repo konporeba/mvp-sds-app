@@ -17,7 +17,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'correction-admin@example.com'),
   ('00000000-0000-0000-0000-0000000000c1', 'correction-caregiver@example.com');
 
-update public.profiles set role = 'admin', first_name = 'Natalia', last_name = 'Testowa'
+update public.profiles set role = 'admin', first_name = 'Helena', last_name = 'Testowa'
 where id = '00000000-0000-0000-0000-00000000000a';
 
 -- A known two-week plan (the local plan's rows go in this transaction) and no marks.
@@ -314,7 +314,7 @@ select results_eq(
   $$ select status::text, marked_by_first_name, marked_by_last_name, room_name, group_name
      from public.attendance_day((select last_mon from d))
      where participant_id = '58000000-0000-0000-0000-000000000001' $$,
-  $$ values ('present', 'Natalia', 'Testowa', 'Correction A', 'Correction G') $$,
+  $$ values ('present', 'Helena', 'Testowa', 'Correction A', 'Correction G') $$,
   'a marked row carries its status, who marked it, the room and the group'
 );
 select results_eq(

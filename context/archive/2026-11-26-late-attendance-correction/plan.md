@@ -2,7 +2,7 @@
 
 ## Overview
 
-The admin (Natalia) sometimes cannot run the day's check and needs to fill in or fix attendance one or several days later. This change adds an admin-only correction screen for any weekday of the current and the previous Warsaw month: she opens a day from Frekwencja, sees every participant with that day's mark, and marks present / absent (with a type) / clears, or marks everyone still unmarked present in one go. The month view shows which days still have gaps.
+The admin (the manager) sometimes cannot run the day's check and needs to fill in or fix attendance one or several days later. This change adds an admin-only correction screen for any weekday of the current and the previous Warsaw month: she opens a day from Frekwencja, sees every participant with that day's mark, and marks present / absent (with a type) / clears, or marks everyone still unmarked present in one go. The month view shows which days still have gaps.
 
 Decisions taken with the user (recommendations accepted as given, no further questioning):
 
