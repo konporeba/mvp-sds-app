@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/apple-touch-icon.png" width="88" alt="">
+<img src="docs/images/logo.png" width="88" alt="">
 
 # SDS
 
@@ -115,4 +115,4 @@ For how it was planned, see the [product requirements](context/foundation/prd.md
 
 ## Licence
 
-MIT
+MIT, see [LICENSE](LICENSE). The project was started from the [10x Astro Starter](https://github.com/przeprogramowani/10x-astro-starter), which is MIT too.
