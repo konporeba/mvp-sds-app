@@ -2,7 +2,7 @@
 
 ## Overview
 
-Make every merge to `main` reach production automatically and safely. CI must pass first, then the production database gets its migrations, the Cloudflare Worker is deployed together with its Supabase secrets, and a read-only check confirms the live site is up and locked down. Server-side errors are logged as structured lines that show up in Cloudflare Workers Logs. The change ends with the production rollout: the first deploy, the F-01 migration on the hosted database, Natalia's admin account, and local development moved off the production database.
+Make every merge to `main` reach production automatically and safely. CI must pass first, then the production database gets its migrations, the Cloudflare Worker is deployed together with its Supabase secrets, and a read-only check confirms the live site is up and locked down. Server-side errors are logged as structured lines that show up in Cloudflare Workers Logs. The change ends with the production rollout: the first deploy, the F-01 migration on the hosted database, the manager's admin account, and local development moved off the production database.
 
 This is roadmap item F-02. It unlocks device testing for S-05 (5-second live moves) and S-06 (offline-safe marks) on the facility's own tablets.
 
@@ -26,10 +26,10 @@ This is roadmap item F-02. It unlocks device testing for S-05 (5-second live mov
 - A failure at any step turns the run red, and GitHub notifies the developer. Deploys never overlap.
 - The deployed Worker has no unused bindings: no KV, no Images.
 - Unexpected server-side failures (role lookup errors, Supabase errors other than bad credentials, uncaught exceptions) appear in Workers Logs as JSON lines with an `event` name and no email addresses or passwords.
-- Production has the F-01 schema, a Site URL pointing at the production URL, and Natalia's admin account.
+- Production has the F-01 schema, a Site URL pointing at the production URL, and the manager's admin account.
 - Local development uses the local Supabase stack by default. Production values live only in GitHub secrets, Cloudflare and a gitignored `.env.production` used for one-off scripts.
 
-**Verify by:** a green deploy run on `main` whose post-deploy check passes, signing in as Natalia on the production URL (desktop and a facility tablet), and a deliberately triggered error showing up in Workers Logs.
+**Verify by:** a green deploy run on `main` whose post-deploy check passes, signing in as the manager on the production URL (desktop and a facility tablet), and a deliberately triggered error showing up in Workers Logs.
 
 ### Key Discoveries:
 
@@ -55,7 +55,7 @@ This is roadmap item F-02. It unlocks device testing for S-05 (5-second live mov
 
 1. **Make the app deploy-ready and observable locally first.** Rename the Worker, drop the unused bindings, add structured error logging, add the read-only smoke mode, and move local dev off production. Everything is verifiable without any cloud account.
 2. **Add the gated deploy job and the docs.** The job does nothing on PRs, so the branch can be reviewed and merged safely once the secrets exist.
-3. **Roll out.** Run the pre-merge checks against the hosted project, merge, watch the first deploy (including the first production migration), then do the human steps only the developer can do: Site URL, Natalia's account, the tablet look.
+3. **Roll out.** Run the pre-merge checks against the hosted project, merge, watch the first deploy (including the first production migration), then do the human steps only the developer can do: Site URL, the manager's account, the tablet look.
 
 ## Critical Implementation Details
 
@@ -262,13 +262,13 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 
 **Files**: hosted Supabase settings; developer's `.env.production`
 
-**Intent**: Make production usable by Natalia.
+**Intent**: Make production usable by the manager.
 
 **Contract**:
 
 - Supabase → Authentication → URL Configuration → Site URL = `PRODUCTION_URL`.
-- `.env.production` temporarily gets `SUPABASE_SERVICE_ROLE_KEY` (the production secret key). Then `node --env-file=.env.production scripts/create-admin.mjs <Natalia's email>` runs, and the key is removed again.
-- The printed password is handed to Natalia in person.
+- `.env.production` temporarily gets `SUPABASE_SERVICE_ROLE_KEY` (the production secret key). Then `node --env-file=.env.production scripts/create-admin.mjs <the manager's email>` runs, and the key is removed again.
+- The printed password is handed to the manager in person.
 
 ### Success Criteria:
 
@@ -281,7 +281,7 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 
 - Unknown accounts were removed from the hosted project before merging, and `supabase migration list --linked` showed only `20261023200000` pending
 - Site URL is set to `PRODUCTION_URL`
-- Natalia's admin account exists; signing in on the production URL reaches `/admin`
+- The manager's admin account exists; signing in on the production URL reaches `/admin`
 - Workers Logs for `sds` shows the deploy's requests, and a deliberately wrong-password sign-in leaves no error line (credential errors are not logged)
 - The production URL opens and signs in on one of the facility's tablets (iOS or Android), with no horizontal scrolling
 
@@ -305,7 +305,7 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 1. Locally: `npm run dev` on the local stack and sign in. Force a role-lookup failure and watch for the `role_lookup_failed` line.
 2. Open a PR. CI is green and `deploy` shows as skipped.
 3. Clean the hosted users, check `migration list`, then merge. Watch the deploy run until the check passes.
-4. Set the Site URL, create Natalia's account, and sign in on desktop and on a facility tablet.
+4. Set the Site URL, create the manager's account, and sign in on desktop and on a facility tablet.
 5. Open Workers Logs and find the requests from step 4.
 
 ## Performance Considerations
@@ -375,6 +375,6 @@ Run the pre-merge checks against the hosted project, merge so the first deploy r
 
 - [x] 3.3 Unknown hosted accounts removed and migration list checked before merge — fe69192
 - [x] 3.4 Site URL set to the production URL — fe69192
-- [x] 3.5 Natalia's admin account reaches /admin on production — fe69192
+- [x] 3.5 The manager's admin account reaches /admin on production — fe69192
 - [x] 3.6 Workers Logs shows requests and no line for a wrong password — fe69192
 - [x] 3.7 Production URL works on a facility tablet — fe69192

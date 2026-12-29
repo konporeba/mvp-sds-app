@@ -1,6 +1,6 @@
 -- Roles: every auth user has exactly one profile carrying their role.
 --
---   admin      Natalia; at most one (enforced by profiles_single_admin).
+--   admin      the manager; at most one (enforced by profiles_single_admin).
 --   caregiver  every other user; the default for new accounts.
 --
 -- Profiles are written only by the trigger below and the service role; no

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Roadmap item S-07 (`context/foundation/roadmap.md`), PRD FR-012 and FR-013. The admin (Natalia) is notified in the app and by email one month before a participant's decision expires (`decision_end`) or six-monthly plan evaluation is due (`plan_evaluation_due`), and again one week before if the date has not been changed. Entering a new date restarts the reminders.
+Roadmap item S-07 (`context/foundation/roadmap.md`), PRD FR-012 and FR-013. The admin (the manager) is notified in the app and by email one month before a participant's decision expires (`decision_end`) or six-monthly plan evaluation is due (`plan_evaluation_due`), and again one week before if the date has not been changed. Entering a new date restarts the reminders.
 
 A Cloudflare cron on the Worker runs every 6 hours. It calls a service-role-only SQL function that creates the due reminders from `participant_deadlines`, then emails the admin one digest and records the outcome. The dashboard shows the open reminders, email failures and a warning when the checker has stopped running.
 
@@ -72,6 +72,7 @@ Everything the checker needs lives in the database, executable by `service_role`
 **Intent**: Add the reminder store, the heartbeat table, the open-reminders view and the four functions.
 
 **Contract**:
+
 - Enums `reminder_kind` (`decision`, `plan_evaluation`) and `reminder_stage` (`month`, `week`).
 - `deadline_reminders(id bigint identity, participant_id uuid not null references participants on delete restrict, kind, stage, due_date date not null, skipped boolean not null default false, emailed_at timestamptz, email_attempts int not null default 0, last_error text, created_at timestamptz default now())` with `unique (participant_id, kind, stage, due_date)`.
 - `reminder_runs(id bigint identity, ran_at timestamptz default now(), created int, emailed int, failed int)`; migration seeds one row; `record_reminder_run` prunes rows older than 30 days.
@@ -182,7 +183,7 @@ The Worker runs the job on a schedule while serving the app as before.
 
 ### Overview
 
-Natalia sees the open reminders in the app.
+The manager sees the open reminders in the app.
 
 ### Changes Required:
 

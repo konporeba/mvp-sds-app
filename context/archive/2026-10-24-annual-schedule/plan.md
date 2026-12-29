@@ -4,7 +4,7 @@
 
 This is roadmap item S-03 (FR-007, FR-018). ŚDS Mszana Górna plans its year as a rotation. Participants belong to groups (I A … III B), and each week every group spends the whole week in one workshop. Over a cycle of six weeks each group visits every workshop once (`schedule.docx`, "Tygodniowy plan zajęć terapeuty w ŚDS w Mszanie Górnej w 2026 roku"). Physiotherapy and psychology run daily by appointment and are not part of the plan.
 
-This change lets Natalia manage the groups and the rotation grid, assign each participant to a group, and set which week of the rotation it is. Every user can open a participant and see their group's rotation. S-04 then reads "this week's workshop for this participant's group" as the starting location of the day.
+This change lets the manager manage the groups and the rotation grid, assign each participant to a group, and set which week of the rotation it is. Every user can open a participant and see their group's rotation. S-04 then reads "this week's workshop for this participant's group" as the starting location of the day.
 
 ## Current State Analysis
 
@@ -21,7 +21,7 @@ This change lets Natalia manage the groups and the rotation grid, assign each pa
     - the room messages (`src/lib/services/rooms.ts:11-12`).
   - **Tests:** six roster pgTAP tests (`supabase/tests/database/roster_rls.test.sql:215-244`) and one smoke step ("a home workshop in use cannot be archived").
 - Caregivers have no participant pages. Their only page is `/workshop` (S-02), which shows the workshop name and a placeholder.
-- Caregivers are assigned exactly one workshop (`profiles.workshop_room_id`, S-02). In the document, Karolina Stróżak and Beata Banasiak each run two workshops. S-03 doesn't change this; it is recorded for S-04.
+- Caregivers are assigned exactly one workshop (`profiles.workshop_room_id`, S-02). In the document, two caregivers each run two workshops. S-03 doesn't change this; it is recorded for S-04.
 - Patterns to follow:
   - **Admin CRUD:** a service and a zod schema per entity, API routes that redirect with a flash cookie, React forms with `useSubmitting` and `ServerError`.
   - **Database rules:** check triggers raise `check_violation` with a message key that `failure()` maps to Polish. Every new table gets `revoke all` and then grants matching its policies, and a pgTAP truncate check (`context/foundation/lessons.md`).
@@ -29,7 +29,7 @@ This change lets Natalia manage the groups and the rotation grid, assign each pa
 
 ## Desired End State
 
-- **Groups:** Natalia manages them at `/admin/groups` (add, rename, delete while unused) and picks one group per participant on the participant form, which no longer shows a home workshop. Participants without a group are listed as "Bez grupy".
+- **Groups:** The manager manages them at `/admin/groups` (add, rename, delete while unused) and picks one group per participant on the participant form, which no longer shows a home workshop. Participants without a group are listed as "Bez grupy".
 - **The plan:** at `/admin/schedule` she sees the plan as the document shows it, with weeks I–VI as rows, the chosen workshops as columns and a group in each cell. She can:
   - pick and order the workshop columns;
   - add a week, or remove the last one;
@@ -48,7 +48,7 @@ This change lets Natalia manage the groups and the rotation grid, assign each pa
   - Open question 1 is answered: a participant's own workshop is their group's workshop that week.
   - S-04 gains the two-workshop caregiver question.
 
-Verify: the CI checks, plus Natalia entering the real 2026 plan from `schedule.docx` locally and in production.
+Verify: the CI checks, plus the manager entering the real 2026 plan from `schedule.docx` locally and in production.
 
 ### Key Discoveries:
 
@@ -61,7 +61,7 @@ Verify: the CI checks, plus Natalia entering the real 2026 plan from `schedule.d
 ## What We're NOT Doing
 
 - Specialist sessions (physiotherapy, psychology) or any time-of-day entries. Specialists are moves in S-05.
-- Computing the week from dates, skipping closed weeks, dated exceptions or versioned plans. The week is set by hand, and a closure simply means Natalia doesn't move it on.
+- Computing the week from dates, skipping closed weeks, dated exceptions or versioned plans. The week is set by hand, and a closure simply means the manager doesn't move it on.
 - Showing or editing previous years' plans.
 - Moving the week on automatically, or a one-tap "next week" button. There is a reminder only.
 - Showing participants inside `/workshop`, attendance or counts (S-04). Locations and moves (S-05).
@@ -261,7 +261,7 @@ The typed server layer the pages and routes use, plus pure helpers for the week 
 
 ### Overview
 
-Natalia can manage groups, edit the plan and set the week, and assign groups to participants.
+The manager can manage groups, edit the plan and set the week, and assign groups to participants.
 
 ### Changes Required:
 
@@ -452,7 +452,7 @@ Prove the flow over HTTP in CI, and record the decisions.
 
 - S-03's unknown is resolved: groups rotate weekly through workshop columns, per `schedule.docx`, and the week is set by hand.
 - Open Roadmap Question 1 is answered: "own workshop" = the group's workshop in that week. It unblocks S-10 once S-04 records the room in which attendance is marked.
-- S-04 gains the unknown "Caregivers who run two workshops (Karolina Stróżak, Beata Banasiak): which one does /workshop open?" and the note "the day's starting location = the group's workshop this week".
+- S-04 gains the unknown "Caregivers who run two workshops: which one does /workshop open?" and the note "the day's starting location = the group's workshop this week".
 - S-05's unknown about specialists notes that their sessions are moves.
 
 ### Success Criteria:
@@ -465,7 +465,7 @@ Prove the flow over HTTP in CI, and record the decisions.
 
 #### Manual Verification:
 
-- After deploy, Natalia (or the developer) enters the real groups, workshops and 2026 grid in production, sets the current week, and a caregiver sees the right workshop for a participant
+- After deploy, the manager (or the developer) enters the real groups, workshops and 2026 grid in production, sets the current week, and a caregiver sees the right workshop for a participant
 - The local plan entered in Phase 3 is unchanged after a local smoke run
 
 **Implementation Note**: After this phase's automated checks pass, pause for the human to confirm the manual checks.
@@ -502,7 +502,7 @@ Prove the flow over HTTP in CI, and record the decisions.
 
 - The migration adds tables, a column, triggers and RPCs, and replaces `check_room_in_use()`. The running code never reads the new objects. It still calls `save_participant`, which is unchanged, and it never depended on the home-workshop archive block, which is dropped.
 - During the deploy window, the old code shows a generic message for the new room message keys. That is acceptable for the few seconds between migration and Worker deploy.
-- Production starts with weeks 1–6, no groups, no columns and no current week. Natalia enters the plan after the deploy; until then every participant is "Bez grupy" and the reminder shows.
+- Production starts with weeks 1–6, no groups, no columns and no current week. The manager enters the plan after the deploy; until then every participant is "Bez grupy" and the reminder shows.
 - Rollback: `wrangler rollback` restores the previous Worker. The new tables are harmless to it, and archiving a room that is a home workshop simply becomes possible.
 - A follow-up cleanup change drops `participants.home_room_id`, `check_participant_home_room()` and the old `save_participant`.
 

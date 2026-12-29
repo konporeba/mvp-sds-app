@@ -16,13 +16,13 @@ The admin sees each participant's attended days (and days marked absent) for a c
 
 ## Key Decisions Made
 
-| Decision | Choice | Why | 
-| --- | --- | --- |
-| What counts | Every `present` mark | Stored room is the own workshop by construction; no plan history exists to re-check | 
-| Rows | Active participants (zeros included) + archived with marks that month | Complete report, past months stay accurate |
-| Columns | Present days and absent days | Lets Natalia reconcile with paper |
-| Aggregation | SQL function, invoker rights, checks `is_admin()` | Avoids the 1000-row cap; admin-only enforced in the database |
-| Grouping | By the participant's current group | No group history stored |
+| Decision    | Choice                                                                | Why                                                                                 |
+| ----------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| What counts | Every `present` mark                                                  | Stored room is the own workshop by construction; no plan history exists to re-check |
+| Rows        | Active participants (zeros included) + archived with marks that month | Complete report, past months stay accurate                                          |
+| Columns     | Present days and absent days                                          | Lets the manager reconcile with paper                                               |
+| Aggregation | SQL function, invoker rights, checks `is_admin()`                     | Avoids the 1000-row cap; admin-only enforced in the database                        |
+| Grouping    | By the participant's current group                                    | No group history stored                                                             |
 
 ## Scope
 
@@ -36,10 +36,10 @@ The admin sees each participant's attended days (and days marked absent) for a c
 
 ## Phases at a Glance
 
-| Phase | What it delivers | Key risk |
-| --- | --- | --- |
-| 1. Totals function | Migration + pgTAP | Month and Warsaw-day boundaries |
-| 2. Service, page, navigation | Page, helpers, smoke, README | Totals not matching paper |
+| Phase                        | What it delivers             | Key risk                        |
+| ---------------------------- | ---------------------------- | ------------------------------- |
+| 1. Totals function           | Migration + pgTAP            | Month and Warsaw-day boundaries |
+| 2. Service, page, navigation | Page, helpers, smoke, README | Totals not matching paper       |
 
 **Prerequisites:** S-04 (done). **Estimated effort:** ~2 sessions.
 

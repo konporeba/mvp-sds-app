@@ -18,7 +18,7 @@ Roadmap item S-02 (FR-001, FR-003, FR-004). The admin creates a caregiver accoun
 ## Desired End State
 
 - `/admin/accounts` lists caregivers by name with their email and workshop, and flags anyone without a workshop ("Brak pracowni"). `/admin/accounts/new` creates a caregiver (first name, last name, email, workshop, all required). `/admin/accounts/[id]` edits name and workshop.
-- On create, the caregiver receives a Polish email from the configured sender with the sign-in URL, their email and a generated password. If the email can't be sent, no account is left behind and Natalia sees an error.
+- On create, the caregiver receives a Polish email from the configured sender with the sign-in URL, their email and a generated password. If the email can't be sent, no account is left behind and the manager sees an error.
 - A caregiver who signs in lands on `/workshop`, which names their workshop and says the participant list comes next (S-04). A caregiver without a workshop sees "Nie masz przypisanej pracowni. Skontaktuj się z administratorem." The admin lands on `/dashboard` as today.
 - Archiving a workshop clears it from the caregivers assigned to it. Changing an assigned workshop to a specialist room, or deleting it, is refused with a Polish message.
 - The service-role key reaches the app only through `src/lib/supabase-admin.ts`, and lint fails if anything other than the accounts service imports it.
@@ -55,7 +55,7 @@ The service-role client is used for exactly two calls, `auth.admin.createUser` a
 
 ## Critical Implementation Details
 
-**Create sequence and rollback.** The order is: (1) `auth.admin.createUser({ email, password, email_confirm: true })`, where `email_exists` maps to "Konto z tym adresem e-mail już istnieje." and nothing is rolled back; (2) the admin's client updates the new profile with names and workshop; (3) the email is sent. If step 2 or 3 fails, `auth.admin.deleteUser` runs. If that delete also fails, log `account_rollback_failed` with the user id and show a message that tells Natalia an incomplete account may exist. The email is sent last on purpose, because a sent email can't be recalled.
+**Create sequence and rollback.** The order is: (1) `auth.admin.createUser({ email, password, email_confirm: true })`, where `email_exists` maps to "Konto z tym adresem e-mail już istnieje." and nothing is rolled back; (2) the admin's client updates the new profile with names and workshop; (3) the email is sent. If step 2 or 3 fails, `auth.admin.deleteUser` runs. If that delete also fails, log `account_rollback_failed` with the user id and show a message that tells the manager an incomplete account may exist. The email is sent last on purpose, because a sent email can't be recalled.
 
 **Archive clears assignments.** Clearing happens in an `after update of archived_at` trigger on `rooms`, separate from the existing `before` check. That keeps the participant rule (block) and the caregiver rule (clear) independent. The profile check trigger must accept `workshop_room_id` becoming `null`.
 
@@ -76,6 +76,7 @@ Add name, email and workshop to `profiles`, let the admin edit those columns onl
 **Intent**: Add the staff fields and their rules without breaking the running code.
 
 **Contract**:
+
 - `profiles` gains `first_name text`, `last_name text` (nullable, same trim/1–80 checks as participants when present), `email text` and `workshop_room_id uuid references public.rooms (id) on delete restrict`. Add an index on `workshop_room_id`.
 - `handle_new_user()` is replaced (`create or replace`) so that it also copies `new.email` into `profiles.email`. Existing rows are backfilled from `auth.users`.
 - Trigger `check_profile_workshop()` (security definer, before insert/update of `workshop_room_id`): a non-null value must be an existing, active room of kind `workshop`. Otherwise raise `profile_room_not_workshop` / `profile_room_archived` (`check_violation`).
@@ -91,6 +92,7 @@ Add name, email and workshop to `profiles`, let the admin edit those columns onl
 **Intent**: Lock in the new rules.
 
 **Contract**: Assert that:
+
 - the admin can update a caregiver's names and workshop;
 - a caregiver can't update their own or anyone's profile (0 rows, or 42501 for an ungranted column);
 - nobody can update `role` or `email` through `authenticated` (42501);
@@ -132,6 +134,7 @@ Give the server a narrowly scoped service-role client, an email sender with two 
 **Intent**: Declare the new server-only secrets and show a banner when email isn't configured.
 
 **Contract**:
+
 - New `astro:env` server secrets, all optional: `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `EMAIL_FROM` (e.g. `SDS <no-reply@example.org>`), `EMAIL_TRANSPORT` (`"resend" | "mailpit"`, default `resend`) and `MAILPIT_URL`.
 - `configStatuses` gains an "E-mail" entry. It is configured when the service-role key and `EMAIL_FROM` are set and either the Resend key (resend transport) or `MAILPIT_URL` (mailpit transport) is.
 - `.env.example` documents the local values: Mailpit URL, local secret key, and a sender such as `SDS <no-reply@sds.local>`.
@@ -159,6 +162,7 @@ Give the server a narrowly scoped service-role client, an email sender with two 
 **Intent**: One `sendEmail({ to, subject, text })` that S-07/S-08 can reuse.
 
 **Contract**: Returns `ServiceResult`.
+
 - `resend` transport: `POST https://api.resend.com/emails` with a Bearer key and JSON `{ from, to: [to], subject, text }`.
 - `mailpit` transport: `POST ${MAILPIT_URL}/api/v1/send`, Mailpit's JSON shape. It refuses any `MAILPIT_URL` whose host isn't `127.0.0.1` or `localhost`, and reports that as unconfigured.
 - Failures log `email_send_failed` with `{ transport, status }`, never the address. Missing configuration logs `email_not_configured`.
@@ -178,6 +182,7 @@ Give the server a narrowly scoped service-role client, an email sender with two 
 **Intent**: Validate input and create, list, get and update caregiver accounts.
 
 **Contract**:
+
 - `accountSchema`: `firstName`, `lastName` (trim, 1–80), `email` (trim, lowercase, `z.email`) and `workshopRoomId` (uuid, required, message "Wybierz pracownię"). `accountUpdateSchema` is the same without `email`.
 - Type `CaregiverAccount { id, firstName, lastName, email, workshopRoomId, workshopName }`.
 - `listCaregivers(supabase)` returns caregivers sorted by last then first name (`Intl.Collator("pl")`), with the workshop name embedded.
@@ -224,6 +229,7 @@ The admin screens and routes for listing, creating and editing caregivers.
 **Intent**: Follow the rooms and participants route pattern.
 
 **Contract**:
+
 - Both routes read form data, validate with zod, set a flash with the typed values on failure (never the password) and redirect.
 - Create calls `createCaregiver` with `signInUrl = new URL("/auth/signin", context.url.origin)`. On success it redirects to `/admin/accounts` with the notice "Utworzono konto dla Imię Nazwisko. Hasło wysłano na podany adres e-mail." On failure it goes back to `/admin/accounts/new`.
 - Update uses `idSchema` and gets 404 for a malformed id.
@@ -232,9 +238,10 @@ The admin screens and routes for listing, creating and editing caregivers.
 
 **Files**: `src/pages/admin/accounts/index.astro`, `new.astro`, `[id].astro`, `src/components/admin/AccountForm.tsx`
 
-**Intent**: Natalia sees her caregivers and can add or edit them.
+**Intent**: The manager sees her caregivers and can add or edit them.
 
 **Contract**:
+
 - The list shows name, email and workshop. Caregivers without a workshop get a visible "Brak pracowni" marker and are sorted first, so they get reassigned. There is an empty state and a "Dodaj konto" button.
 - `AccountForm` mirrors `ParticipantForm`/`RoomForm`: `FormField` and `SelectField`, `SubmitButton` with `useSubmitting` against double submits, and `ServerError`. The workshop select lists active workshops only. Email is shown read-only on edit.
 
@@ -296,6 +303,7 @@ Caregivers go straight to their workshop after signing in.
 **Intent**: The page S-04 will fill in.
 
 **Contract**:
+
 - `/workshop` is added to `PROTECTED_ROUTES`, and the admin is redirected from it to `/dashboard`.
 - The page reads the caregiver's own profile `workshop_room_id` and the room name through the cookie client. It shows the workshop name and the note "Lista uczestników pojawi się wkrótce". When there is no workshop, it shows the message "Nie masz przypisanej pracowni. Skontaktuj się z administratorem."
 - A lookup error logs `workshop_lookup_failed` and shows a generic error.
@@ -333,6 +341,7 @@ Prove the whole path in CI, ship the new secrets to production safely, and docum
 **Intent**: Cover create → email → sign-in → landing over HTTP.
 
 **Contract**: A new `accountSteps(admin)` (not in read-only mode) that:
+
 - checks `/admin/accounts` and `/admin/accounts/new` render;
 - checks a missing workshop is rejected;
 - creates a caregiver with a random `smoke-…@example.test` address in a room the smoke test created;
@@ -351,6 +360,7 @@ The existing room cleanup has to run after the account is deleted, because of `o
 **Intent**: Run Mailpit in CI, give the preview server what it needs, and make sure production gets its secrets.
 
 **Contract**:
+
 - Smoke job: drop `mailpit` from `supabase start -x`. Write `SUPABASE_SERVICE_ROLE_KEY`, `EMAIL_TRANSPORT=mailpit`, `MAILPIT_URL=http://127.0.0.1:54324` and `EMAIL_FROM` into `.env`/`.dev.vars`, and update the comment.
 - Deploy job: the configuration check also requires `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and `EMAIL_FROM`. The secrets JSON includes those three and never `EMAIL_TRANSPORT` or `MAILPIT_URL`, so production always uses Resend.
 
@@ -361,6 +371,7 @@ The existing room cleanup has to run after the account is deleted, because of `o
 **Intent**: Make setup repeatable and record the resolved unknown.
 
 **Contract**:
+
 - README: the "Production environment" table gains `SUPABASE_SERVICE_ROLE_KEY` (the hosted secret key), `RESEND_API_KEY` and `EMAIL_FROM`.
 - README: a new "Email (Resend)" section covers creating a Resend account, adding and verifying the sending domain (SPF/DKIM DNS records), an API key with sending access only, and local Mailpit use.
 - README: "Logs" gets the new events, and "Available scripts"/"Smoke test" mention the account steps.
@@ -378,7 +389,7 @@ The existing room cleanup has to run after the account is deleted, because of `o
 #### Manual Verification:
 
 - Before merging: the Resend domain is verified, and `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and `EMAIL_FROM` are added to the GitHub `production` environment
-- After deploy: Natalia (or the developer) creates a caregiver in production for a real inbox. The email arrives (not in spam), the password works, and the caregiver lands on `/workshop`.
+- After deploy: the manager (or the developer) creates a caregiver in production for a real inbox. The email arrives (not in spam), the password works, and the caregiver lands on `/workshop`.
 - Cloudflare Worker logs show no `email_*` or `account_*` errors for that run
 
 **Implementation Note**: After this phase's automated checks pass, pause for the human to confirm the manual checks.

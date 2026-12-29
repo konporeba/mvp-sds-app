@@ -30,7 +30,7 @@ function fakeClient(replies: Record<string, Reply>) {
   return { client, calls };
 }
 
-const row = (id: number, lastName = "Nowak", adminEmail: string | null = "natalia@example.com") => ({
+const row = (id: number, lastName = "Nowak", adminEmail: string | null = "admin@example.com") => ({
   reminder_id: id,
   first_name: "Anna",
   last_name: lastName,
@@ -66,7 +66,7 @@ describe("runReminderJob", () => {
       .mockResolvedValue({ ok: true, data: undefined });
     const result = await runReminderJob({ client, sendEmail, now });
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(sendEmail.mock.calls[0][0]).toMatchObject({ to: "natalia@example.com" });
+    expect(sendEmail.mock.calls[0][0]).toMatchObject({ to: "admin@example.com" });
     expect(sendEmail.mock.calls[0][0].text).toContain("Anna Kot");
     expect(result).toEqual({ created: 3, emailed: 3, failed: 0 });
     expect(calls.find((c) => c.name === "record_reminder_email")?.args).toEqual({ p_ids: [1, 2, 3], p_error: null });

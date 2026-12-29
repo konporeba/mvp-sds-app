@@ -62,7 +62,7 @@ const bad = (): Promise<ServiceResult> => Promise.resolve({ ok: false, message: 
 describe("announceEvent", () => {
   it("emails everyone but the author, once each, and records success", async () => {
     const { supabase, updates } = fakeSupabase([
-      { id: "admin", email: "natalia@example.com" },
+      { id: "admin", email: "admin@example.com" },
       { id: "c1", email: "anna@example.com" },
       { id: "c2", email: "ewa@example.com" },
     ]);
@@ -93,7 +93,7 @@ describe("announceEvent", () => {
   });
 
   it("counts no recipients as done", async () => {
-    const { supabase, updates } = fakeSupabase([{ id: "admin", email: "natalia@example.com" }]);
+    const { supabase, updates } = fakeSupabase([{ id: "admin", email: "admin@example.com" }]);
     const sendEmail = vi.fn();
     const result = await announceEvent(supabase, event, sendEmail);
     expect(sendEmail).not.toHaveBeenCalled();

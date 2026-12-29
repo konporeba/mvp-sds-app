@@ -4,7 +4,7 @@
 
 ## What & Why
 
-This is roadmap S-03 (FR-007, FR-018). ŚDS plans its year as a rotation (`schedule.docx`, 2026). Six groups each spend a whole week in one of six workshops, and over a 6-week cycle every group visits every workshop. Natalia needs to enter this plan and say which week it is, and every user needs to open a participant and see their schedule. S-04's "where is everyone right now" starts from this.
+This is roadmap S-03 (FR-007, FR-018). ŚDS plans its year as a rotation (`schedule.docx`, 2026). Six groups each spend a whole week in one of six workshops, and over a 6-week cycle every group visits every workshop. The manager needs to enter this plan and say which week it is, and every user needs to open a participant and see their schedule. S-04's "where is everyone right now" starts from this.
 
 ## Starting Point
 
@@ -12,27 +12,27 @@ S-01 built rooms and participants. Each participant has an optional fixed "home 
 
 ## Desired End State
 
-- Natalia manages groups and assigns each participant to one.
+- The manager manages groups and assigns each participant to one.
 - She edits the plan as a grid, laid out like the document: weeks are rows, workshops are columns, and each cell holds a group.
 - She sets the current week by hand. If she hasn't set it since Monday, she sees a reminder.
 - Every user can list participants with their group and this week's workshop, and can open a participant to see their whole rotation.
 
 ## Key Decisions Made
 
-| Decision                | Choice                                                                           | Why (1 sentence)                                                                 |
-| ----------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Schedule shape          | Group rotation by week, no time of day                                           | That is how the facility's real plan works (`schedule.docx`).                    |
-| Which week is it?       | Natalia sets it by hand                                                          | Her choice. It also handles closures: she simply doesn't move the week on.       |
-| Forgotten week          | A reminder from Monday (Warsaw time), with no automatic change                   | Keeps the manual model but makes a stale week visible.                           |
-| Groups                  | Admin-managed, one per participant, "Bez grupy" allowed                          | Matches the document and survives regrouping.                                    |
-| Home workshop           | Replaced by the group; the column is kept but unused                             | One source of truth; it can be dropped later because migrations only add things. |
-| Specialists             | Not in the plan; handled as moves in S-05                                        | Their sessions come from their own diary.                                        |
-| Grid rules              | A group at most once per week; empty cells allowed, with warnings                | Blocks the ambiguity that matters without forcing a perfect grid.                |
-| Columns                 | Natalia picks and orders the workshops; a workshop in the plan can't be archived | Same "in use" rule S-01 applies to rooms.                                        |
-| Over time               | One plan, edited in place                                                        | Nothing needs past plans (S-04 needs today; attendance will record its room).    |
-| Cycle length            | Editable, starting at 6 weeks                                                    | Survives a 7th group or workshop without code.                                   |
-| Caregiver view          | `/participants` list plus a per-participant schedule page                        | Satisfies FR-018 and seeds S-05's overview.                                      |
-| Two-workshop caregivers | Recorded for S-04, not solved here                                               | S-03 doesn't touch accounts.                                                     |
+| Decision                | Choice                                                                               | Why (1 sentence)                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Schedule shape          | Group rotation by week, no time of day                                               | That is how the facility's real plan works (`schedule.docx`).                    |
+| Which week is it?       | The manager sets it by hand                                                          | Her choice. It also handles closures: she simply doesn't move the week on.       |
+| Forgotten week          | A reminder from Monday (Warsaw time), with no automatic change                       | Keeps the manual model but makes a stale week visible.                           |
+| Groups                  | Admin-managed, one per participant, "Bez grupy" allowed                              | Matches the document and survives regrouping.                                    |
+| Home workshop           | Replaced by the group; the column is kept but unused                                 | One source of truth; it can be dropped later because migrations only add things. |
+| Specialists             | Not in the plan; handled as moves in S-05                                            | Their sessions come from their own diary.                                        |
+| Grid rules              | A group at most once per week; empty cells allowed, with warnings                    | Blocks the ambiguity that matters without forcing a perfect grid.                |
+| Columns                 | The manager picks and orders the workshops; a workshop in the plan can't be archived | Same "in use" rule S-01 applies to rooms.                                        |
+| Over time               | One plan, edited in place                                                            | Nothing needs past plans (S-04 needs today; attendance will record its room).    |
+| Cycle length            | Editable, starting at 6 weeks                                                        | Survives a 7th group or workshop without code.                                   |
+| Caregiver view          | `/participants` list plus a per-participant schedule page                            | Satisfies FR-018 and seeds S-05's overview.                                      |
+| Two-workshop caregivers | Recorded for S-04, not solved here                                                   | S-03 doesn't touch accounts.                                                     |
 
 ## Scope
 
@@ -86,10 +86,10 @@ Multi-row writes go through `security invoker` RPCs (save the grid, set the colu
 - Whether a closure week pauses the rotation is still open, but the hand-set week handles either answer without code.
 - Every therapist runs a workshop room (six rooms of kind workshop). The admin may need to create Zajęcia komputerowe and the others before entering the grid.
 - "Own workshop" for S-10 is assumed to be the group's workshop that week. This holds only if S-04 records the room where attendance is marked.
-- Karolina Stróżak and Beata Banasiak run two workshops each. S-04 has to decide which one `/workshop` opens for them.
+- Two caregivers run two workshops each. S-04 has to decide which one `/workshop` opens for them.
 
 ## Success Criteria (Summary)
 
-- Natalia enters the real 2026 plan from `schedule.docx` and it reads back exactly as the document.
+- The manager enters the real 2026 plan from `schedule.docx` and it reads back exactly as the document.
 - After she sets the week, any caregiver opening a participant sees the right workshop for this week and the whole rotation.
 - A forgotten week shows a reminder from Monday, and a workshop in the plan can't be archived by accident.

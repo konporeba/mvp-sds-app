@@ -21,18 +21,18 @@ Taps save instantly, without a reload. A switcher opens any other workshop. Othe
 
 ## Key Decisions Made
 
-| Decision                    | Choice                                                         | Why (1 sentence)                                                                                   |
-| --------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Which workshops             | Switcher to any active workshop; default is the assigned one   | Covers two-workshop caregivers and cover days without changing accounts.                           |
-| Admin                       | Opens any workshop and marks                                   | Matches the PRD access table and lets Natalia cover for a caregiver.                               |
-| States and count            | Present / absent / unmarked; ring is present / listed          | Exactly the design; "to check" shows who is left, and absent is not the same as forgotten.          |
-| Stale week                  | Show the last set week with a warning                          | Attendance never stops because of a forgotten click; caregivers know to tell Natalia.              |
-| Past days                   | Today only, for everyone                                       | No back-dating and no past-week lookups; paper stays the record for corrections.                   |
-| Interaction                 | React island + JSON API, optimistic                            | One tap with no reload on a weak connection; S-06 adds its queue behind the same `send()`.          |
-| Freshness                   | Poll every ~10 s while the tab is visible                      | Close enough to live for cover days, without pulling S-05's realtime work forward.                 |
-| No workshop this week       | Listed nowhere; the admin dashboard warns                      | Keeps "own workshop" equal to the rotation cell, so S-10's count stays well-defined.               |
-| Storage                     | One row per participant per day, with room, `marked_by`, `marked_at`; clear = delete | The latest state is all S-10 needs; last write wins.                                               |
-| Integrity                   | RPC + trigger: today only, room = the group's current-week cell | The stored room is the participant's own workshop by construction.                                 |
+| Decision              | Choice                                                                               | Why (1 sentence)                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Which workshops       | Switcher to any active workshop; default is the assigned one                         | Covers two-workshop caregivers and cover days without changing accounts.                   |
+| Admin                 | Opens any workshop and marks                                                         | Matches the PRD access table and lets the manager cover for a caregiver.                   |
+| States and count      | Present / absent / unmarked; ring is present / listed                                | Exactly the design; "to check" shows who is left, and absent is not the same as forgotten. |
+| Stale week            | Show the last set week with a warning                                                | Attendance never stops because of a forgotten click; caregivers know to tell the manager.  |
+| Past days             | Today only, for everyone                                                             | No back-dating and no past-week lookups; paper stays the record for corrections.           |
+| Interaction           | React island + JSON API, optimistic                                                  | One tap with no reload on a weak connection; S-06 adds its queue behind the same `send()`. |
+| Freshness             | Poll every ~10 s while the tab is visible                                            | Close enough to live for cover days, without pulling S-05's realtime work forward.         |
+| No workshop this week | Listed nowhere; the admin dashboard warns                                            | Keeps "own workshop" equal to the rotation cell, so S-10's count stays well-defined.       |
+| Storage               | One row per participant per day, with room, `marked_by`, `marked_at`; clear = delete | The latest state is all S-10 needs; last write wins.                                       |
+| Integrity             | RPC + trigger: today only, room = the group's current-week cell                      | The stored room is the participant's own workshop by construction.                         |
 
 ## Scope
 
@@ -62,12 +62,12 @@ The Astro page `/workshop/[roomId]` renders the header, switcher and warnings. I
 
 ## Phases at a Glance
 
-| Phase                 | What it delivers                                                              | Key risk                                                           |
-| --------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1. Database           | Table, today/room rules, RPC, RLS and grants, pgTAP                           | SQL and TS disagreeing on "today" or "this week's room"            |
-| 2. Server             | Types, schemas, read model, `/api/attendance`, JSON 401 in the middleware     | First non-admin JSON API: auth must fail closed without redirects  |
-| 3. Attendance screen  | Design screen, switcher/picker, island + polling, admin entry and warnings    | A poll undoing a tap that is still in flight                       |
-| 4. Smoke and docs     | HTTP coverage, cleanup order, AGENTS.md and roadmap answers                   | Cleanup blocked by marks restricting participant deletes           |
+| Phase                | What it delivers                                                           | Key risk                                                          |
+| -------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1. Database          | Table, today/room rules, RPC, RLS and grants, pgTAP                        | SQL and TS disagreeing on "today" or "this week's room"           |
+| 2. Server            | Types, schemas, read model, `/api/attendance`, JSON 401 in the middleware  | First non-admin JSON API: auth must fail closed without redirects |
+| 3. Attendance screen | Design screen, switcher/picker, island + polling, admin entry and warnings | A poll undoing a tap that is still in flight                      |
+| 4. Smoke and docs    | HTTP coverage, cleanup order, AGENTS.md and roadmap answers                | Cleanup blocked by marks restricting participant deletes          |
 
 **Prerequisites:** S-02 and S-03 are merged. A local stack with a rotation plan and the week set is needed for manual checks.
 **Estimated effort:** ~3 sessions across 4 phases.
